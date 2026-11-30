@@ -35,13 +35,13 @@
 | `GROUP_FORMED` | MATCHING | `chat_room.id`(그룹) | 대상당 1회 | `GroupMatchService.acceptGroupMatch` — 마감 자동 참여로 성사되면 보내지 않는다(같은 순간 채팅방 오픈과 겹침) |
 | `REMATCH_REQUESTED` | MATCHING | `rematch.id` | 대상당 1회 | `MemberReviewController.submitAnswer` → `RematchNotifier` — 먼저 "원한다"를 낸 사람의 상대. 상대에게 평가지가 없으면 미뤘다가 방이 끝날 때(누락 복구로 평가가 열린 방 포함) `ChatRoomLifecycleScheduler`·`ChatController.leave`(그룹 해체)가 `notifyWaitingRequestsFor`로 보낸다 |
 | `REMATCH_REJECTED` | MATCHING | `rematch.id` | 대상당 1회 | 같은 지점 — `CANCELLED(NOT_MUTUAL)` 시 원했던 쪽 |
-| `REMATCH_MATCHED` | MATCHING | `chat_room.id`(재매칭) | 대상당 1회 | `RematchChatRoomOpener.reserve` |
+| `REMATCH_MATCHED` | MATCHING | `chat_room.id`(재매칭) | 대상당 1회 | `RematchChatRoomOpener.reserve` — 월~수 성사로 방이 바로 열리면 "다시 열렸어요", 목~일 성사면 "월요일에 열려요"(#401) |
 | `MATCH_REQUESTED` | MATCHING | `personal_match.id` | 대상당 1회 | `PersonalMatchController.requestMatch` → `PersonalMatchNotifier` |
 | `MATCH_ACCEPTED` | MATCHING | `personal_match.id` | 대상당 1회 | `PersonalMatchController.acceptMatch` → `PersonalMatchNotifier` |
 | `MATCH_REJECTED` | MATCHING | `personal_match.id` | 대상당 1회 | `PersonalMatchController.rejectMatch` → `PersonalMatchNotifier` |
 | `REVIEW_REQUEST` | MATCHING | `chat_room.id`(끝난 방) | 대상당 1회 | `ChatRoomLifecycleScheduler`·`ChatController.end`·`ChatController.leave`(1:1 종료·그룹 해체, 열린 그룹 방에서 나간 사람에게는 그 순간 `notifyLeaver`) → `ReviewRequestNotifier`. 나간 사람도 받는다 |
 | `REVIEW_REMINDER` | MATCHING | `chat_room.id`(끝난 방) | 대상당 1회 | `WeeklyNotificationScheduler`(월 09:00, 프로퍼티) → `ReviewReminderNotifier` — 최근 7일 안에 열린 활성 회원의 미완료 평가 |
-| `CHAT_ROOM_OPENED` | CHAT | `chat_room.id`(열린 방) | 대상당 1회 | `ChatRoomLifecycleScheduler` → `ChatRoomOpenedNotifier` — 재매칭 방은 상대 닉네임이 들어간 문구(유형은 같다). 이미 열린 그룹 방에 마감 자동 참여로 사람이 들어가면 개방 대상이 아니라서 스케줄러가 따로 넘긴다 |
+| `CHAT_ROOM_OPENED` | CHAT | `chat_room.id`(열린 방) | 대상당 1회 | `ChatRoomLifecycleScheduler` → `ChatRoomOpenedNotifier` — 재매칭 방은 상대 닉네임이 들어간 문구(유형은 같다, "수요일 자정까지"). 닉네임을 못 찾아도 일반 방 문구가 아니라 닉네임 없는 재매칭 문구다. 이미 열린 그룹 방에 마감 자동 참여로 사람이 들어가면 개방 대상이 아니라서 스케줄러가 따로 넘긴다 |
 | `CHAT_MESSAGE` | CHAT | `chat_room.id` | 안읽은 것 접기 | `ChatStompController` → `ChatMessageNotifier` |
 | `CHAT_NO_MESSAGE` | CHAT | `chat_room.id` | 대상당 1회 | `ChatRoomLifecycleScheduler` → `ChatNoMessageNotifier`(개방 12시간 후, 프로퍼티) |
 | `CHAT_ENDING_SOON` | CHAT | `chat_room.id` | 대상당 1회 | `ChatRoomLifecycleScheduler` → `ChatEndingSoonNotifier` |

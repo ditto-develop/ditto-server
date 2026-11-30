@@ -212,7 +212,7 @@ class NotifierFailureTest {
     }
 
     @Test
-    @DisplayName("채팅방 오픈 — 재매칭 닉네임 조회가 실패해도 다른 방까지 일반 문구로 알린다")
+    @DisplayName("채팅방 오픈 — 재매칭 닉네임 조회가 실패해도 닉네임 없는 재매칭 문구로 알리고 다른 방도 알린다")
     fun chatRoomOpenedFallsBackWhenNicknameQueryFails() {
         val rematchRoom = ChatRoomFixture.rematch(id = ROOM_ID)
         val personalRoom = ChatRoomFixture.personal(id = ROOM_ID + 1)
@@ -228,7 +228,7 @@ class NotifierFailureTest {
         chatRoomOpenedNotifier.notifyOpened(listOf(rematchRoom, personalRoom)) shouldBe 3
 
         verify(exactly = 2) {
-            notificationAppender.append(any(), NotificationMessages.chatRoomOpened(), rematchRoom.id)
+            notificationAppender.append(any(), NotificationMessages.rematchChatRoomOpenedWithoutNickname(), rematchRoom.id)
         }
     }
 

@@ -90,8 +90,8 @@ class ChatRoomOpenedNotifier(
         return receivers.count { receiver ->
             val content = counterpartNicknameOf(receiver, members, nicknamesById)
                 ?.let { NotificationMessages.rematchChatRoomOpened(it) }
-                ?: NotificationMessages.chatRoomOpened().also {
-                    logger.warn { "재매칭 상대 닉네임이 없어 일반 문구로 보낸다: roomId=$roomId, memberId=${receiver.memberId}" }
+                ?: NotificationMessages.rematchChatRoomOpenedWithoutNickname().also {
+                    logger.warn { "재매칭 상대 닉네임이 없어 닉네임 없는 문구로 보낸다: roomId=$roomId, memberId=${receiver.memberId}" }
                 }
             notificationAppender.append(receiver.memberId, content, targetId = roomId)
         }

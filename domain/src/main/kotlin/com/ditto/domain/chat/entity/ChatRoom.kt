@@ -131,7 +131,7 @@ class ChatRoom private constructor(
 
     /**
      * 1:1 방은 개방 시각을 기다리지 않는다 — 수락하면 그 자리에서 열린다(#399).
-     * 그룹·재매칭은 정해진 금요일에 연다.
+     * 그룹은 정해진 금요일에, 재매칭은 구간(월~수) 시작에 연다.
      */
     private val opensOnAcceptance: Boolean
         get() = sourceType == ChatRoomType.PERSONAL
@@ -165,9 +165,8 @@ class ChatRoom private constructor(
         /**
          * 그룹 재매칭으로 성사된 두 사람의 방. [sourceId]는 `rematch.id`다.
          *
-         * 성사와 개방 시각이 떨어져 있어(성사는 평가 제출 직후, 개방은 그 주 금요일) 대개 `SCHEDULED`로
-         * 만들어진다. 주말 도중에 성사됐다면 [ChatPeriod.isOpenedAt]이 곧바로 참이라 `ACTIVE`로 만들어져
-         * 남은 시간 동안 제공된다.
+         * 구간은 [ChatPeriod.rematchFrom]이 정한다(#401). 월~수 성사면 [ChatPeriod.isOpenedAt]이 곧바로 참이라
+         * `ACTIVE`로 만들어지고, 목~일 성사면 다음 월요일을 기다리는 `SCHEDULED`로 만들어진다.
          */
         fun rematch(sourceId: Long, period: ChatPeriod, now: LocalDateTime): ChatRoom =
             of(ChatRoomType.REMATCH, sourceId, period, now)

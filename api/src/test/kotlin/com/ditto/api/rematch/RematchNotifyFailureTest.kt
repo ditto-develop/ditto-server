@@ -44,13 +44,13 @@ class RematchNotifyFailureTest {
     fun countsReservedRoomWhenNotifyFails() {
         every { rematchRepository.findMatchedWithoutChatRoom(any()) } returns listOf(matchedRematch())
         every { memberRepository.countByIdInAndStatus(any(), any()) } returns 0
-        every { chatService.createRematchRoom(any(), any(), any()) } returns CHAT_ROOM_ID
+        every { chatService.createRematchRoom(any(), any(), any(), any()) } returns CHAT_ROOM_ID
         every { memberRepository.findAllById(any()) } throws
             DataAccessResourceFailureException("커넥션을 얻지 못했습니다")
 
-        rematchChatRoomOpener.openMissing(BEFORE_WEEKEND) shouldBe 1
+        rematchChatRoomOpener.openMissing(JUST_AFTER_MATCH) shouldBe 1
 
-        verify { chatService.createRematchRoom(any(), any(), any()) }
+        verify { chatService.createRematchRoom(any(), any(), any(), any()) }
     }
 
     private fun matchedRematch(): Rematch = RematchFixture.create(
@@ -66,8 +66,8 @@ class RematchNotifyFailureTest {
         private val MATCH_WEEK = LocalDate.of(2026, 3, 9)
         private val MATCHED_ON_MONDAY = LocalDateTime.of(2026, 3, 9, 10, 0)
 
-        /** 성사 주말이 열리기 전. 예약이 곧바로 도는 정상 경로다. */
-        private val BEFORE_WEEKEND = LocalDateTime.of(2026, 3, 9, 10, 1)
+        /** 성사 직후. 예약이 곧바로 도는 정상 경로다. */
+        private val JUST_AFTER_MATCH = LocalDateTime.of(2026, 3, 9, 10, 1)
         private const val MEMBER_A = 1L
         private const val MEMBER_B = 2L
         private const val CHAT_ROOM_ID = 100L

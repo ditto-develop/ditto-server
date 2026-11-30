@@ -27,13 +27,14 @@ import org.springframework.stereotype.Component
  * 채팅방을 예약하고 열고 마감하는 스케줄러.
  *
  * 성사된 재매칭의 방 예약도 여기서 한다 — 성사 트랜잭션은 방을 만들지 않는다(방 생성 실패가
- * 평가 제출을 되돌리면 안 된다). 방이 금요일에 열리므로 한 주기 늦어도 문제가 없다.
+ * 평가 제출을 되돌리면 안 된다). 월~수 성사는 곧바로 열리지만(#401) 한 주기(1분) 늦는 것은 감수한다.
  *
  * 전이 로직은 [ChatRoomEndService]에 있고 사용자 종료와 공유한다.
  *
  * **개방·마감·임박 알림은 [ServerTimeProvider]의 서버 시각으로 판단한다**(#146) — 어드민 시각 오버라이드를
- * 따른다. 1:1·그룹 방도 같은 시계로 기간을 잡아 만든다(#218, `ChatService`). 재매칭 예약만 실제 시각을 쓴다 —
- * 예약은 `opens_at`을 저장하는데 가짜 시각이 박히면 오버라이드를 끈 뒤 그 방이 미래에 갇힌다.
+ * 따른다. 1:1·그룹 방도 같은 시계로 기간을 잡아 만든다(#218, `ChatService`). 재매칭 예약만 구간을 실제 시각으로 잡는다 —
+ * 예약은 `opens_at`을 저장하는데 가짜 시각이 박히면 오버라이드를 끈 뒤 그 방이 미래에 갇힌다. 바로 열지와 성사 알림 문구는
+ * 같은 주기의 개방과 어긋나지 않게 서버 시각으로 정한다(#401).
  *
  * 판단이 서버 시각을 봐야 하는 이유: 접근 검사([com.ditto.api.chat.service.ChatRoomAccessChecker])는
  * 시각이 아니라 `status`만 보고, `status`를 바꾸는 경로가 이 스케줄러뿐이다. 여기가 실제 시각을 쓰면
@@ -85,8 +86,8 @@ class ChatRoomLifecycleScheduler(
     fun sweep() {
         val serverNow = serverTimeProvider.now()
         // 예약 → 그룹 자동 참여 → 개방 → 마감 순으로 둔다. 예약된 방이 같은 주기에 열릴 수는
-        // 있다 — 오버라이드가 예약된 금요일 이후를 가리키면 openDue 가 곧바로 집어간다.
-        rematchChatRoomOpener.openMissing(LocalDateTime.now())
+        // 있다 — 오버라이드가 예약된 개방 시각 이후를 가리키면 openDue 가 곧바로 집어간다.
+        rematchChatRoomOpener.openMissing(now = LocalDateTime.now(), serverNow = serverNow)
         // 자동 참여를 개방 앞에 둔다. 개방을 기다리던 방에 들어간 사람도 같은 주기에 오픈 알림을 받는다.
         // 이미 열린 방에 들어간 사람은 개방 대상이 아니라 따로 넘긴다.
         val autoJoinedOpenRooms = joinUnansweredGroupInvitations(serverNow)

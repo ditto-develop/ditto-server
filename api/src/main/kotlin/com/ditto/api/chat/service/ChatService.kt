@@ -114,17 +114,20 @@ class ChatService(
      * 방만 남고 참여자가 없으면 아무도 들어갈 수 없는데, 예약 조회는 방 존재로 완료를 판정해
      * 다음 주기가 그 방을 고치지 않는다.
      *
-     * 어느 주말에 열지는 예약하는 쪽이 정해 [weekend]로 넘긴다 — 재매칭은 "성사 이후 처음 오는
-     * 금요일"이라는 자기 규칙을 쓰고(`RematchChatRoomOpener`), 일반 매칭 방과 다르다.
+     * 언제 열지는 예약하는 쪽이 정해 [period]로 넘긴다 — 재매칭은 주말이 아니라 월~수에 여는 자기 규칙을
+     * 쓰고(`ChatPeriod.rematchFrom`, #401), 일반 매칭 방과 다르다.
+     *
+     * 바로 열지는 [now]로 정한다. 예약하는 쪽이 같은 시각으로 성사 알림 문구(바로 열림/월요일에 열림)를 고르므로
+     * 두 판단이 어긋나지 않게 시각을 밖에서 받는다.
      *
      * @return 예약된(또는 이미 있던) 방 ID. 재매칭 성사 알림이 그 방을 가리켜야 해서 돌려준다.
      */
     @Transactional
-    fun createRematchRoom(rematchId: Long, memberIds: List<Long>, weekend: ChatPeriod): Long {
+    fun createRematchRoom(rematchId: Long, memberIds: List<Long>, period: ChatPeriod, now: LocalDateTime): Long {
         chatRoomRepository.findBySourceTypeAndSourceId(ChatRoomType.REMATCH, rematchId)
             ?.let { return it.id }
 
-        val room = chatRoomRepository.save(ChatRoom.rematch(rematchId, weekend, realNow()))
+        val room = chatRoomRepository.save(ChatRoom.rematch(rematchId, period, now))
         chatRoomMemberRepository.saveAll(
             memberIds.map { ChatRoomMember.of(roomId = room.id, memberId = it) },
         )

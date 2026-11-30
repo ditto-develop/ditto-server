@@ -79,10 +79,10 @@ class ChatRoomOpenedNotifierTest(
                 memberA.id to "다라님과 대화를 다시 할 수 있어요",
                 memberB.id to "가나님과 대화를 다시 할 수 있어요",
             )
-            notifications.map { it.body }.toSet() shouldBe setOf("일요일 자정까지예요. 대화를 이어서 나눠보세요.")
+            notifications.map { it.body }.toSet() shouldBe setOf("수요일 자정까지예요. 대화를 이어서 나눠보세요.")
         }
 
-        "재매칭 상대의 닉네임을 찾지 못하면 일반 문구로 알린다" {
+        "재매칭 상대의 닉네임을 찾지 못하면 닉네임 없는 재매칭 문구로 알린다" {
             val member = memberRepository.save(MemberFixture.create(nickname = "가나", status = MemberStatus.ACTIVE))
             val room = chatRoomRepository.save(ChatRoomFixture.rematch())
             val missingMemberId = member.id + 100
@@ -92,7 +92,11 @@ class ChatRoomOpenedNotifierTest(
 
             chatRoomOpenedNotifier.notifyOpened(listOf(room))
 
-            notificationRepository.findAll().first { it.memberId == member.id }.title shouldBe "이제 대화를 시작할 수 있어요"
+            // 일반 방 문구("일요일 자정까지")는 재매칭 종료(수요일 자정)와 맞지 않는다(#401).
+            notificationRepository.findAll().first { it.memberId == member.id }.let {
+                it.title shouldBe "재매칭 대화를 다시 할 수 있어요"
+                it.body shouldBe "수요일 자정까지예요. 대화를 이어서 나눠보세요."
+            }
         }
 
         "열린 방이 없으면 0 이다" {
