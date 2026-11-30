@@ -53,6 +53,7 @@
 - [0055 — 그룹 완주자의 1:1 응시 시점은 그 주 그룹 상태로 정한다](0055-group-finisher-one-to-one-by-group-response.md)
 - [0056 — 그룹 초대에 응답하지 않으면 마감에 참여로 본다](0056-group-invitation-default-join.md)
 - [0057 — 1:1 대화방은 수락하는 즉시 연다(목요일 포함)](0057-one-to-one-chat-opens-on-acceptance.md)
+- [0058 — 재매칭 대화방은 월~수에 연다](0058-rematch-chat-opens-on-weekdays.md)
 
 ## 언제 ADR을 쓰는가
 

@@ -44,13 +44,13 @@ class RematchNotifyFailureTest {
     fun countsReservedRoomWhenNotifyFails() {
         every { rematchRepository.findMatchedWithoutChatRoom(any()) } returns listOf(matchedRematch())
         every { memberRepository.countByIdInAndStatus(any(), any()) } returns 0
-        every { chatService.createRematchRoom(any(), any(), any()) } returns CHAT_ROOM_ID
+        every { chatService.createRematchRoom(any(), any(), any(), any()) } returns CHAT_ROOM_ID
         every { memberRepository.findAllById(any()) } throws
             DataAccessResourceFailureException("커넥션을 얻지 못했습니다")
 
         rematchChatRoomOpener.openMissing(BEFORE_WEEKEND) shouldBe 1
 
-        verify { chatService.createRematchRoom(any(), any(), any()) }
+        verify { chatService.createRematchRoom(any(), any(), any(), any()) }
     }
 
     private fun matchedRematch(): Rematch = RematchFixture.create(

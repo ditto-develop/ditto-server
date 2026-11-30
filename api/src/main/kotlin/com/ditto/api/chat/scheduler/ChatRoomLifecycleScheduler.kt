@@ -27,7 +27,7 @@ import org.springframework.stereotype.Component
  * 채팅방을 예약하고 열고 마감하는 스케줄러.
  *
  * 성사된 재매칭의 방 예약도 여기서 한다 — 성사 트랜잭션은 방을 만들지 않는다(방 생성 실패가
- * 평가 제출을 되돌리면 안 된다). 방이 금요일에 열리므로 한 주기 늦어도 문제가 없다.
+ * 평가 제출을 되돌리면 안 된다). 월~수 성사는 곧바로 열리지만(#401) 한 주기(1분) 늦는 것은 감수한다.
  *
  * 전이 로직은 [ChatRoomEndService]에 있고 사용자 종료와 공유한다.
  *
@@ -85,7 +85,7 @@ class ChatRoomLifecycleScheduler(
     fun sweep() {
         val serverNow = serverTimeProvider.now()
         // 예약 → 그룹 자동 참여 → 개방 → 마감 순으로 둔다. 예약된 방이 같은 주기에 열릴 수는
-        // 있다 — 오버라이드가 예약된 금요일 이후를 가리키면 openDue 가 곧바로 집어간다.
+        // 있다 — 오버라이드가 예약된 개방 시각 이후를 가리키면 openDue 가 곧바로 집어간다.
         rematchChatRoomOpener.openMissing(LocalDateTime.now())
         // 자동 참여를 개방 앞에 둔다. 개방을 기다리던 방에 들어간 사람도 같은 주기에 오픈 알림을 받는다.
         // 이미 열린 방에 들어간 사람은 개방 대상이 아니라 따로 넘긴다.

@@ -79,7 +79,7 @@ class ChatRoomOpenedNotifierTest(
                 memberA.id to "다라님과 대화를 다시 할 수 있어요",
                 memberB.id to "가나님과 대화를 다시 할 수 있어요",
             )
-            notifications.map { it.body }.toSet() shouldBe setOf("일요일 자정까지예요. 대화를 이어서 나눠보세요.")
+            notifications.map { it.body }.toSet() shouldBe setOf("수요일 자정까지예요. 대화를 이어서 나눠보세요.")
         }
 
         "재매칭 상대의 닉네임을 찾지 못하면 일반 문구로 알린다" {

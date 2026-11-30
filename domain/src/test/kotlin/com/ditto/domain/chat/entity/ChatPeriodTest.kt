@@ -42,46 +42,49 @@ class ChatPeriodTest : FreeSpec({
         }
     }
 
-    "upcomingWeekendFrom" - {
-        "주중이면 그 주 금요일을 가리킨다" {
-            val period = ChatPeriod.upcomingWeekendFrom(LocalDateTime.of(2026, 3, 9, 10, 0))
-
-            period.opensAt shouldBe LocalDateTime.of(2026, 3, 13, 0, 0)
-            period.expiresAt shouldBe LocalDateTime.of(2026, 3, 16, 0, 0)
-        }
-
-        "금요일 00:00 정각이면 그 주말이다" {
-            val opensAt = LocalDateTime.of(2026, 3, 13, 0, 0)
-
-            ChatPeriod.upcomingWeekendFrom(opensAt) shouldBe ChatPeriod.of(LocalDate.of(2026, 3, 13))
-            ChatPeriod.upcomingWeekendFrom(opensAt).opensAt shouldBe opensAt
-        }
-
-        // weekendOf 와 갈리는 지점 — 이미 시작된 주말에 합류시키지 않는다.
-        "주말이 시작된 뒤라면 다음 금요일로 넘긴다" {
+    // 재매칭 대화 구간(#401) — 2026-03-09(월) ~ 03-12(목) 00:00 이 그 주의 구간이다.
+    "rematchFrom" - {
+        "월~수면 그 자리에서 열고 그 주 목요일 00:00 에 닫는다" {
             listOf(
-                LocalDateTime.of(2026, 3, 13, 0, 1),
-                LocalDateTime.of(2026, 3, 14, 15, 0),
-                LocalDateTime.of(2026, 3, 15, 23, 59, 40),
+                LocalDateTime.of(2026, 3, 9, 0, 0),
+                LocalDateTime.of(2026, 3, 10, 15, 0),
+                LocalDateTime.of(2026, 3, 11, 23, 59, 59),
             ).forEach { at ->
-                ChatPeriod.upcomingWeekendFrom(at).opensAt shouldBe LocalDateTime.of(2026, 3, 20, 0, 0)
+                val period = ChatPeriod.rematchFrom(at)
+
+                period.opensAt shouldBe at
+                period.expiresAt shouldBe LocalDateTime.of(2026, 3, 12, 0, 0)
+                period.isOpenedAt(at) shouldBe true
             }
         }
 
-        // 닫힌 구간으로 방을 만들면 ACTIVE 로 태어난 뒤 만료 스케줄러가 곧바로 끝낸다.
-        // 이 팩토리의 존재 이유가 그 구간이 나오지 않게 하는 것이다.
-        "돌려주는 구간은 언제나 기준 시각 이후에 열린다" {
+        "목~일이면 다음 주 월요일 00:00 에 열어 목요일 00:00 에 닫는다" {
+            listOf(
+                LocalDateTime.of(2026, 3, 12, 0, 0),
+                LocalDateTime.of(2026, 3, 13, 12, 0),
+                LocalDateTime.of(2026, 3, 15, 23, 59, 59),
+            ).forEach { at ->
+                val period = ChatPeriod.rematchFrom(at)
+
+                period.opensAt shouldBe LocalDateTime.of(2026, 3, 16, 0, 0)
+                period.expiresAt shouldBe LocalDateTime.of(2026, 3, 19, 0, 0)
+                period.isOpenedAt(at) shouldBe false
+            }
+        }
+
+        // 닫힌 구간으로 방을 만들면 ACTIVE 로 태어난 뒤 만료 스케줄러가 곧바로 끝내고, 예약 조회가 완료로 판정해 유실된다.
+        "돌려주는 구간은 언제나 기준 시각 뒤에 닫힌다" {
             listOf(
                 LocalDateTime.of(2026, 3, 9, 0, 0),
-                LocalDateTime.of(2026, 3, 13, 0, 0),
-                LocalDateTime.of(2026, 3, 13, 0, 1),
+                LocalDateTime.of(2026, 3, 11, 23, 59, 59),
+                LocalDateTime.of(2026, 3, 12, 0, 0),
                 LocalDateTime.of(2026, 3, 15, 23, 59, 59),
                 LocalDateTime.of(2026, 3, 16, 0, 0),
             ).forEach { at ->
-                val period = ChatPeriod.upcomingWeekendFrom(at)
+                val period = ChatPeriod.rematchFrom(at)
 
                 (period.opensAt >= at) shouldBe true
-                period.isOpenedAt(at) shouldBe (period.opensAt == at)
+                (period.expiresAt > at) shouldBe true
             }
         }
     }

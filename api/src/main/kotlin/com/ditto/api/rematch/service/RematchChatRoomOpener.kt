@@ -11,6 +11,7 @@ import com.ditto.domain.rematch.entity.Rematch
 import com.ditto.domain.rematch.repository.RematchRepository
 import io.github.oshai.kotlinlogging.KotlinLogging
 import java.time.LocalDateTime
+import java.time.temporal.ChronoUnit
 import org.springframework.stereotype.Component
 
 /**
@@ -20,8 +21,8 @@ import org.springframework.stereotype.Component
  * 그 트랜잭션에 묶으면 방 생성 실패가 평가 제출을 되돌린다. 대신 "성사됐는데 방이 없다"를 정상 상태로
  * 두고 이 어댑터가 맞춘다. 방이 곧 처리 완료 기록이라 별도 표시나 이벤트 전달 장치가 필요 없다.
  *
- * 성사 직후 즉시 만드는 경로는 두지 않는다. 재매칭 방은 금요일에 열려 즉시 만들 이유가 없고,
- * 늦어도 스케줄러 한 주기 안에 예약된다.
+ * 성사 직후 즉시 만드는 경로는 두지 않는다. 월~수 성사는 곧바로 열리지만(#401) 스케줄러 한 주기(1분) 안에
+ * 만들어지므로 성사 트랜잭션에 묶을 만큼 급하지 않다.
  *
  * 성사된 쌍마다 방을 하나씩 만들며 **"같은 쌍의 방이 이미 있는지"는 보지 않는다**(ADR 0017).
  * 같은 두 사람이 서로 다른 주의 그룹에서 각각 성사되고 두 제출이 같은 주에 몰리면 방이 둘 열린다 —
@@ -60,16 +61,11 @@ class RematchChatRoomOpener(
     }
 
     /**
-     * **성사 이후 처음 오는 금요일**에 열도록 예약한다(기획: "금요일 00:00 채팅방 오픈").
+     * 재매칭 대화 구간(월 00:00 ~ 목 00:00, [ChatPeriod.rematchFrom])에 방을 예약한다(#401).
+     * 월~수에 성사되면 그 자리에서 열고, 목~일에 성사되면 다음 월요일에 연다.
      *
-     * 기획은 특정 주말을 약속하지 않으므로 진행 중인 주말에 합류시키지 않는다 — 주말 도중에 성사돼도
-     * 남은 몇 시간에 급히 열지 않고 온전한 72시간을 받는다. 그 덕에 **이미 닫힌 구간이 계산될 수 없다.**
-     * 합류시키면 일요일 늦은 밤 성사(성사를 확정하는 것이 평가 제출이다)에서 방이 몇 분짜리로 열리거나,
-     * 예약이 도는 순간 이미 닫힌 창이 되어 `ACTIVE`로 태어난 뒤 곧바로 만료된다. 후자는 방이 존재하는
-     * 탓에 예약 조회가 완료로 판정해 다시 고치지 않아 조용한 유실이 된다.
-     *
-     * 기준을 `max(성사 시각, 예약 시점)`으로 두는 이유는 예약이 밀린 경우다 — 성사 다음 금요일이 이미
-     * 지났다면 그 금요일에는 열 수 없고, 열 수 있는 가장 이른 금요일이 답이다.
+     * 기준을 `max(성사 시각, 예약 시점)`으로 두는 이유는 예약이 밀린 경우다 — 성사 주의 목요일이 이미
+     * 지났다면 그 구간에는 열 수 없고, 열 수 있는 가장 이른 구간이 답이다. 그 덕에 이미 닫힌 구간이 계산되지 않는다.
      *
      * @return 방을 예약했으면 `true`. 건너뛴 것을 성공으로 세지 않으려고 돌려준다.
      */
@@ -86,14 +82,18 @@ class RematchChatRoomOpener(
         }
 
         val memberIds = listOf(rematch.memberId1, rematch.memberId2)
+        // 월~수 성사면 이 값이 그대로 `opens_at`이 된다. DB 정밀도(마이크로초)에 맞춰 둔다.
+        val period = ChatPeriod.rematchFrom(maxOf(matchedAt, now).truncatedTo(ChronoUnit.MICROS))
         val chatRoomId = chatService.createRematchRoom(
             rematchId = rematch.id,
             memberIds = memberIds,
-            weekend = ChatPeriod.upcomingWeekendFrom(maxOf(matchedAt, now)),
+            period = period,
+            now = now,
         )
+        val opensNow = period.isOpenedAt(now)
         // 방은 이미 커밋됐다. 알림 실패를 여기서 올리면 [openMissing]이 "다음 주기로 넘긴다"고 세는데,
         // 예약 조회가 방 없는 쌍만 집으므로(`findMatchedWithoutChatRoom`) 그 쌍은 다시 오지 않는다.
-        runCatchingExceptions { notifyMatched(rematch.memberId1, rematch.memberId2, chatRoomId) }
+        runCatchingExceptions { notifyMatched(rematch.memberId1, rematch.memberId2, chatRoomId, opensNow) }
             .onFailure { logger.warn(it) { "재매칭 성사 알림 실패 — 방은 예약됐다: rematchId=${rematch.id}" } }
         return true
     }
@@ -103,8 +103,10 @@ class RematchChatRoomOpener(
      *
      * 알림은 방마다 한 번이다(`REMATCH_MATCHED`의 `target_id` = 방 ID) — 예약이 멱등해 같은 방을
      * 다시 만들려 해도 알림은 하나다. 문구에 상대 닉네임이 들어가므로 사람마다 따로 남긴다.
+     *
+     * [opensNow]가 거짓이면(목~일 성사) 방은 월요일에 열리고, 그때 '채팅방 오픈' 알림이 따로 나간다.
      */
-    private fun notifyMatched(memberId1: Long, memberId2: Long, chatRoomId: Long) {
+    private fun notifyMatched(memberId1: Long, memberId2: Long, chatRoomId: Long, opensNow: Boolean) {
         val nicknamesById = memberRepository.findAllById(listOf(memberId1, memberId2))
             .associate { it.id to it.nickname }
 
@@ -112,7 +114,7 @@ class RematchChatRoomOpener(
             val counterpartNickname = nicknamesById[counterpartId] ?: return@forEach
             notificationAppender.append(
                 memberId = receiverId,
-                content = NotificationMessages.rematchMatched(counterpartNickname),
+                content = NotificationMessages.rematchMatched(counterpartNickname, opensNow),
                 targetId = chatRoomId,
             )
         }

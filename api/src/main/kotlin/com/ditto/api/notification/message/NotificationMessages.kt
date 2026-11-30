@@ -103,11 +103,17 @@ object NotificationMessages {
         body = "다음 만남에서 새로운 인연을 만나보세요.",
     )
 
-    /** 재매칭이 성사돼 방이 예약됐다. */
-    fun rematchMatched(counterpartNickname: String): NotificationContent = NotificationContent(
+    /**
+     * 재매칭이 성사돼 방이 생겼다. 월~수 성사면 방이 바로 열리고([opensNow]), 목~일 성사면 다음 월요일에 열린다(#401).
+     */
+    fun rematchMatched(counterpartNickname: String, opensNow: Boolean): NotificationContent = NotificationContent(
         type = NotificationType.REMATCH_MATCHED,
         title = "재매칭이 성사됐어요",
-        body = "${counterpartNickname}님과 대화방이 다시 열렸어요.",
+        body = if (opensNow) {
+            "${counterpartNickname}님과 대화방이 다시 열렸어요. 수요일 자정까지예요."
+        } else {
+            "${counterpartNickname}님과의 대화방은 월요일에 열려요."
+        },
     )
 
     /** [requesterNickname] 이 나에게 대화를 신청했다. 1:1 방은 수락하는 즉시 열린다(목요일 포함, #399). */
@@ -178,11 +184,11 @@ object NotificationMessages {
         body = "일요일 자정까지예요. 천천히 이야기 나눠보세요.",
     )
 
-    /** 재매칭 방이 열렸다. 유형은 일반 방과 같고 문구만 다르다. */
+    /** 재매칭 방이 열렸다. 유형은 일반 방과 같고 문구만 다르다. 재매칭 방은 월~수에 열린다(#401). */
     fun rematchChatRoomOpened(counterpartNickname: String): NotificationContent = NotificationContent(
         type = NotificationType.CHAT_ROOM_OPENED,
         title = "${counterpartNickname}님과 대화를 다시 할 수 있어요",
-        body = "일요일 자정까지예요. 대화를 이어서 나눠보세요.",
+        body = "수요일 자정까지예요. 대화를 이어서 나눠보세요.",
     )
 
     /**
