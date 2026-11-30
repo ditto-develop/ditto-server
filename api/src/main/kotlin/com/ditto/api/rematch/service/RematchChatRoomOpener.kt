@@ -43,16 +43,20 @@ class RematchChatRoomOpener(
      * 실패해도 그 쌍만 롤백된다. 배치 전체를 한 트랜잭션으로 묶으면 뒤쪽 한 건 때문에 앞서 성공한
      * 것까지 폐기되고, 조회가 그 쌍을 매 주기 다시 집어오므로 한 쌍이 예약을 영구히 막는다.
      *
+     * 개방 구간은 실제 시각 [now]로 잡고(`opens_at`에 가짜 시각이 박히면 오버라이드를 끈 뒤 방이 미래에 갇힌다),
+     * 바로 열지와 성사 알림 문구는 서버 시각 [serverNow]로 정한다. 같은 주기의 개방(`openDue`)이 서버 시각을 따르므로,
+     * 둘을 다른 시계로 정하면 QA 시각 오버라이드에서 "월요일에 열려요"와 '채팅방 오픈' 알림이 함께 나간다.
+     *
      * @return 이번 호출로 새로 만들어진 방 수
      */
-    fun openMissing(now: LocalDateTime): Int {
+    fun openMissing(now: LocalDateTime, serverNow: LocalDateTime = now): Int {
         val matched = rematchRepository.findMatchedWithoutChatRoom(RESERVE_BATCH_SIZE)
         if (matched.isEmpty()) {
             return 0
         }
 
         val opened = matched.count { rematch ->
-            runCatchingExceptions { reserve(rematch, now) }
+            runCatchingExceptions { reserve(rematch, now, serverNow) }
                 .onFailure { logger.warn(it) { "재매칭 방 예약 실패 — 다음 주기로 넘긴다: rematchId=${rematch.id}" } }
                 .getOrDefault(false)
         }
@@ -69,7 +73,7 @@ class RematchChatRoomOpener(
      *
      * @return 방을 예약했으면 `true`. 건너뛴 것을 성공으로 세지 않으려고 돌려준다.
      */
-    private fun reserve(rematch: Rematch, now: LocalDateTime): Boolean {
+    private fun reserve(rematch: Rematch, now: LocalDateTime, serverNow: LocalDateTime): Boolean {
         val matchedAt = rematch.matchedAt()
             ?: error("성사되지 않은 재매칭에는 방을 만들 수 없습니다: rematchId=${rematch.id}")
 
@@ -88,9 +92,9 @@ class RematchChatRoomOpener(
             rematchId = rematch.id,
             memberIds = memberIds,
             period = period,
-            now = now,
+            now = serverNow,
         )
-        val opensNow = period.isOpenedAt(now)
+        val opensNow = period.isOpenedAt(serverNow)
         // 방은 이미 커밋됐다. 알림 실패를 여기서 올리면 [openMissing]이 "다음 주기로 넘긴다"고 세는데,
         // 예약 조회가 방 없는 쌍만 집으므로(`findMatchedWithoutChatRoom`) 그 쌍은 다시 오지 않는다.
         runCatchingExceptions { notifyMatched(rematch.memberId1, rematch.memberId2, chatRoomId, opensNow) }

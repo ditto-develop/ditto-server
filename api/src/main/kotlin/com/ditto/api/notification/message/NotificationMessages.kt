@@ -191,6 +191,13 @@ object NotificationMessages {
         body = "수요일 자정까지예요. 대화를 이어서 나눠보세요.",
     )
 
+    /** 재매칭 방이 열렸는데 상대 닉네임을 찾지 못했다. 일반 방 문구("일요일 자정까지")는 재매칭 종료 시각과 맞지 않아 따로 둔다. */
+    fun rematchChatRoomOpenedWithoutNickname(): NotificationContent = NotificationContent(
+        type = NotificationType.CHAT_ROOM_OPENED,
+        title = "재매칭 대화를 다시 할 수 있어요",
+        body = "수요일 자정까지예요. 대화를 이어서 나눠보세요.",
+    )
+
     /**
      * 상대가 메시지를 보냈다. 본문은 미리보기다 — 이미지는 내용을 문구로 대신한다
      * (본문에 S3 key 가 그대로 들어가면 안 된다).

@@ -150,6 +150,25 @@ class RematchChatRoomOpenerTest(
             )
         }
 
+        // QA 시각 오버라이드: 성사는 서버 시각(월요일)으로 기록되지만 실제 시각은 다른 요일일 수 있다.
+        // 바로 열지와 문구를 서버 시각으로 정해야 같은 주기의 개방(openDue, 서버 시각)과 어긋나지 않는다.
+        "서버 시각이 구간 안이면 실제 시각과 무관하게 바로 열렸다고 알린다" {
+            val memberA = memberRepository.save(MemberFixture.create(nickname = "가나", status = MemberStatus.ACTIVE))
+            val memberB = memberRepository.save(MemberFixture.create(nickname = "다라", status = MemberStatus.ACTIVE))
+            saveMatchedRematch(memberA = memberA.id, memberB = memberB.id, matchedAt = MATCHED_ON_MONDAY)
+            val realSaturday = LocalDateTime.of(2026, 3, 7, 10, 0)
+
+            rematchChatRoomOpener.openMissing(now = realSaturday, serverNow = JUST_AFTER_MATCH)
+
+            chatRoomRepository.findAll().single().status shouldBe ChatRoomStatus.ACTIVE
+            notificationRepository.findAll()
+                .filter { it.type == NotificationType.REMATCH_MATCHED }
+                .map { it.body }.toSet() shouldBe setOf(
+                "다라님과 대화방이 다시 열렸어요. 수요일 자정까지예요.",
+                "가나님과 대화방이 다시 열렸어요. 수요일 자정까지예요.",
+            )
+        }
+
         // 방이 곧 처리 완료 기록이라 별도 표시가 없다 — 조회가 다시 집어오지 않는지로 확인한다.
         "다시 불러도 방이 늘지 않는다(멱등)" {
             saveMatchedRematch()

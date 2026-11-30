@@ -96,12 +96,13 @@ class ChatRoomLifecycleSchedulerTest : FreeSpec({
         verify { unansweredGroupInvitationJoiner.joinUnanswered(OVERRIDDEN_NOW) }
     }
 
-    "재매칭 예약은 실제 시각을 쓴다 — opens_at 에 가짜 시각이 저장되면 오버라이드를 꺼도 방이 미래에 갇힌다" {
+    "재매칭 예약은 실제 시각으로 구간을 잡는다 — opens_at 에 가짜 시각이 저장되면 오버라이드를 꺼도 방이 미래에 갇힌다" {
         val reservedAt = slot<LocalDateTime>()
 
         scheduler.sweep()
 
-        verify { rematchChatRoomOpener.openMissing(capture(reservedAt)) }
+        // 바로 열지와 성사 문구는 같은 주기의 개방처럼 서버 시각으로 정한다.
+        verify { rematchChatRoomOpener.openMissing(capture(reservedAt), OVERRIDDEN_NOW) }
         (reservedAt.captured == OVERRIDDEN_NOW) shouldBe false
         (reservedAt.captured > LocalDateTime.of(2026, 1, 1, 0, 0)) shouldBe true
     }
