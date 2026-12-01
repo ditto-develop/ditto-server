@@ -6,7 +6,6 @@ import com.ditto.api.match.dto.SecretMatchingStateResponse
 import com.ditto.api.system.featureflag.FeatureFlags
 import com.ditto.domain.match.entity.CandidateOrigin
 import com.ditto.domain.match.entity.PersonalMatchStatus
-import com.ditto.domain.match.repository.GroupMatchMemberRepository
 import com.ditto.domain.match.repository.MatchCandidateRepository
 import com.ditto.domain.match.repository.PersonalMatchRepository
 import com.ditto.domain.quiz.entity.MatchingType
@@ -30,7 +29,6 @@ class SecretMatchingStateService(
     private val quizSetRepository: QuizSetRepository,
     private val quizProgressRepository: QuizProgressRepository,
     private val personalMatchRepository: PersonalMatchRepository,
-    private val groupMatchMemberRepository: GroupMatchMemberRepository,
     private val matchCandidateRepository: MatchCandidateRepository,
     private val sanctionRepository: SanctionRepository,
     private val groupMatchingStatusReader: GroupMatchingStatusReader,
@@ -63,10 +61,6 @@ class SecretMatchingStateService(
                 PersonalMatchStatus.ACCEPTED,
                 memberId,
             ) != null,
-            isAcceptedInFormedGroup = groupMatchMemberRepository.existsAcceptedInFormedGroupOfWeek(
-                memberId,
-                week.startedOn,
-            ),
             groupMatchingStatus = quizSetRepository
                 .findCompletedQuizSetInWeek(memberId, MatchingType.GROUP, week.startedOn)
                 ?.let { groupMatchingStatusReader.read(memberId, it.id) },
@@ -85,7 +79,7 @@ class SecretMatchingStateService(
             "시크릿 매칭 홈 카드: memberId=$memberId now=${facts.now} quizSetId=${facts.oneToOneQuizSet.id} " +
                 "state=${card.state} nextRoundAt=${card.nextRoundAt} " +
                 "progress=${progress?.status} completedAt=${progress?.completedAt} " +
-                "accepted1on1=${facts.hasAcceptedOneToOneMatch} formedGroup=${facts.isAcceptedInFormedGroup} " +
+                "accepted1on1=${facts.hasAcceptedOneToOneMatch} " +
                 "groupStatus=${facts.groupMatchingStatus} warned=${facts.isUnderWarningSanction} " +
                 "secretCandidates=${facts.hasSecretCandidates}"
         }

@@ -10,6 +10,10 @@ import com.ditto.common.exception.ErrorException
 import com.ditto.domain.match.GroupMatchFixture
 import com.ditto.domain.match.entity.GroupMatch
 import com.ditto.domain.match.entity.GroupMatchMember
+import com.ditto.domain.chat.ChatRoomFixture
+import com.ditto.domain.chat.ChatRoomMemberFixture
+import com.ditto.domain.chat.repository.ChatRoomMemberRepository
+import com.ditto.domain.chat.repository.ChatRoomRepository
 import com.ditto.domain.match.repository.GroupMatchMemberRepository
 import com.ditto.domain.match.repository.GroupMatchRepository
 import com.ditto.domain.member.entity.Member
@@ -51,6 +55,8 @@ class QuizProgressServiceTest(
     private val featureFlagAdminService: FeatureFlagAdminService,
     private val groupMatchRepository: GroupMatchRepository,
     private val groupMatchMemberRepository: GroupMatchMemberRepository,
+    private val chatRoomRepository: ChatRoomRepository,
+    private val chatRoomMemberRepository: ChatRoomMemberRepository,
     dataSource: DataSource,
 ) : IntegrationTest(dataSource, {
 
@@ -685,11 +691,11 @@ class QuizProgressServiceTest(
             memberId: Long,
             acceptedCount: Int = 0,
             respond: GroupMatchMember.() -> Unit = {},
-        ) {
+        ): GroupMatchMember {
             val group = groupMatchRepository.save(
                 GroupMatchFixture.create(quizSetId = groupQuizSetId, acceptedCount = acceptedCount),
             )
-            groupMatchMemberRepository.save(GroupMatchMember.candidate(group.id, memberId).apply(respond))
+            return groupMatchMemberRepository.save(GroupMatchMember.candidate(group.id, memberId).apply(respond))
         }
 
         fun saveOtherMembersGroup(groupQuizSetId: Long) =
@@ -805,6 +811,26 @@ class QuizProgressServiceTest(
             val exception = shouldThrow<WarnException> { submitAt(memberId, oneToOneQuizzes[0], friday) }
 
             exception.errorCode shouldBe ErrorCode.QUIZ_OTHER_TYPE_ALREADY_COMPLETED
+        }
+
+        "성사된 그룹 방을 나왔으면 1:1 을 풀 수 있다" {
+            enableSecretMatching()
+            val memberId = setupMember()
+            val groupQuizSetId = completeGroupQuiz(memberId)
+            val invitation = saveInvitationToNewGroup(
+                groupQuizSetId,
+                memberId,
+                acceptedCount = GroupMatch.ACTIVATION_THRESHOLD,
+            ) { accept() }
+            val room = chatRoomRepository.save(ChatRoomFixture.group(sourceId = invitation.roomId, now = friday))
+            chatRoomMemberRepository.save(
+                ChatRoomMemberFixture.create(roomId = room.id, memberId = memberId).apply { leave(friday) },
+            )
+            val (oneToOneQuizSetId, oneToOneQuizzes) = setupWeekQuizSet(MatchingType.ONE_TO_ONE)
+
+            submitAt(memberId, oneToOneQuizzes[0], friday)
+
+            oneToOneProgressStatus(memberId, oneToOneQuizSetId) shouldBe QuizProgressStatus.COMPLETED
         }
     }
 })

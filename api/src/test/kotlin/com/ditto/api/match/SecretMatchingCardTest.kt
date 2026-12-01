@@ -36,7 +36,6 @@ class SecretMatchingCardTest : FreeSpec({
         now: LocalDateTime,
         oneToOneProgress: QuizProgress? = null,
         hasAcceptedOneToOneMatch: Boolean = false,
-        isAcceptedInFormedGroup: Boolean = false,
         groupMatchingStatus: GroupMatchingStatus? = null,
         isUnderWarningSanction: Boolean = false,
         hasSecretCandidates: Boolean = false,
@@ -46,7 +45,6 @@ class SecretMatchingCardTest : FreeSpec({
         oneToOneQuizSet = oneToOneQuizSet,
         oneToOneProgress = oneToOneProgress,
         hasAcceptedOneToOneMatch = hasAcceptedOneToOneMatch,
-        isAcceptedInFormedGroup = isAcceptedInFormedGroup,
         groupMatchingStatus = groupMatchingStatus,
         isUnderWarningSanction = isUnderWarningSanction,
         hasSecretCandidates = hasSecretCandidates,
@@ -62,7 +60,7 @@ class SecretMatchingCardTest : FreeSpec({
         "1:1 성사, 성사된 그룹 수락, 경고 제재 중이면 시크릿 후보가 있어도 NONE 이다" {
             listOf(
                 facts(friday, hasAcceptedOneToOneMatch = true, hasSecretCandidates = true),
-                facts(friday, isAcceptedInFormedGroup = true, hasSecretCandidates = true),
+                facts(friday, groupMatchingStatus = GroupMatchingStatus.JOINED_GROUP, hasSecretCandidates = true),
                 facts(friday, isUnderWarningSanction = true, hasSecretCandidates = true),
             ).forEach { cardOf(it).state shouldBe SecretMatchingState.NONE }
         }
@@ -97,6 +95,11 @@ class SecretMatchingCardTest : FreeSpec({
             listOf(GroupMatchingStatus.NOT_INVITED, GroupMatchingStatus.DECLINED).forEach {
                 cardOf(facts(thursday, groupMatchingStatus = it)).state shouldBe SecretMatchingState.ELIGIBLE
             }
+        }
+
+        "성사된 그룹 방을 나왔거나 방이 해체된 그룹 완주자는 ELIGIBLE 이다" {
+            cardOf(facts(friday, groupMatchingStatus = GroupMatchingStatus.LEFT_GROUP)) shouldBe
+                SecretMatchingCard(SecretMatchingState.ELIGIBLE, firstRound)
         }
 
         "목요일에 기다리던 그룹 완주자도 그룹 응답 마감부터 ELIGIBLE 이다" {

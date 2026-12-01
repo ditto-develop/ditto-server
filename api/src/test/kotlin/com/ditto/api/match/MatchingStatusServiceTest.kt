@@ -2,6 +2,10 @@ package com.ditto.api.match
 
 import com.ditto.api.match.service.MatchingStatusService
 import com.ditto.api.support.IntegrationTest
+import com.ditto.domain.chat.ChatRoomFixture
+import com.ditto.domain.chat.ChatRoomMemberFixture
+import com.ditto.domain.chat.repository.ChatRoomMemberRepository
+import com.ditto.domain.chat.repository.ChatRoomRepository
 import com.ditto.domain.match.GroupMatchFixture
 import com.ditto.domain.match.PersonalMatchFixture
 import com.ditto.domain.match.entity.GroupMatchMember
@@ -17,6 +21,8 @@ class MatchingStatusServiceTest(
     private val personalMatchRepository: PersonalMatchRepository,
     private val groupMatchRepository: GroupMatchRepository,
     private val groupMatchMemberRepository: GroupMatchMemberRepository,
+    private val chatRoomRepository: ChatRoomRepository,
+    private val chatRoomMemberRepository: ChatRoomMemberRepository,
     dataSource: DataSource,
 ) : IntegrationTest(dataSource, {
 
@@ -118,6 +124,22 @@ class MatchingStatusServiceTest(
         val invitation = groupMatchMemberRepository.save(GroupMatchMember.candidate(room.id, memberId))
         invitation.accept()
         groupMatchMemberRepository.save(invitation)
+
+        val result = matchingStatusService.getMatchingStatus(memberId, quizSetId)
+
+        result.groupJoined shouldBe true
+        result.groupJoinPending shouldBe false
+    }
+
+    "성사된 그룹 방을 나왔어도 groupJoined=true 다" {
+        val group = groupMatchRepository.save(
+            GroupMatchFixture.create(quizSetId = quizSetId, acceptedCount = 3),
+        )
+        groupMatchMemberRepository.save(GroupMatchMember.candidate(group.id, memberId).apply { accept() })
+        val room = chatRoomRepository.save(ChatRoomFixture.group(sourceId = group.id))
+        chatRoomMemberRepository.save(
+            ChatRoomMemberFixture.create(roomId = room.id, memberId = memberId).apply { leave(ChatRoomFixture.DEFAULT_NOW) },
+        )
 
         val result = matchingStatusService.getMatchingStatus(memberId, quizSetId)
 

@@ -34,7 +34,6 @@ data class SecretMatchingFacts(
     val oneToOneQuizSet: QuizSet,
     val oneToOneProgress: QuizProgress?,
     val hasAcceptedOneToOneMatch: Boolean,
-    val isAcceptedInFormedGroup: Boolean,
     /** 그룹 퀴즈를 완주하지 않았으면 null */
     val groupMatchingStatus: GroupMatchingStatus?,
     val isUnderWarningSanction: Boolean,
@@ -50,7 +49,9 @@ data class SecretMatchingCard(
         // 조건이 겹치므로 위에서부터 빠져나가는 순서가 곧 규칙이다.
         fun determine(facts: SecretMatchingFacts): SecretMatchingCard {
             if (facts.now <= facts.oneToOneQuizSet.endDate) return none()
-            if (facts.hasAcceptedOneToOneMatch || facts.isAcceptedInFormedGroup) return none()
+            if (facts.hasAcceptedOneToOneMatch || facts.groupMatchingStatus == GroupMatchingStatus.JOINED_GROUP) {
+                return none()
+            }
             if (facts.isUnderWarningSanction) return none()
             if (facts.hasSecretCandidates) return facts.cardWithNextRound(SecretMatchingState.SECRET_RESULT)
 
