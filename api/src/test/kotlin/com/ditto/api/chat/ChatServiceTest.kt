@@ -677,6 +677,21 @@ class ChatServiceTest(
         page.nextCursor shouldBe saved[1].id
     }
 
+    "원문이 이미 받은 범위라 결과가 비어도 cursor 보다 과거가 있으면 nextCursor 를 준다" {
+        // given
+        val room = saveOpenedRoom(100L, 1L, 2L)
+        val saved = (1..4).map { chatMessageRepository.save(ChatMessage.of(room.id, 2L, "메시지 $it")) }
+
+        // when
+        val page = chatService.getMessages(
+            memberId = 1L, roomId = room.id, cursor = saved[2].id, size = 30, fromMessageId = saved[3].id,
+        )
+
+        // then
+        page.messages shouldBe emptyList()
+        page.nextCursor shouldBe saved[2].id
+    }
+
     "원문이 방의 첫 메시지면 원문까지 받은 뒤 nextCursor 는 null 이다" {
         val room = saveOpenedRoom(100L, 1L, 2L)
         val saved = (1..3).map { chatMessageRepository.save(ChatMessage.of(room.id, 2L, "메시지 $it")) }

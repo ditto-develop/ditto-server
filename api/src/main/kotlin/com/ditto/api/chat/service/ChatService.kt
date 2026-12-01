@@ -241,9 +241,11 @@ class ChatService(
     ): ChatMessagesResponse {
         chatRoomAccessChecker.validateMember(roomId, memberId)
 
-        val pageSize = if (fromMessageId == null) size.coerceIn(1, MAX_PAGE_SIZE) else MAX_RANGE_SIZE
-        val messages = chatMessageRepository.findByRoomIdWithCursor(roomId, cursor, pageSize, fromMessageId)
-        val nextCursor = nextCursorOf(roomId, messages, pageSize, fromMessageId)
+        val (messages, nextCursor) = if (fromMessageId == null) {
+            findPage(roomId, cursor, size)
+        } else {
+            findMessagesUpToParent(roomId, cursor, fromMessageId)
+        }
         val roomMembers = chatRoomMemberRepository.findByRoomId(roomId)
         val parentMessagesById = findParentMessagesById(messages)
 
@@ -353,15 +355,31 @@ class ChatService(
         )
     }
 
+    /** 가득 찼을 때만 더 과거가 있다고 본다. */
+    private fun findPage(roomId: Long, cursor: Long?, size: Int): Pair<List<ChatMessage>, Long?> {
+        val pageSize = size.coerceIn(1, MAX_PAGE_SIZE)
+        val messages = chatMessageRepository.findByRoomIdWithCursor(roomId, cursor, pageSize)
+        val nextCursor = if (messages.size == pageSize) messages.last().id else null
+        return messages to nextCursor
+    }
+
     /**
-     * 페이지가 가득 찼으면 더 과거가 있다고 본다. 원문까지 불러온 범위는 가득 차지 않아도 원문보다 과거가
-     * 남을 수 있어 확인한다. 이걸 놓치면 원문으로 이동한 뒤 위로 스크롤이 끊긴다.
+     * 가득 차지 않아도 원문보다 과거가 남을 수 있어 확인한다. 놓치면 원문으로 이동한 뒤 위로 스크롤이 끊긴다.
+     * 원문이 이미 받은 범위라 결과가 비면 cursor 보다 과거를 본다.
      */
-    private fun nextCursorOf(roomId: Long, messages: List<ChatMessage>, pageSize: Int, fromMessageId: Long?): Long? {
-        val oldest = messages.lastOrNull() ?: return null
-        if (messages.size == pageSize) return oldest.id
-        if (fromMessageId == null) return null
-        return oldest.id.takeIf { chatMessageRepository.existsByRoomIdAndIdLessThan(roomId, it) }
+    private fun findMessagesUpToParent(
+        roomId: Long,
+        cursor: Long?,
+        parentMessageId: Long,
+    ): Pair<List<ChatMessage>, Long?> {
+        val messages = chatMessageRepository.findByRoomIdWithCursor(
+            roomId, cursor, MAX_MESSAGES_UP_TO_PARENT, parentMessageId,
+        )
+        if (messages.size == MAX_MESSAGES_UP_TO_PARENT) return messages to messages.last().id
+
+        val oldestId = messages.lastOrNull()?.id ?: cursor ?: return messages to null
+        val nextCursor = oldestId.takeIf { chatMessageRepository.existsByRoomIdAndIdLessThan(roomId, it) }
+        return messages to nextCursor
     }
 
     /** 페이지의 답장 원문을 한 번에 읽는다. 원문은 페이지 밖(더 과거)에 있을 수 있다. */
@@ -450,10 +468,8 @@ class ChatService(
 
     companion object {
         private const val MAX_PAGE_SIZE = 100
-
         // 방이 사흘만 열려 넉넉하다(2026-12 운영 최대 874건). 넘치면 nextCursor 로 이어 받는다.
-        private const val MAX_RANGE_SIZE = 1000
-
+        private const val MAX_MESSAGES_UP_TO_PARENT = 1000
         private const val MAX_IMAGE_BYTES = 10L * 1024 * 1024 // 10MB
         private const val IMAGE_CONTENT_TYPE_PREFIX = "image/"
         private const val IMAGE_KEY_ROOT = "chat"
