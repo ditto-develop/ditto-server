@@ -38,6 +38,26 @@ class ChatMessageTest(
                 message.messageType shouldBe ChatMessageType.IMAGE
             }
         }
+
+        "when: parentMessageId 를 지정하면" - {
+            "then: 답장 대상이 저장된다" {
+                val parent = chatMessageRepository.save(ChatMessage.of(roomId = 1L, senderId = 2L, content = "원문"))
+
+                val reply = chatMessageRepository.save(
+                    ChatMessage.of(roomId = 1L, senderId = 3L, content = "답장", parentMessageId = parent.id),
+                )
+
+                chatMessageRepository.findById(reply.id).get().parentMessageId shouldBe parent.id
+            }
+        }
+
+        "when: parentMessageId 를 지정하지 않으면" - {
+            "then: 답장 대상이 없다" {
+                val message = chatMessageRepository.save(ChatMessage.of(roomId = 1L, senderId = 2L, content = "안녕"))
+
+                message.parentMessageId shouldBe null
+            }
+        }
     }
 
     "unreadCountAmong — 메시지별 안읽음 수" - {
