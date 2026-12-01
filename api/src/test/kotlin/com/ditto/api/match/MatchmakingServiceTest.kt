@@ -2,8 +2,12 @@ package com.ditto.api.match
 
 import com.ditto.api.match.service.MatchmakingService
 import com.ditto.api.support.IntegrationTest
+import com.ditto.api.system.featureflag.FeatureFlagAdminService
+import com.ditto.api.system.featureflag.FeatureFlags
 import com.ditto.common.exception.ErrorCode
 import com.ditto.common.exception.WarnException
+import com.ditto.domain.chat.ChatRoomFixture
+import com.ditto.domain.chat.repository.ChatRoomRepository
 import com.ditto.domain.match.MatchCandidateFixture
 import com.ditto.domain.match.PersonalMatchFixture
 import com.ditto.domain.match.entity.CandidateOrigin
@@ -29,6 +33,7 @@ import com.ditto.domain.quiz.repository.QuizAnswerRepository
 import com.ditto.domain.quiz.repository.QuizProgressRepository
 import com.ditto.domain.quiz.repository.QuizRepository
 import com.ditto.domain.quiz.repository.QuizSetRepository
+import com.ditto.domain.system.entity.FeatureFlagKey
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.collections.shouldHaveSize
@@ -50,10 +55,15 @@ class MatchmakingServiceTest(
     private val groupMatchRepository: GroupMatchRepository,
     private val groupMatchMemberRepository: GroupMatchMemberRepository,
     private val memberBlockRepository: MemberBlockRepository,
+    private val chatRoomRepository: ChatRoomRepository,
+    private val featureFlags: FeatureFlags,
+    private val featureFlagAdminService: FeatureFlagAdminService,
     dataSource: DataSource,
 ) : IntegrationTest(
     dataSource,
     {
+        beforeTest { featureFlags.evict() }
+        afterTest { featureFlags.evict() }
 
         // 성별·나이 미상 회원은 매칭에서 제외되므로, 성별/나이 무관 점수 테스트의 기본 회원은 둘 다 갖게 둔다.
         fun saveMember(
@@ -531,6 +541,65 @@ class MatchmakingServiceTest(
                 result.poolSize shouldBe 3
                 candidatePairsOf(quizSetId, CandidateOrigin.SECRET_FIRST) shouldContainExactlyInAnyOrder
                     listOf(setOf(rejecter, pendingReceiver), setOf(rejected, pendingReceiver))
+            }
+
+            "라운드 전에 성사 방이 끝났으면 다시 들고, 라운드 시각부터 끝났거나 방에 남아 있으면 빠진다" {
+                featureFlagAdminService.set(FeatureFlagKey.SECRET_MATCHING, enabled = true, adminMemberId = 1L)
+                val (quizSetId, quizId1, quizId2) = saveWeekQuizSetWithTwoQuizzes()
+                val thursday = monday.plusDays(3).atTime(10, 0)
+                val leftBeforeRound = saveMember("라운드전나감")
+                val leftBeforeRoundPartner = saveMember("라운드전나감상대")
+                val leftAtRound = saveMember("라운드정각나감")
+                val leftAtRoundPartner = saveMember("라운드정각나감상대")
+                val stillInRoom = saveMember("대화중")
+                val stillInRoomPartner = saveMember("대화중상대")
+                val unmatched = saveMember("미성사")
+                listOf(
+                    leftBeforeRound, leftBeforeRoundPartner, leftAtRound, leftAtRoundPartner,
+                    stillInRoom, stillInRoomPartner, unmatched,
+                ).forEach { saveCompleted(quizSetId, quizId1, quizId2, it) }
+                fun saveAcceptedWithRoom(memberId: Long, partnerId: Long, endedAt: LocalDateTime?) {
+                    matchCandidateRepository.saveAll(
+                        listOf(
+                            MatchCandidateFixture.create(ownerMemberId = memberId, otherMemberId = partnerId, quizSetId = quizSetId),
+                            MatchCandidateFixture.create(ownerMemberId = partnerId, otherMemberId = memberId, quizSetId = quizSetId),
+                        ),
+                    )
+                    val match = personalMatchRepository.save(
+                        PersonalMatchFixture.create(memberId, partnerId, quizSetId, PersonalMatchStatus.ACCEPTED),
+                    )
+                    val room = ChatRoomFixture.personal(sourceId = match.id, now = thursday)
+                    endedAt?.let { room.endByUser(it) }
+                    chatRoomRepository.save(room)
+                }
+                saveAcceptedWithRoom(leftBeforeRound, leftBeforeRoundPartner, firstRoundStartsAt.minusSeconds(1))
+                saveAcceptedWithRoom(leftAtRound, leftAtRoundPartner, firstRoundStartsAt)
+                saveAcceptedWithRoom(stillInRoom, stillInRoomPartner, endedAt = null)
+
+                val result = matchmakingService.generateSecretRoundCandidates(quizSetId, CandidateOrigin.SECRET_FIRST)
+
+                result.poolSize shouldBe 3
+                candidatePairsOf(quizSetId, CandidateOrigin.SECRET_FIRST) shouldContainExactlyInAnyOrder
+                    listOf(setOf(leftBeforeRound, unmatched), setOf(leftBeforeRoundPartner, unmatched))
+            }
+
+            "시크릿 매칭 플래그가 꺼져 있으면 성사 방이 끝났어도 빠진다" {
+                val (quizSetId, quizId1, quizId2) = saveWeekQuizSetWithTwoQuizzes()
+                val left = saveMember("나감")
+                val partner = saveMember("나감상대")
+                val unmatched = saveMember("미성사")
+                listOf(left, partner, unmatched).forEach { saveCompleted(quizSetId, quizId1, quizId2, it) }
+                val match = personalMatchRepository.save(
+                    PersonalMatchFixture.create(left, partner, quizSetId, PersonalMatchStatus.ACCEPTED),
+                )
+                val thursday = monday.plusDays(3).atTime(10, 0)
+                chatRoomRepository.save(
+                    ChatRoomFixture.personal(sourceId = match.id, now = thursday).apply { endByUser(thursday) },
+                )
+
+                val result = matchmakingService.generateSecretRoundCandidates(quizSetId, CandidateOrigin.SECRET_FIRST)
+
+                result.poolSize shouldBe 1
             }
 
             "시크릿 후보가 생긴 셋은 정규 재생성을 거부하고 후보를 건드리지 않는다" {
