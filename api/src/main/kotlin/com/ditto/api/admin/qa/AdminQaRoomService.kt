@@ -184,6 +184,7 @@ class AdminQaRoomService(
             },
             sentAt = message.createdAt,
             unreadCount = message.unreadCountAmong(roomMembers),
+            parentMessageId = message.parentMessageId,
         )
     }
 

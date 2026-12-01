@@ -311,6 +311,7 @@
     function clearComposerIfSent(form, submitter, failed) {
         if (form.id !== 'qa-composer' || submitter?.name === 'preset' || failed) return;
         form.elements.content.value = '';
+        form.elements.parentMessageId.value = '';
         form.elements.content.focus();
     }
 
