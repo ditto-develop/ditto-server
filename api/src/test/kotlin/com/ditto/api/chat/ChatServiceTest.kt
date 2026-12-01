@@ -645,6 +645,24 @@ class ChatServiceTest(
 
         chatMessageRepository.findById(textReply.id).get().parentMessageId shouldBe parent.id
         chatMessageRepository.findById(imageReply.id).get().parentMessageId shouldBe parent.id
+        textReply.parentMessage?.messageId shouldBe parent.id
+        textReply.parentMessage?.content shouldBe "주말에 뭐 해요?"
+    }
+
+    "답장을 조회하면 원문이 페이지 밖에 있어도 원문 미리보기가 함께 온다. 사진 원문은 열람 URL 을 준다" {
+        val room = saveOpenedRoom(100L, 1L, 2L)
+        val photo = chatMessageRepository.save(ChatMessage.of(room.id, 2L, "chat/2/photo.png", ChatMessageType.IMAGE))
+        (1..3).forEach { chatMessageRepository.save(ChatMessage.of(room.id, 2L, "메시지 $it")) }
+        val reply = chatService.sendMessage(senderId = 1L, roomId = room.id, content = "멋져요", parentMessageId = photo.id)
+
+        val page = chatService.getMessages(memberId = 1L, roomId = room.id, cursor = null, size = 2)
+
+        val parentMessage = page.messages.first { it.id == reply.id }.parentMessage
+        parentMessage?.messageId shouldBe photo.id
+        parentMessage?.senderId shouldBe 2L
+        parentMessage?.messageType shouldBe ChatMessageType.IMAGE
+        parentMessage?.imageUrl shouldNotBe null
+        page.messages.single { it.id != reply.id }.parentMessage shouldBe null
     }
 
     "다른 방·없는·서버가 만든 메시지에는 답장할 수 없다" {

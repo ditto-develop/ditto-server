@@ -8,6 +8,7 @@ import com.ditto.api.chat.dto.ChatImageUploadUrlsResponse
 import com.ditto.api.chat.dto.ChatLeaveResult
 import com.ditto.api.chat.dto.ChatMessageResponse
 import com.ditto.api.chat.dto.ChatMessagesResponse
+import com.ditto.api.chat.dto.ChatParentMessageResponse
 import com.ditto.api.chat.dto.ChatReadEvent
 import com.ditto.api.chat.dto.ChatReadRequest
 import com.ditto.api.chat.dto.ChatRoomResponse
@@ -35,6 +36,7 @@ import org.springframework.messaging.simp.SimpMessagingTemplate
 import org.springframework.restdocs.operation.preprocess.Preprocessors.preprocessRequest
 import org.springframework.restdocs.operation.preprocess.Preprocessors.preprocessResponse
 import org.springframework.restdocs.operation.preprocess.Preprocessors.prettyPrint
+import org.springframework.restdocs.payload.JsonFieldType
 import org.springframework.restdocs.payload.PayloadDocumentation.fieldWithPath
 import org.springframework.restdocs.request.RequestDocumentation.parameterWithName
 import org.springframework.restdocs.request.RequestDocumentation.pathParameters
@@ -154,6 +156,8 @@ class ChatControllerTest : ControllerUnitTest() {
                                 fieldWithPath("data[].lastMessage.createdAt").description("메시지 생성일시").optional(),
                                 fieldWithPath("data[].lastMessage.unreadCount")
                                     .description("이 메시지를 아직 읽지 않은, 발신자를 뺀 현재 참여자 수 (SYSTEM 은 항상 0)").optional(),
+                                fieldWithPath("data[].lastMessage.parentMessage").type(JsonFieldType.OBJECT)
+                                    .description("방 목록에서는 원문을 싣지 않아 항상 null").optional(),
                                 fieldWithPath("data[].unreadCount").description("안읽음 수"),
                                 fieldWithPath("data[].createdAt").description("채팅방 생성일시"),
                                 fieldWithPath("data[].opensAt").description("채팅 개방 시각 (금요일 00:00)"),
@@ -196,8 +200,17 @@ class ChatControllerTest : ControllerUnitTest() {
     @DisplayName("채팅방의 과거 메시지를 커서로 조회한다")
     fun getMessages() {
         every { chatService.getMessages(any(), any(), any(), any()) } returns ChatMessagesResponse(
-            // IMAGE 메시지를 하나 섞는다 — imageUrl 이 전부 null 이면 스키마에서 그 필드가 빠진다.
+            // IMAGE 메시지와 그 사진에 답장한 메시지를 섞는다. 값이 전부 null 이면 스키마에서 그 필드가 빠진다.
             messages = listOf(
+                sampleMessage(id = 4L).copy(
+                    parentMessage = ChatParentMessageResponse(
+                        messageId = 3L,
+                        senderId = 2L,
+                        messageType = ChatMessageType.IMAGE,
+                        content = "chat/2/photo.png",
+                        imageUrl = "https://cdn.example.com/chat/2/photo.png",
+                    ),
+                ),
                 sampleMessage(id = 3L, imageUrl = "https://cdn.example.com/chat/2/photo.png"),
                 sampleMessage(id = 2L),
                 // 서버가 만든 첫 대화 힌트 — 보낸 사람이 없다.
@@ -261,6 +274,15 @@ class ChatControllerTest : ControllerUnitTest() {
                                 fieldWithPath("data.messages[].createdAt").description("메시지 생성일시"),
                                 fieldWithPath("data.messages[].unreadCount")
                                     .description("이 메시지를 아직 읽지 않은, 발신자를 뺀 현재 참여자 수. 0 이면 모두 읽음 (SYSTEM·QUIZ_HINT 는 항상 0)"),
+                                fieldWithPath("data.messages[].parentMessage").description("답장이면 인용한 원문 (아니면 null)").optional(),
+                                fieldWithPath("data.messages[].parentMessage.messageId").description("원문 메시지 ID").optional(),
+                                fieldWithPath("data.messages[].parentMessage.senderId").description("원문을 보낸 회원 ID").optional(),
+                                fieldWithPath("data.messages[].parentMessage.messageType")
+                                    .description("원문 유형 (TEXT, IMAGE, QUIZ_CARD)").optional(),
+                                fieldWithPath("data.messages[].parentMessage.content")
+                                    .description("원문 내용 (IMAGE 는 S3 key, QUIZ_CARD 는 JSON)").optional(),
+                                fieldWithPath("data.messages[].parentMessage.imageUrl")
+                                    .description("IMAGE 원문 열람용 presigned URL (아니면 null)").optional(),
                                 fieldWithPath("data.nextCursor").description("다음 페이지 커서 (더 없으면 null)").optional(),
                                 fieldWithPath("error").description("에러 정보 (성공 시 null)"),
                             )

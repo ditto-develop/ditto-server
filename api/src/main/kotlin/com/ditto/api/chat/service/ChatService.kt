@@ -5,6 +5,7 @@ import com.ditto.api.chat.dto.ChatImageUploadUrlsRequest
 import com.ditto.api.chat.dto.ChatImageUploadUrlsResponse
 import com.ditto.api.chat.dto.ChatMessageResponse
 import com.ditto.api.chat.dto.ChatMessagesResponse
+import com.ditto.api.chat.dto.ChatParentMessageResponse
 import com.ditto.api.chat.dto.ChatReadEvent
 import com.ditto.api.chat.dto.ChatRoomResponse
 import com.ditto.api.system.ServerTimeProvider
@@ -235,9 +236,12 @@ class ChatService(
         val messages = chatMessageRepository.findByRoomIdWithCursor(roomId, cursor, pageSize)
         val nextCursor = if (messages.size == pageSize) messages.last().id else null
         val roomMembers = chatRoomMemberRepository.findByRoomId(roomId)
+        val parentMessagesById = findParentMessagesById(messages)
 
         return ChatMessagesResponse(
-            messages = messages.map { toMessageResponse(it, roomMembers) },
+            messages = messages.map { message ->
+                toMessageResponse(message, roomMembers, message.parentMessageId?.let(parentMessagesById::get))
+            },
             nextCursor = nextCursor,
         )
     }
@@ -259,7 +263,7 @@ class ChatService(
     ): ChatMessageResponse {
         chatRoomAccessChecker.validateActiveMember(roomId, senderId)
         val body = validateAndNormalizeContent(senderId, content, messageType)
-        parentMessageId?.let { validateParentMessage(roomId, it) }
+        val parentMessage = parentMessageId?.let { requireReplyableParentMessage(roomId, it) }
 
         val message = chatMessageRepository.save(
             ChatMessage.of(
@@ -270,7 +274,7 @@ class ChatService(
                 parentMessageId = parentMessageId,
             ),
         )
-        return toMessageResponse(message, chatRoomMemberRepository.findByRoomId(roomId))
+        return toMessageResponse(message, chatRoomMemberRepository.findByRoomId(roomId), parentMessage)
     }
 
     /**
@@ -309,11 +313,12 @@ class ChatService(
         }
 
     /** chat_message.id 는 방 구분 없는 전역 값이라 다른 방 메시지를 가리킬 수 있다. */
-    private fun validateParentMessage(roomId: Long, parentMessageId: Long) {
+    private fun requireReplyableParentMessage(roomId: Long, parentMessageId: Long): ChatMessage {
         val parent = chatMessageRepository.findById(parentMessageId).orElse(null)
         if (parent == null || !parent.canBeRepliedToIn(roomId)) {
             throw WarnException(ErrorCode.CHAT_MESSAGE_NOT_REPLYABLE)
         }
+        return parent
     }
 
     /**
@@ -339,15 +344,28 @@ class ChatService(
         )
     }
 
-    /** 저장된 메시지를 응답으로. IMAGE 는 content(S3 key)를 presigned GET URL 로 해석해 imageUrl 에 담는다. */
-    private fun toMessageResponse(message: ChatMessage, roomMembers: Collection<ChatRoomMember>): ChatMessageResponse {
-        val imageUrl = if (message.messageType == ChatMessageType.IMAGE) {
-            objectStorage.issueViewUrl(message.content)
-        } else {
-            null
-        }
-        return ChatMessageResponse.of(message, imageUrl, roomMembers)
+    /** 페이지의 답장 원문을 한 번에 읽는다. 원문은 페이지 밖(더 과거)에 있을 수 있다. */
+    private fun findParentMessagesById(messages: List<ChatMessage>): Map<Long, ChatMessage> {
+        val parentMessageIds = messages.mapNotNull { it.parentMessageId }.distinct()
+        if (parentMessageIds.isEmpty()) return emptyMap()
+        return chatMessageRepository.findAllById(parentMessageIds).associateBy { it.id }
     }
+
+    private fun toMessageResponse(
+        message: ChatMessage,
+        roomMembers: Collection<ChatRoomMember>,
+        parentMessage: ChatMessage? = null,
+    ): ChatMessageResponse =
+        ChatMessageResponse.of(
+            message = message,
+            imageUrl = imageUrlOf(message),
+            roomMembers = roomMembers,
+            parentMessage = parentMessage?.let { ChatParentMessageResponse.of(it, imageUrlOf(it)) },
+        )
+
+    /** IMAGE 는 content(S3 key)를 presigned GET URL 로 바꾼다. */
+    private fun imageUrlOf(message: ChatMessage): String? =
+        if (message.messageType == ChatMessageType.IMAGE) objectStorage.issueViewUrl(message.content) else null
 
     /**
      * 그룹 방의 기본 이름(= 그룹 퀴즈 주제)을 방 ID 로 모아 온다.

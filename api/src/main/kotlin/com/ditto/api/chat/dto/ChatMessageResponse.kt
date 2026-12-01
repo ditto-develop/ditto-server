@@ -17,9 +17,16 @@ data class ChatMessageResponse(
     val createdAt: LocalDateTime,
     // 안 읽은 참여자 수. 규칙은 ChatMessage.unreadCountAmong
     val unreadCount: Int,
+    // 답장이면 인용한 원문. 방 목록의 lastMessage 에는 싣지 않는다.
+    val parentMessage: ChatParentMessageResponse? = null,
 ) {
     companion object {
-        fun of(message: ChatMessage, imageUrl: String?, roomMembers: Collection<ChatRoomMember>): ChatMessageResponse =
+        fun of(
+            message: ChatMessage,
+            imageUrl: String?,
+            roomMembers: Collection<ChatRoomMember>,
+            parentMessage: ChatParentMessageResponse? = null,
+        ): ChatMessageResponse =
             ChatMessageResponse(
                 id = message.id,
                 roomId = message.roomId,
@@ -29,6 +36,7 @@ data class ChatMessageResponse(
                 imageUrl = imageUrl,
                 createdAt = message.createdAt,
                 unreadCount = message.unreadCountAmong(roomMembers),
+                parentMessage = parentMessage,
             )
 
         /** SYSTEM 메시지는 unreadCount 가 항상 0 이라 참여자 목록이 필요 없다. */
