@@ -5,6 +5,7 @@ import com.ditto.api.chat.dto.ChatImageUploadUrlsRequest
 import com.ditto.api.chat.dto.ChatImageUploadUrlsResponse
 import com.ditto.api.chat.dto.ChatMessageResponse
 import com.ditto.api.chat.dto.ChatMessagesResponse
+import com.ditto.api.chat.dto.ChatParentMessageResponse
 import com.ditto.api.chat.dto.ChatReadEvent
 import com.ditto.api.chat.dto.ChatRoomResponse
 import com.ditto.api.system.ServerTimeProvider
@@ -24,6 +25,7 @@ import com.ditto.domain.chat.repository.ChatMessageRepository
 import com.ditto.domain.chat.repository.ChatRoomMemberRepository
 import com.ditto.domain.chat.repository.ChatRoomRepository
 import com.ditto.infrastructure.storage.ObjectStorage
+import org.springframework.data.repository.findByIdOrNull
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.time.LocalDateTime
@@ -227,17 +229,31 @@ class ChatService(
         if (muted) roomMember.mute(realNow()) else roomMember.unmute()
     }
 
-    /** 방의 과거 메시지 커서 페이징 (최신순). cursor 미만(더 과거)으로 size 개. */
-    fun getMessages(memberId: Long, roomId: Long, cursor: Long?, size: Int): ChatMessagesResponse {
+    /**
+     * 방의 과거 메시지 커서 페이징 (최신순). cursor 미만(더 과거)으로 size 개.
+     * fromMessageId 를 주면 답장 원문까지 한 번에 준다.
+     */
+    fun getMessages(
+        memberId: Long,
+        roomId: Long,
+        cursor: Long?,
+        size: Int,
+        fromMessageId: Long? = null,
+    ): ChatMessagesResponse {
         chatRoomAccessChecker.validateMember(roomId, memberId)
 
-        val pageSize = size.coerceIn(1, MAX_PAGE_SIZE)
-        val messages = chatMessageRepository.findByRoomIdWithCursor(roomId, cursor, pageSize)
-        val nextCursor = if (messages.size == pageSize) messages.last().id else null
+        val (messages, nextCursor) = if (fromMessageId == null) {
+            findPage(roomId, cursor, size)
+        } else {
+            findMessagesUpToParent(roomId, cursor, fromMessageId)
+        }
         val roomMembers = chatRoomMemberRepository.findByRoomId(roomId)
+        val parentMessagesById = findParentMessagesOf(messages)
 
         return ChatMessagesResponse(
-            messages = messages.map { toMessageResponse(it, roomMembers) },
+            messages = messages.map { message ->
+                toMessageResponse(message, roomMembers, message.parentMessageId?.let(parentMessagesById::get))
+            },
             nextCursor = nextCursor,
         )
     }
@@ -255,14 +271,22 @@ class ChatService(
         roomId: Long,
         content: String,
         messageType: ChatMessageType = ChatMessageType.TEXT,
+        parentMessageId: Long? = null,
     ): ChatMessageResponse {
         chatRoomAccessChecker.validateActiveMember(roomId, senderId)
         val body = validateAndNormalizeContent(senderId, content, messageType)
+        val parentMessage = parentMessageId?.let { requireReplyableParentMessage(roomId, it) }
 
         val message = chatMessageRepository.save(
-            ChatMessage.of(roomId = roomId, senderId = senderId, content = body, messageType = messageType),
+            ChatMessage.of(
+                roomId = roomId,
+                senderId = senderId,
+                content = body,
+                messageType = messageType,
+                parentMessageId = parentMessageId,
+            ),
         )
-        return toMessageResponse(message, chatRoomMemberRepository.findByRoomId(roomId))
+        return toMessageResponse(message, chatRoomMemberRepository.findByRoomId(roomId), parentMessage)
     }
 
     /**
@@ -300,6 +324,11 @@ class ChatService(
                 throw WarnException(ErrorCode.CHAT_MESSAGE_TYPE_NOT_SENDABLE)
         }
 
+    /** chat_message.id 는 방 구분 없는 전역 값이라 다른 방 메시지를 가리킬 수 있다. */
+    private fun requireReplyableParentMessage(roomId: Long, parentMessageId: Long): ChatMessage =
+        chatMessageRepository.findByIdOrNull(parentMessageId)?.takeIf { it.canBeRepliedToIn(roomId) }
+            ?: throw WarnException(ErrorCode.CHAT_MESSAGE_NOT_REPLYABLE)
+
     /**
      * 읽음 처리. 커서가 실제로 전진했을 때만 브로드캐스트용 이벤트를 돌려준다(재시도·후진은 null).
      * 이탈자는 커서만 기록하고 이벤트는 내지 않는다. unreadCount 에 세지 않는 사람이라 이벤트가 나가면 상대가 하나 더 뺀다.
@@ -323,15 +352,54 @@ class ChatService(
         )
     }
 
-    /** 저장된 메시지를 응답으로. IMAGE 는 content(S3 key)를 presigned GET URL 로 해석해 imageUrl 에 담는다. */
-    private fun toMessageResponse(message: ChatMessage, roomMembers: Collection<ChatRoomMember>): ChatMessageResponse {
-        val imageUrl = if (message.messageType == ChatMessageType.IMAGE) {
-            objectStorage.issueViewUrl(message.content)
-        } else {
-            null
-        }
-        return ChatMessageResponse.of(message, imageUrl, roomMembers)
+    /** 가득 찼을 때만 더 과거가 있다고 본다. */
+    private fun findPage(roomId: Long, cursor: Long?, size: Int): Pair<List<ChatMessage>, Long?> {
+        val pageSize = size.coerceIn(1, MAX_PAGE_SIZE)
+        val messages = chatMessageRepository.findByRoomIdWithCursor(roomId, cursor, pageSize)
+        val nextCursor = if (messages.size == pageSize) messages.last().id else null
+        return messages to nextCursor
     }
+
+    /** 가득 차지 않아도 원문보다 과거가 남을 수 있어 확인한다. 놓치면 원문으로 이동한 뒤 위로 스크롤이 끊긴다. */
+    private fun findMessagesUpToParent(
+        roomId: Long,
+        cursor: Long?,
+        parentMessageId: Long,
+    ): Pair<List<ChatMessage>, Long?> {
+        val messages = chatMessageRepository.findByRoomIdWithCursor(
+            roomId, cursor, size = MAX_MESSAGES_UP_TO_PARENT, fromMessageId = parentMessageId,
+        )
+        if (messages.size == MAX_MESSAGES_UP_TO_PARENT) return messages to messages.last().id
+
+        // 원문이 이미 받은 범위라 결과가 비면 cursor 가 받은 것 중 가장 오래된 메시지다.
+        val oldestReceivedId = messages.lastOrNull()?.id ?: cursor
+            ?: return messages to null
+        val nextCursor = oldestReceivedId.takeIf { chatMessageRepository.existsByRoomIdAndIdLessThan(roomId, it) }
+        return messages to nextCursor
+    }
+
+    /** 페이지의 답장 원문을 한 번에 읽는다. 원문은 페이지 밖(더 과거)에 있을 수 있다. */
+    private fun findParentMessagesOf(messages: List<ChatMessage>): Map<Long, ChatMessage> {
+        val parentMessageIds = messages.mapNotNull { it.parentMessageId }.distinct()
+        if (parentMessageIds.isEmpty()) return emptyMap()
+        return chatMessageRepository.findAllById(parentMessageIds).associateBy { it.id }
+    }
+
+    private fun toMessageResponse(
+        message: ChatMessage,
+        roomMembers: Collection<ChatRoomMember>,
+        parentMessage: ChatMessage? = null,
+    ): ChatMessageResponse =
+        ChatMessageResponse.of(
+            message = message,
+            imageUrl = imageUrlOf(message),
+            roomMembers = roomMembers,
+            parentMessage = parentMessage?.let { ChatParentMessageResponse.of(it, imageUrlOf(it)) },
+        )
+
+    /** IMAGE 는 content(S3 key)를 presigned GET URL 로 바꾼다. */
+    private fun imageUrlOf(message: ChatMessage): String? =
+        if (message.messageType == ChatMessageType.IMAGE) objectStorage.issueViewUrl(message.content) else null
 
     /**
      * 그룹 방의 기본 이름(= 그룹 퀴즈 주제)을 방 ID 로 모아 온다.
@@ -396,6 +464,8 @@ class ChatService(
 
     companion object {
         private const val MAX_PAGE_SIZE = 100
+        // 방이 사흘만 열려 넉넉하다(2026-12 운영 최대 874건). 넘치면 nextCursor 로 이어 받는다.
+        private const val MAX_MESSAGES_UP_TO_PARENT = 1000
         private const val MAX_IMAGE_BYTES = 10L * 1024 * 1024 // 10MB
         private const val IMAGE_CONTENT_TYPE_PREFIX = "image/"
         private const val IMAGE_KEY_ROOT = "chat"

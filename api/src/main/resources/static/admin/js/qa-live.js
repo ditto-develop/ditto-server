@@ -307,9 +307,12 @@
         form.querySelectorAll('button').forEach((button) => { button.disabled = disabled; });
     }
 
-    // 실패하면 친 메시지를 지우지 않는다. 빠른 입력은 입력창을 쓰지 않았으니 건드리지 않는다.
+    // 실패하면 친 메시지를 지우지 않는다. 빠른 입력은 입력창을 쓰지 않았으니 본문은 두고 답장 번호만 비운다.
+    // 번호가 남으면 다음에 친 메시지가 답장으로 나간다.
     function clearComposerIfSent(form, submitter, failed) {
-        if (form.id !== 'qa-composer' || submitter?.name === 'preset' || failed) return;
+        if (form.id !== 'qa-composer' || failed) return;
+        form.elements.parentMessageId.value = '';
+        if (submitter?.name === 'preset') return;
         form.elements.content.value = '';
         form.elements.content.focus();
     }

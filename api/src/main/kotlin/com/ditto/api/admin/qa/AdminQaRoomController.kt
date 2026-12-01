@@ -55,19 +55,24 @@ class AdminQaRoomController(
         return "qa/room"
     }
 
-    /** 빠른 입력([preset])이 있으면 [content] 대신 그 메시지들을 보낸다. 중간에 거부되면 거기서 멈춘다. */
+    /**
+     * 빠른 입력([preset])이 있으면 [content] 대신 그 메시지들을 보낸다. 중간에 거부되면 거기서 멈춘다.
+     * [parentMessageId]는 직접 입력한 메시지에만 붙인다.
+     */
     @PostMapping("/admin/qa/rooms/{roomId}/messages")
     fun sendMessages(
         @PathVariable roomId: Long,
         @RequestParam dummyId: Long,
         @RequestParam(required = false) content: String?,
         @RequestParam(required = false) preset: QaMessagePreset?,
+        @RequestParam(required = false) parentMessageId: Long?,
         redirectAttributes: RedirectAttributes,
     ): String {
-        val contents = preset?.contents() ?: listOf(content.orEmpty())
-        redirectAttributes.flashDummyAction(qaMemberLabels.one(dummyId), "메시지 ${contents.size}개 전송") {
+        val requests = preset?.contents()?.map { ChatSendRequest(content = it) }
+            ?: listOf(ChatSendRequest(content = content.orEmpty(), parentMessageId = parentMessageId))
+        redirectAttributes.flashDummyAction(qaMemberLabels.one(dummyId), "메시지 ${requests.size}개 전송") {
             val sender = authenticationOf(dummyId)
-            contents.forEach { chatStompController.sendMessage(roomId, ChatSendRequest(content = it), sender) }
+            requests.forEach { chatStompController.sendMessage(roomId, it, sender) }
         }
         return QaRoutes.room(roomId)
     }

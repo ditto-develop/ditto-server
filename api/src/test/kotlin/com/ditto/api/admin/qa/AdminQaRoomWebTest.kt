@@ -205,6 +205,41 @@ class AdminQaRoomWebTest(
             }
         }
 
+        "답장할 번호를 넣으면 그 메시지에 답장하고 방 화면에 표시한다" {
+            val tester = saveMember("테스터")
+            val dummy = saveMember("dummy-female-aaaa")
+            val room = saveRoom(ChatRoomFixture.personal(), listOf(tester, dummy))
+            val parent = saveMessage(room, tester)
+
+            mockMvc.perform(
+                post("/admin/qa/rooms/{id}/messages", room.id)
+                    .param("dummyId", dummy.id.toString())
+                    .param("content", "저도요")
+                    .param("parentMessageId", parent.id.toString())
+                    .asAdmin(),
+            ).andExpect(flash().attributeExists("message"))
+
+            val reply = messagesIn(room).last()
+            reply.parentMessageId shouldBe parent.id
+            mockMvc.perform(get("/admin/qa/rooms/{id}", room.id).with(authentication(admin)))
+                .andExpect(content().string(containsString("↪ #${parent.id}에 답장")))
+        }
+
+        "답장할 수 없는 메시지 번호면 7013 거부를 보여주고 메시지를 남기지 않는다" {
+            val dummy = saveMember("dummy-female-aaaa")
+            val room = saveRoom(ChatRoomFixture.personal(), listOf(saveMember("테스터"), dummy))
+
+            mockMvc.perform(
+                post("/admin/qa/rooms/{id}/messages", room.id)
+                    .param("dummyId", dummy.id.toString())
+                    .param("content", "저도요")
+                    .param("parentMessageId", "999999")
+                    .asAdmin(),
+            ).andExpect(flash().attribute("error", containsString("(코드 7013)")))
+
+            messagesIn(room) shouldHaveSize 0
+        }
+
         "연속 입력은 35개를 차례로 보낸다" {
             val dummy = saveMember("dummy-female-aaaa")
             val room = saveRoom(ChatRoomFixture.personal(), listOf(saveMember("테스터"), dummy))

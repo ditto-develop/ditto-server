@@ -38,6 +38,43 @@ class ChatMessageTest(
                 message.messageType shouldBe ChatMessageType.IMAGE
             }
         }
+
+        "when: parentMessageId 를 지정하면" - {
+            "then: 답장 대상이 저장된다" {
+                val parent = chatMessageRepository.save(ChatMessage.of(roomId = 1L, senderId = 2L, content = "원문"))
+
+                val reply = chatMessageRepository.save(
+                    ChatMessage.of(roomId = 1L, senderId = 3L, content = "답장", parentMessageId = parent.id),
+                )
+
+                chatMessageRepository.findById(reply.id).get().parentMessageId shouldBe parent.id
+            }
+        }
+
+        "when: parentMessageId 를 지정하지 않으면" - {
+            "then: 답장 대상이 없다" {
+                val message = chatMessageRepository.save(ChatMessage.of(roomId = 1L, senderId = 2L, content = "안녕"))
+
+                message.parentMessageId shouldBe null
+            }
+        }
+    }
+
+    "canBeRepliedToIn — 답장 대상이 될 수 있는가" - {
+        "같은 방의 회원 메시지는 답장할 수 있다" {
+            listOf(ChatMessageType.TEXT, ChatMessageType.IMAGE, ChatMessageType.QUIZ_CARD).forEach { type ->
+                ChatMessageFixture.create(roomId = 1L, messageType = type).canBeRepliedToIn(1L) shouldBe true
+            }
+        }
+
+        "다른 방 메시지는 답장할 수 없다" {
+            ChatMessageFixture.create(roomId = 2L).canBeRepliedToIn(1L) shouldBe false
+        }
+
+        "서버가 만든 메시지는 답장할 수 없다" {
+            ChatMessageFixture.create(roomId = 1L, messageType = ChatMessageType.SYSTEM).canBeRepliedToIn(1L) shouldBe false
+            ChatMessage.quizHint(roomId = 1L, content = "{}").canBeRepliedToIn(1L) shouldBe false
+        }
     }
 
     "unreadCountAmong — 메시지별 안읽음 수" - {

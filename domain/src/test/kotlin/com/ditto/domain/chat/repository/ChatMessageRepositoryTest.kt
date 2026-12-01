@@ -37,6 +37,20 @@ class ChatMessageRepositoryTest(
             }
         }
 
+        "given: fromMessageId 를 주면" - {
+            "then: 그 id 이상 cursor 미만만 최신순으로 반환한다" {
+                val saved = (1..5).map {
+                    chatMessageRepository.save(ChatMessage.of(roomId = 1L, senderId = 1L, content = "m$it"))
+                }
+
+                val result = chatMessageRepository.findByRoomIdWithCursor(
+                    roomId = 1L, cursor = saved[4].id, size = 10, fromMessageId = saved[1].id,
+                )
+
+                result.map { it.id } shouldBe listOf(saved[3].id, saved[2].id, saved[1].id)
+            }
+        }
+
         "given: 서로 다른 방의 메시지가 섞여 있을 때" - {
             "when: 특정 방으로 조회하면" - {
                 "then: 그 방 메시지만 반환한다" {

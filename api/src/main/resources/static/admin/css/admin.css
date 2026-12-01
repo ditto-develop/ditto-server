@@ -885,7 +885,9 @@ table.tbl tr.qa-row-ended td { color: var(--text-muted); }
 }
 .qa-msg { display: flex; flex-direction: column; align-items: flex-start; max-width: 78%; }
 .qa-msg.mine { align-self: flex-end; align-items: flex-end; }
-.qa-msg-meta { display: flex; gap: 8px; font-size: 11px; color: var(--text-muted); margin-bottom: 3px; }
+.qa-msg-meta { display: flex; flex-wrap: wrap; gap: 2px 8px; font-size: 11px; color: var(--text-muted); margin-bottom: 3px; }
+.qa-msg-meta > * { white-space: nowrap; }
+.qa-msg.mine .qa-msg-meta { justify-content: flex-end; }
 .qa-msg-meta b { color: var(--text-sub); }
 .qa-msg-line { display: flex; align-items: flex-end; gap: 6px; }
 .qa-msg.mine .qa-msg-line { flex-direction: row-reverse; }
@@ -911,6 +913,8 @@ table.tbl tr.qa-row-ended td { color: var(--text-muted); }
 .qa-composer-dummies { flex: none; }
 .qa-composer-row select { width: 210px; }
 .qa-composer-row input { flex: 1; min-width: 0; }
+.qa-composer-row input.qa-composer-reply { flex: none; width: 110px; }
+.qa-reply-to { color: var(--text-sub); }
 .qa-composer select, .qa-composer input {
     padding: 9px 12px;
     border: 1px solid var(--border);
@@ -1109,6 +1113,8 @@ table.tbl tr.qa-row-ended td { color: var(--text-muted); }
     .stats-section { scroll-margin-top: 110px; }
     .stats-totals.four { grid-template-columns: repeat(2, 1fr); }
     .qa-composer-dummies, .qa-composer-row select { width: 100%; }
+    .qa-composer-row input[name="content"] { flex-basis: 100%; }
+    .qa-composer-row input.qa-composer-reply { flex: 1; width: auto; }
 
     /* 손가락으로 누르기 어려운 작은 버튼을 키운다. */
     .btn.sm { padding: 9px 12px; }

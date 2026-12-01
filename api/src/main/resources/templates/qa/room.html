@@ -65,6 +65,8 @@
                                     <div class="qa-msg-meta">
                                         <b th:text="${message.sender.nickname}">홍길동</b>
                                         <span th:text="|${#temporals.format(message.sentAt, 'HH:mm:ss')} · #${message.messageId}|">12:00:00</span>
+                                        <span class="qa-reply-to" th:if="${message.parentMessageId != null}"
+                                              th:text="|↪ #${message.parentMessageId}에 답장|">↪ #10에 답장</span>
                                     </div>
                                     <div class="qa-msg-line">
                                         <div class="qa-bubble"
@@ -90,6 +92,8 @@
                                 </span>
                                 <input type="text" name="content" placeholder="더미로 보낼 메시지 (Enter로 전송)"
                                        aria-label="더미로 보낼 메시지" autocomplete="off" autofocus/>
+                                <input class="qa-composer-reply" type="number" name="parentMessageId" min="1"
+                                       placeholder="답장할 #" aria-label="답장할 메시지 번호 (비우면 일반 메시지)"/>
                                 <button class="btn" type="submit">보내기</button>
                             </div>
                             <div class="qa-presets">

@@ -60,7 +60,15 @@ class ChatStompController(
             if (request.messageType == ChatMessageType.QUIZ_CARD) {
                 sendQuizCard(memberId, roomId, request)
             } else {
-                listOf(chatService.sendMessage(memberId, roomId, request.content, request.messageType))
+                listOf(
+                    chatService.sendMessage(
+                        senderId = memberId,
+                        roomId = roomId,
+                        content = request.content,
+                        messageType = request.messageType,
+                        parentMessageId = request.parentMessageId,
+                    ),
+                )
                     .onEach { messagingTemplate.convertAndSend(ChatStompDestinations.roomTopic(roomId), it) }
             }
         } catch (e: WarnException) {
@@ -77,6 +85,9 @@ class ChatStompController(
 
     private fun sendQuizCard(memberId: Long, roomId: Long, request: ChatSendRequest): List<ChatMessageResponse> {
         val quizId = request.quizId ?: throw WarnException(ErrorCode.BAD_REQUEST, "질문 카드에는 quizId 가 필요합니다.")
+        if (request.parentMessageId != null) {
+            throw WarnException(ErrorCode.BAD_REQUEST, "질문 카드는 답장으로 보낼 수 없습니다.")
+        }
         val result = quizCardService.send(memberId, roomId, quizId, request.content)
         val topic = ChatStompDestinations.roomTopic(roomId)
         result.messages.forEach { messagingTemplate.convertAndSend(topic, it) }

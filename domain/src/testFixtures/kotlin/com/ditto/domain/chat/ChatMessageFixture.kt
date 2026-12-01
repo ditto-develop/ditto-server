@@ -11,11 +11,13 @@ object ChatMessageFixture {
         senderId: Long = 1L,
         content: String = "안녕하세요",
         messageType: ChatMessageType = ChatMessageType.TEXT,
+        parentMessageId: Long? = null,
         id: Long = 0L,
     ): ChatMessage = ChatMessage.of(
         roomId = roomId,
         senderId = senderId,
         content = content,
         messageType = messageType,
+        parentMessageId = parentMessageId,
     ).withId(id)
 }

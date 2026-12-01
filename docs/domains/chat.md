@@ -5,7 +5,7 @@
 ## 용어
 - `ChatRoom` — 채팅방. `source_type`(PERSONAL/GROUP) + `source_id`(원본 매칭 ID). 매칭당 1개(unique).
 - `ChatRoomMember` — 방 참여자 + `last_read_message_id`(회원별 읽음 커서) + `left_at`(이탈 시각, 참여 중이면 NULL) + `hidden_at`(내 목록에서 숨긴 시각, 보이면 NULL). `hasRead(messageId)`가 읽음 판단의 기준이다.
-- `ChatMessage` — 방 메시지. `id`(단조 증가)가 정렬·커서 페이징 키. `sender_id`는 서버가 만든 첫 대화 힌트(`QUIZ_HINT`)만 NULL 이다.
+- `ChatMessage` — 방 메시지. `id`(단조 증가)가 정렬·커서 페이징 키. `sender_id`는 서버가 만든 첫 대화 힌트(`QUIZ_HINT`)만 NULL 이다. `parent_message_id`는 답장이 인용한 같은 방 메시지(답장이 아니면 NULL, [답장](#답장-fe-계약)).
 - `ChatQuizCard` — 방에 올라간 질문 카드(방·문항당 1개). `ChatQuizHint` — 방의 첫 대화 힌트 표시(방당 1개).
 - `ChatPeriod` — 채팅이 열려 있는 주말 구간(금 00:00 ~ 월 00:00). 값 객체.
 - `ChatRoomStatus`(SCHEDULED/ACTIVE/ENDED), `ChatEndReason`(EXPIRED/USER_ENDED/INSUFFICIENT_MEMBERS).
@@ -84,6 +84,24 @@ SCHEDULED ──개방 시각 도달──> ACTIVE ──만료 또는 사용자
 - **방이 생긴 뒤부터 끝나기 전까지만** 보인다. 끝난 방 7004, 상대 탈퇴·차단 7008, 방 유형이 맞지 않으면 7009, 방의 퀴즈셋을 못 찾으면 7012. 개방 전(`SCHEDULED`)에도 보이고 `canSendCard=false` + `chatOpensAt`으로 딤드 버튼을 그린다.
 - 비율은 그 주 전체 완주자 기준 마감 스냅샷이다([quiz 도메인](quiz.md) "퀴즈 기록·통계"). 그룹 분포는 방 멤버 기준 실시간 인원이다.
 
+## 답장 (FE 계약)
+
+카카오톡처럼 메시지를 길게 눌러 인용하고 답한다(#403). 말풍선 모양은 FE 몫이고, 서버는 답장 관계를 저장하고 원문 미리보기와 원문 위치 불러오기를 준다.
+
+| 구분 | 허용 유형 |
+|---|---|
+| 답장 메시지 | `TEXT`·`IMAGE` |
+| 인용할 원문 | 같은 방의 `TEXT`·`IMAGE`·`QUIZ_CARD` |
+
+- **보내기**: 기존 전송 프레임에 `parentMessageId`를 붙인다. `{ "messageType": "TEXT", "content": "저도요", "parentMessageId": 10 }`.
+  - 원문이 다른 방·없는 메시지·`SYSTEM`·`QUIZ_HINT`면 `CHAT_MESSAGE_NOT_REPLYABLE`(7013), 질문 카드에 붙이면 `BAD_REQUEST`(0001)로 거부한다.
+  - **STOMP 전송 거부는 아직 앱에 오지 않는다.** 전송 실패 응답은 로드맵이다(`docs/plans/fe-request.md`). 거부된 답장은 앱에서 말없이 사라진다.
+- **받기**: 메시지 응답(REST 조회·STOMP 브로드캐스트)의 `parentMessage`에 원문 `{id, senderId, messageType, content, imageUrl}`이 실린다. 사진 원문은 `imageUrl`에 열람 URL, 질문 카드 원문은 `content`에 카드 JSON 그대로다. 보낸 사람 이름은 FE 가 `senderId`로 그린다. 방 목록의 `lastMessage`에는 싣지 않는다(항상 null).
+- **원문으로 이동**: 원문이 이미 불러온 범위 안이면 부르지 않고 스크롤만 한다. 밖이면 `GET /api/v1/chat/rooms/{roomId}/messages?cursor={화면에서 가장 오래된 메시지 id}&fromMessageId={parentMessage.id}`로 원문부터 그 앞까지 한 번에 받는다. `size`는 무시하고 최대 1000개다.
+  - 응답에 `id == fromMessageId`인 메시지가 없으면(1000개 초과) 같은 `fromMessageId`에 `cursor=nextCursor`를 붙여 다시 부른다.
+  - 이 응답의 `nextCursor`도 평소처럼 "있으면 더 과거가 있다"로 쓰면 된다.
+- 필드 추가만이라 FE 가 모르는 채로 서버를 먼저 배포해도 화면이 깨지지 않는다. 옛 FE 에는 답장이 인용 없는 일반 메시지로 보인다.
+
 ## STOMP 프레임 (FE 계약)
 
 구독 토픽 `/sub/chat/rooms/{roomId}`에는 메시지·READ·카드 거부 세 종류의 프레임이 흐른다. 클라이언트는 `type` 유무로 가른다 — 메시지 프레임에는 `type`이 없고 `messageType`이 있다.
@@ -103,7 +121,12 @@ SCHEDULED ──개방 시각 도달──> ACTIVE ──만료 또는 사용자
 
 ## 핵심 규칙·불변식
 - 방 생성: `PersonalMatch` 수락(ACCEPT) 시, 그룹은 `GroupMatch` 활성화 시 같은 트랜잭션에서 생성, 멱등(이미 있으면 no-op).
-- 페이징: `id` 커서(`id < cursor` DESC), OFFSET 금지. 응답 `nextCursor` = 반환된 가장 과거 메시지 id(페이지가 가득 찼을 때만, 아니면 null).
+- 페이징: `id` 커서(`id < cursor` DESC), OFFSET 금지. 응답 `nextCursor` = 반환된 가장 과거 메시지 id(페이지가 가득 찼을 때만, 아니면 null). 답장 원문으로 이동하는 `fromMessageId` 조회는 가득 차지 않아도 `nextCursor`를 줄 수 있다(아래 답장 항목).
+- 답장 원문은 같은 방의 회원 메시지만 된다(`ChatMessage.canBeRepliedToIn`). `chat_message.id`가 방 구분 없는 전역 값이라 방을 따로 확인한다(읽음 커서와 같은 이유).
+  - 원문은 복사해 두지 않고 조회할 때 읽는다. 메시지 수정·삭제가 없어 원문이 바뀌지 않고, 복사하면 암호화도 한 번 더 해야 한다. 페이지의 원문은 한 번에 모아 읽는다(원문이 페이지보다 과거여도 온다). 방 목록은 이미 방마다 조회해, 원문까지 읽으면 쿼리가 방마다 하나 더 늘어 싣지 않는다.
+  - `fromMessageId` 조회는 가득 차지 않아도 원문보다 과거가 남아 있으면 `nextCursor`를 준다(결과가 비면 `cursor`보다 과거를 본다). 주지 않으면 원문으로 이동한 뒤 위로 스크롤이 끊긴다.
+  - 거부(7013·0001) 확인: 앱 거부는 로그에서 `답장할 수 없는 메시지입니다`로 찾는다(코드는 남지 않는다). QA 콘솔에서 낸 거부는 로그에 남지 않고 콘솔 알림에 `(코드 7013)`으로 뜬다. `ditto_chat_messages_sent_total{outcome="rejected"}`는 둘 다 센다.
+  - QA: 콘솔 방 화면이 답장에 `↪ #원문에 답장`을 붙이고, 컴포저의 "답장할 #"에 번호를 넣으면 더미가 답장한다(빠른 입력에는 붙지 않는다). 가운데 회색 줄(SYSTEM·첫 대화 힌트)의 번호나 없는 번호를 넣으면 7013 이 뜬다. 0001(질문 카드 답장)은 콘솔에서 재현되지 않는다.
 - 읽음: 멤버별 `last_read_message_id` 단조 증가(뒤로 안 감). 방 안읽음 수(`ChatRoomResponse.unreadCount`, 내가 안 읽은 수) = `id > last_read` 카운트(첫 대화 힌트 제외).
   - `lastReadMessageId`는 **그 방의 메시지**여야 한다(아니면 `BAD_REQUEST`). `chat_message.id`는 방 구분 없는 전역 값이라 다른 방 id 가 오면 커서가 안 본 메시지를 건너뛰어 전진하고, 커서를 되돌리는 경로가 없어 복구할 수 없다.
   - 갱신은 **멤버 행을 잠그고** 한다. FE 는 메시지가 들어올 때마다 `POST /read`를 응답을 기다리지 않고 부르므로 같은 회원의 요청이 겹친다. 잠금 없이 읽으면 둘 다 옛 커서를 보고 늦게 커밋된 쪽이 덮어 커서가 뒤로 간다. 잠그는 건 내 행 하나라 다른 회원과는 경합하지 않지만, 그래서 `markAsRead` 트랜잭션은 짧아야 한다. 외부 호출은 READ 이벤트 발행처럼 커밋 뒤 컨트롤러에서 한다.
@@ -127,5 +150,5 @@ SCHEDULED ──개방 시각 도달──> ACTIVE ──만료 또는 사용자
   - 전송 실패율: `sum(rate(ditto_chat_messages_sent_total{outcome="error"}[5m])) / sum(rate(ditto_chat_messages_sent_total[5m]))`. 응답시간 p95는 prod의 SLO 버킷(`application-prod.yml`)으로 `histogram_quantile(0.95, sum by (le) (rate(http_server_requests_seconds_bucket[5m])))`.
 
 ## 핵심 파일
-- 도메인: `domain/.../chat/entity`(`ChatRoom`·`ChatRoomMember`·`ChatMessage`·`ChatPeriod`), `repository`(+`querydsl` 커서 페이징), `converter`(본문 암호화). 스키마: `domain/db/V20260715000000_채팅 테이블 추가.sql`, 생명주기 컬럼은 `V20260803223317_채팅 종료 생명주기 컬럼 추가.sql`.
+- 도메인: `domain/.../chat/entity`(`ChatRoom`·`ChatRoomMember`·`ChatMessage`·`ChatPeriod`), `repository`(+`querydsl` 커서 페이징), `converter`(본문 암호화). 스키마: `domain/db/V20260715000000_채팅 테이블 추가.sql`, 생명주기 컬럼은 `V20260803223317_채팅 종료 생명주기 컬럼 추가.sql`, 답장 컬럼은 `V20261201111108_채팅 메시지 답장 대상 컬럼 추가.sql`.
 - API: `api/.../chat/controller`(REST 조회·종료·숨김), `service/ChatService`(방 생성·목록·메시지 페이징·읽음·전송·숨김), `service/ChatRoomEndService`(만료 마감·예약 개방·사용자 종료), `service/ChatRoomAccessChecker`(멤버십·종료 여부 판정), `scheduler/ChatRoomLifecycleScheduler`(개방·마감 + 평가 열기·누락 복구), `websocket`(`WebSocketConfig`·`StompAuthChannelInterceptor`·`ChatStompController`).

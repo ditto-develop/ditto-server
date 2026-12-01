@@ -41,6 +41,10 @@ class ChatMessage private constructor(
     @Column(name = "message_type", nullable = false, length = 20)
     val messageType: ChatMessageType,
 
+    @Comment("답장 대상 메시지 ID (답장이 아니면 NULL)")
+    @Column(name = "parent_message_id", nullable = true)
+    val parentMessageId: Long? = null,
+
     @Comment("메시지 내용 (암호화 저장)")
     @Convert(converter = ChatContentConverter::class)
     @Column(nullable = false, length = STORED_CONTENT_LENGTH)
@@ -59,6 +63,9 @@ class ChatMessage private constructor(
         return roomMembers.count { it.memberId != senderId && !it.hasLeft && !it.hasRead(id) }
     }
 
+    /** SYSTEM·QUIZ_HINT 는 회원이 한 말이 아니라 답장할 수 없다. */
+    fun canBeRepliedToIn(roomId: Long): Boolean = this.roomId == roomId && !messageType.isServerGenerated
+
     companion object {
         /** 텍스트 메시지 상한. */
         const val MAX_CONTENT_LENGTH = 1000
@@ -74,10 +81,12 @@ class ChatMessage private constructor(
             senderId: Long,
             content: String,
             messageType: ChatMessageType = ChatMessageType.TEXT,
+            parentMessageId: Long? = null,
         ): ChatMessage = ChatMessage(
             roomId = roomId,
             senderId = senderId,
             messageType = messageType,
+            parentMessageId = parentMessageId,
             content = content,
         )
 

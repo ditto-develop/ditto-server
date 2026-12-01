@@ -10,12 +10,18 @@ class ChatMessageRepositoryImpl(
     private val queryFactory: JPAQueryFactory,
 ) : ChatMessageRepositoryCustom {
 
-    override fun findByRoomIdWithCursor(roomId: Long, cursor: Long?, size: Int): List<ChatMessage> =
+    override fun findByRoomIdWithCursor(
+        roomId: Long,
+        cursor: Long?,
+        size: Int,
+        fromMessageId: Long?,
+    ): List<ChatMessage> =
         queryFactory
             .selectFrom(chatMessage)
             .where(
                 chatMessage.roomId.eq(roomId),
                 cursor?.let { chatMessage.id.lt(it) },
+                fromMessageId?.let { chatMessage.id.goe(it) },
             )
             .orderBy(chatMessage.id.desc())
             .limit(size.toLong())

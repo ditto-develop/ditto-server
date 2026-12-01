@@ -9,4 +9,6 @@ data class ChatSendRequest(
     val messageType: ChatMessageType = ChatMessageType.TEXT,
     // QUIZ_CARD 일 때 올릴 문항. 그 방의 퀴즈셋 문항이어야 한다.
     val quizId: Long? = null,
+    // 답장할 원문 메시지 ID. 답장 자체는 TEXT·IMAGE 로만 보낼 수 있다.
+    val parentMessageId: Long? = null,
 )
