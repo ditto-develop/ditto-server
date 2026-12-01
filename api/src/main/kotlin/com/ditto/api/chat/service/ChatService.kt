@@ -25,6 +25,7 @@ import com.ditto.domain.chat.repository.ChatMessageRepository
 import com.ditto.domain.chat.repository.ChatRoomMemberRepository
 import com.ditto.domain.chat.repository.ChatRoomRepository
 import com.ditto.infrastructure.storage.ObjectStorage
+import org.springframework.data.repository.findByIdOrNull
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.time.LocalDateTime
@@ -230,7 +231,7 @@ class ChatService(
 
     /**
      * 방의 과거 메시지 커서 페이징 (최신순). cursor 미만(더 과거)으로 size 개.
-     * fromMessageId 를 주면 size 대신 그 메시지부터 cursor 앞까지 한 번에 준다(답장 원문으로 이동).
+     * fromMessageId 를 주면 답장 원문까지 한 번에 준다.
      */
     fun getMessages(
         memberId: Long,
@@ -247,7 +248,7 @@ class ChatService(
             findMessagesUpToParent(roomId, cursor, fromMessageId)
         }
         val roomMembers = chatRoomMemberRepository.findByRoomId(roomId)
-        val parentMessagesById = findParentMessagesById(messages)
+        val parentMessagesById = findParentMessagesOf(messages)
 
         return ChatMessagesResponse(
             messages = messages.map { message ->
@@ -324,13 +325,9 @@ class ChatService(
         }
 
     /** chat_message.id 는 방 구분 없는 전역 값이라 다른 방 메시지를 가리킬 수 있다. */
-    private fun requireReplyableParentMessage(roomId: Long, parentMessageId: Long): ChatMessage {
-        val parent = chatMessageRepository.findById(parentMessageId).orElse(null)
-        if (parent == null || !parent.canBeRepliedToIn(roomId)) {
-            throw WarnException(ErrorCode.CHAT_MESSAGE_NOT_REPLYABLE)
-        }
-        return parent
-    }
+    private fun requireReplyableParentMessage(roomId: Long, parentMessageId: Long): ChatMessage =
+        chatMessageRepository.findByIdOrNull(parentMessageId)?.takeIf { it.canBeRepliedToIn(roomId) }
+            ?: throw WarnException(ErrorCode.CHAT_MESSAGE_NOT_REPLYABLE)
 
     /**
      * 읽음 처리. 커서가 실제로 전진했을 때만 브로드캐스트용 이벤트를 돌려준다(재시도·후진은 null).
@@ -383,7 +380,7 @@ class ChatService(
     }
 
     /** 페이지의 답장 원문을 한 번에 읽는다. 원문은 페이지 밖(더 과거)에 있을 수 있다. */
-    private fun findParentMessagesById(messages: List<ChatMessage>): Map<Long, ChatMessage> {
+    private fun findParentMessagesOf(messages: List<ChatMessage>): Map<Long, ChatMessage> {
         val parentMessageIds = messages.mapNotNull { it.parentMessageId }.distinct()
         if (parentMessageIds.isEmpty()) return emptyMap()
         return chatMessageRepository.findAllById(parentMessageIds).associateBy { it.id }

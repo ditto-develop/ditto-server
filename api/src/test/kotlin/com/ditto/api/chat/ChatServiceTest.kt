@@ -625,7 +625,8 @@ class ChatServiceTest(
         sent.imageUrl shouldNotBe null
     }
 
-    "같은 방 메시지에 답장하면 답장 대상이 함께 저장된다" {
+    "같은 방 메시지에 답장하면 답장 대상이 저장되고 응답에 원문이 실린다" {
+        // given
         val room = saveOpenedRoom(100L, 1L, 2L)
         val parent = chatService.sendMessage(senderId = 2L, roomId = room.id, content = "주말에 뭐 해요?")
         val key = chatService.issueImageUploadUrls(
@@ -636,6 +637,7 @@ class ChatServiceTest(
             ),
         ).uploads[0].objectKey
 
+        // when
         val textReply = chatService.sendMessage(
             senderId = 1L, roomId = room.id, content = "등산 가요", parentMessageId = parent.id,
         )
@@ -643,36 +645,43 @@ class ChatServiceTest(
             senderId = 1L, roomId = room.id, content = key, messageType = ChatMessageType.IMAGE, parentMessageId = parent.id,
         )
 
+        // then
         chatMessageRepository.findById(textReply.id).get().parentMessageId shouldBe parent.id
         chatMessageRepository.findById(imageReply.id).get().parentMessageId shouldBe parent.id
-        textReply.parentMessage?.messageId shouldBe parent.id
+        textReply.parentMessage?.id shouldBe parent.id
         textReply.parentMessage?.content shouldBe "주말에 뭐 해요?"
     }
 
-    "답장을 조회하면 원문이 페이지 밖에 있어도 원문 미리보기가 함께 온다. 사진 원문은 열람 URL 을 준다" {
+    "원문이 페이지 밖에 있어도 답장에 원문 미리보기가 실린다" {
+        // given
         val room = saveOpenedRoom(100L, 1L, 2L)
         val photo = chatMessageRepository.save(ChatMessage.of(room.id, 2L, "chat/2/photo.png", ChatMessageType.IMAGE))
         (1..3).forEach { chatMessageRepository.save(ChatMessage.of(room.id, 2L, "메시지 $it")) }
         val reply = chatService.sendMessage(senderId = 1L, roomId = room.id, content = "멋져요", parentMessageId = photo.id)
 
+        // when
         val page = chatService.getMessages(memberId = 1L, roomId = room.id, cursor = null, size = 2)
 
+        // then
         val parentMessage = page.messages.first { it.id == reply.id }.parentMessage
-        parentMessage?.messageId shouldBe photo.id
+        parentMessage?.id shouldBe photo.id
         parentMessage?.senderId shouldBe 2L
         parentMessage?.messageType shouldBe ChatMessageType.IMAGE
-        parentMessage?.imageUrl shouldNotBe null
+        parentMessage?.imageUrl shouldNotBe null // 사진 원문은 열람 URL 을 준다
         page.messages.single { it.id != reply.id }.parentMessage shouldBe null
     }
 
     "fromMessageId 를 주면 size 와 상관없이 원문부터 cursor 앞까지 한 번에 주고, 더 과거가 있으면 nextCursor 를 준다" {
+        // given
         val room = saveOpenedRoom(100L, 1L, 2L)
         val saved = (1..6).map { chatMessageRepository.save(ChatMessage.of(room.id, 2L, "메시지 $it")) }
 
+        // when
         val page = chatService.getMessages(
             memberId = 1L, roomId = room.id, cursor = saved[5].id, size = 2, fromMessageId = saved[1].id,
         )
 
+        // then
         page.messages.map { it.id } shouldBe listOf(saved[4].id, saved[3].id, saved[2].id, saved[1].id)
         page.nextCursor shouldBe saved[1].id
     }
@@ -693,30 +702,35 @@ class ChatServiceTest(
     }
 
     "원문이 방의 첫 메시지면 원문까지 받은 뒤 nextCursor 는 null 이다" {
+        // given
         val room = saveOpenedRoom(100L, 1L, 2L)
         val saved = (1..3).map { chatMessageRepository.save(ChatMessage.of(room.id, 2L, "메시지 $it")) }
 
+        // when
         val page = chatService.getMessages(
             memberId = 1L, roomId = room.id, cursor = saved[2].id, size = 30, fromMessageId = saved[0].id,
         )
 
+        // then
         page.messages.map { it.id } shouldBe listOf(saved[1].id, saved[0].id)
         page.nextCursor shouldBe null
     }
 
-    "다른 방·없는·서버가 만든 메시지에는 답장할 수 없다" {
+    "다른 방 메시지, 없는 메시지, 서버가 만든 메시지에는 답장할 수 없다" {
+        // given
         val room = saveOpenedRoom(100L, 1L, 2L)
         val otherRoom = saveOpenedRoom(200L, 3L, 4L)
         val otherRoomMessage = chatMessageRepository.save(ChatMessage.of(otherRoom.id, 3L, "다른 방"))
         val system = chatMessageRepository.save(ChatMessage.system(room.id, 2L, "MEMBER_LEFT"))
         val hint = chatMessageRepository.save(ChatMessage.quizHint(room.id, "{}"))
 
+        // when & then
         listOf(otherRoomMessage.id, 999_999L, system.id, hint.id).forEach { parentMessageId ->
             shouldThrow<WarnException> {
                 chatService.sendMessage(senderId = 1L, roomId = room.id, content = "답장", parentMessageId = parentMessageId)
             }.errorCode shouldBe ErrorCode.CHAT_MESSAGE_NOT_REPLYABLE
         }
-        chatMessageRepository.countByRoomIdAndMessageTypeNot(room.id, ChatMessageType.SYSTEM) shouldBe 1L
+        chatMessageRepository.countByRoomIdAndMessageTypeNot(room.id, ChatMessageType.SYSTEM) shouldBe 1L // 힌트뿐
     }
 
     "업로드하지 않은(내 소유가 아닌) key 로 IMAGE 전송하면 INVALID_CHAT_IMAGE_KEY 예외가 발생한다" {

@@ -204,7 +204,7 @@ class ChatControllerTest : ControllerUnitTest() {
             messages = listOf(
                 sampleMessage(id = 4L).copy(
                     parentMessage = ChatParentMessageResponse(
-                        messageId = 3L,
+                        id = 3L,
                         senderId = 2L,
                         messageType = ChatMessageType.IMAGE,
                         content = "chat/2/photo.png",
@@ -284,7 +284,7 @@ class ChatControllerTest : ControllerUnitTest() {
                                 fieldWithPath("data.messages[].unreadCount")
                                     .description("이 메시지를 아직 읽지 않은, 발신자를 뺀 현재 참여자 수. 0 이면 모두 읽음 (SYSTEM·QUIZ_HINT 는 항상 0)"),
                                 fieldWithPath("data.messages[].parentMessage").description("답장이면 인용한 원문 (아니면 null)").optional(),
-                                fieldWithPath("data.messages[].parentMessage.messageId").description("원문 메시지 ID").optional(),
+                                fieldWithPath("data.messages[].parentMessage.id").description("원문 메시지 ID").optional(),
                                 fieldWithPath("data.messages[].parentMessage.senderId").description("원문을 보낸 회원 ID").optional(),
                                 fieldWithPath("data.messages[].parentMessage.messageType")
                                     .description("원문 유형 (TEXT, IMAGE, QUIZ_CARD)").optional(),
