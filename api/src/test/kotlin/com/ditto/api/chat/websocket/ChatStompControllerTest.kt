@@ -171,6 +171,33 @@ class ChatStompControllerTest {
     }
 
     @Test
+    @DisplayName("답장 대상을 서비스로 넘긴다")
+    fun sendReply() {
+        val reply = message(11L, ChatMessageType.TEXT, "저도요")
+        every { chatService.sendMessage(2L, 1L, "저도요", ChatMessageType.TEXT, 10L) } returns reply
+        val principal = UsernamePasswordAuthenticationToken(MemberPrincipal(2L), null, emptyList())
+
+        controller.sendMessage(1L, ChatSendRequest("저도요", parentMessageId = 10L), principal)
+
+        verify { messagingTemplate.convertAndSend("/sub/chat/rooms/1", reply) }
+    }
+
+    @Test
+    @DisplayName("질문 카드는 답장으로 보낼 수 없어 0001 로 거부한다")
+    fun rejectQuizCardReply() {
+        val principal = UsernamePasswordAuthenticationToken(MemberPrincipal(2L), null, emptyList())
+
+        shouldThrow<WarnException> {
+            controller.sendMessage(
+                1L,
+                ChatSendRequest("", ChatMessageType.QUIZ_CARD, quizId = 301L, parentMessageId = 10L),
+                principal,
+            )
+        }.errorCode shouldBe ErrorCode.BAD_REQUEST
+        verify(exactly = 0) { quizCardService.send(any(), any(), any(), any()) }
+    }
+
+    @Test
     @DisplayName("quizId 없는 질문 카드는 0001 로 거부한다")
     fun rejectQuizCardWithoutQuizId() {
         val principal = UsernamePasswordAuthenticationToken(MemberPrincipal(2L), null, emptyList())

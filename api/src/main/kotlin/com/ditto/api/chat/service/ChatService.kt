@@ -255,12 +255,20 @@ class ChatService(
         roomId: Long,
         content: String,
         messageType: ChatMessageType = ChatMessageType.TEXT,
+        parentMessageId: Long? = null,
     ): ChatMessageResponse {
         chatRoomAccessChecker.validateActiveMember(roomId, senderId)
         val body = validateAndNormalizeContent(senderId, content, messageType)
+        parentMessageId?.let { validateParentMessage(roomId, it) }
 
         val message = chatMessageRepository.save(
-            ChatMessage.of(roomId = roomId, senderId = senderId, content = body, messageType = messageType),
+            ChatMessage.of(
+                roomId = roomId,
+                senderId = senderId,
+                content = body,
+                messageType = messageType,
+                parentMessageId = parentMessageId,
+            ),
         )
         return toMessageResponse(message, chatRoomMemberRepository.findByRoomId(roomId))
     }
@@ -299,6 +307,14 @@ class ChatService(
             ChatMessageType.SYSTEM, ChatMessageType.QUIZ_HINT, ChatMessageType.QUIZ_CARD ->
                 throw WarnException(ErrorCode.CHAT_MESSAGE_TYPE_NOT_SENDABLE)
         }
+
+    /** chat_message.id 는 방 구분 없는 전역 값이라 다른 방 메시지를 가리킬 수 있다. */
+    private fun validateParentMessage(roomId: Long, parentMessageId: Long) {
+        val parent = chatMessageRepository.findById(parentMessageId).orElse(null)
+        if (parent == null || !parent.canBeRepliedToIn(roomId)) {
+            throw WarnException(ErrorCode.CHAT_MESSAGE_NOT_REPLYABLE)
+        }
+    }
 
     /**
      * 읽음 처리. 커서가 실제로 전진했을 때만 브로드캐스트용 이벤트를 돌려준다(재시도·후진은 null).

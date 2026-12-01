@@ -63,6 +63,9 @@ class ChatMessage private constructor(
         return roomMembers.count { it.memberId != senderId && !it.hasLeft && !it.hasRead(id) }
     }
 
+    /** 같은 방의 회원 메시지만 답장 대상이 된다. SYSTEM·QUIZ_HINT 는 회원이 한 말이 아니다. */
+    fun canBeRepliedToIn(roomId: Long): Boolean = this.roomId == roomId && !messageType.isServerGenerated
+
     companion object {
         /** 텍스트 메시지 상한. */
         const val MAX_CONTENT_LENGTH = 1000

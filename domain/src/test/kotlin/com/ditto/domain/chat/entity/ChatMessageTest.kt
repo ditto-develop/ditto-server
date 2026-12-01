@@ -60,6 +60,23 @@ class ChatMessageTest(
         }
     }
 
+    "canBeRepliedToIn — 답장 대상이 될 수 있는가" - {
+        "같은 방의 회원 메시지는 답장할 수 있다" {
+            listOf(ChatMessageType.TEXT, ChatMessageType.IMAGE, ChatMessageType.QUIZ_CARD).forEach { type ->
+                ChatMessageFixture.create(roomId = 1L, messageType = type).canBeRepliedToIn(1L) shouldBe true
+            }
+        }
+
+        "다른 방 메시지는 답장할 수 없다" {
+            ChatMessageFixture.create(roomId = 2L).canBeRepliedToIn(1L) shouldBe false
+        }
+
+        "서버가 만든 메시지는 답장할 수 없다" {
+            ChatMessageFixture.create(roomId = 1L, messageType = ChatMessageType.SYSTEM).canBeRepliedToIn(1L) shouldBe false
+            ChatMessage.quizHint(roomId = 1L, content = "{}").canBeRepliedToIn(1L) shouldBe false
+        }
+    }
+
     "unreadCountAmong — 메시지별 안읽음 수" - {
         fun member(memberId: Long, readUpTo: Long? = null, left: Boolean = false) =
             ChatRoomMemberFixture.create(roomId = 1L, memberId = memberId).apply {

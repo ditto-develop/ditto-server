@@ -625,6 +625,43 @@ class ChatServiceTest(
         sent.imageUrl shouldNotBe null
     }
 
+    "같은 방 메시지에 답장하면 답장 대상이 함께 저장된다" {
+        val room = saveOpenedRoom(100L, 1L, 2L)
+        val parent = chatService.sendMessage(senderId = 2L, roomId = room.id, content = "주말에 뭐 해요?")
+        val key = chatService.issueImageUploadUrls(
+            memberId = 1L,
+            roomId = room.id,
+            request = ChatImageUploadUrlsRequest(
+                files = listOf(ChatImageUploadFileRequest(contentType = "image/png", contentLength = 2048)),
+            ),
+        ).uploads[0].objectKey
+
+        val textReply = chatService.sendMessage(
+            senderId = 1L, roomId = room.id, content = "등산 가요", parentMessageId = parent.id,
+        )
+        val imageReply = chatService.sendMessage(
+            senderId = 1L, roomId = room.id, content = key, messageType = ChatMessageType.IMAGE, parentMessageId = parent.id,
+        )
+
+        chatMessageRepository.findById(textReply.id).get().parentMessageId shouldBe parent.id
+        chatMessageRepository.findById(imageReply.id).get().parentMessageId shouldBe parent.id
+    }
+
+    "다른 방·없는·서버가 만든 메시지에는 답장할 수 없다" {
+        val room = saveOpenedRoom(100L, 1L, 2L)
+        val otherRoom = saveOpenedRoom(200L, 3L, 4L)
+        val otherRoomMessage = chatMessageRepository.save(ChatMessage.of(otherRoom.id, 3L, "다른 방"))
+        val system = chatMessageRepository.save(ChatMessage.system(room.id, 2L, "MEMBER_LEFT"))
+        val hint = chatMessageRepository.save(ChatMessage.quizHint(room.id, "{}"))
+
+        listOf(otherRoomMessage.id, 999_999L, system.id, hint.id).forEach { parentMessageId ->
+            shouldThrow<WarnException> {
+                chatService.sendMessage(senderId = 1L, roomId = room.id, content = "답장", parentMessageId = parentMessageId)
+            }.errorCode shouldBe ErrorCode.CHAT_MESSAGE_NOT_REPLYABLE
+        }
+        chatMessageRepository.countByRoomIdAndMessageTypeNot(room.id, ChatMessageType.SYSTEM) shouldBe 1L
+    }
+
     "업로드하지 않은(내 소유가 아닌) key 로 IMAGE 전송하면 INVALID_CHAT_IMAGE_KEY 예외가 발생한다" {
         // given
         val room = saveOpenedRoom(100L, 1L, 2L)
