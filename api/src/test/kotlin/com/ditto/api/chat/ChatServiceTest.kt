@@ -665,6 +665,30 @@ class ChatServiceTest(
         page.messages.single { it.id != reply.id }.parentMessage shouldBe null
     }
 
+    "fromMessageId 를 주면 size 와 상관없이 원문부터 cursor 앞까지 한 번에 주고, 더 과거가 있으면 nextCursor 를 준다" {
+        val room = saveOpenedRoom(100L, 1L, 2L)
+        val saved = (1..6).map { chatMessageRepository.save(ChatMessage.of(room.id, 2L, "메시지 $it")) }
+
+        val page = chatService.getMessages(
+            memberId = 1L, roomId = room.id, cursor = saved[5].id, size = 2, fromMessageId = saved[1].id,
+        )
+
+        page.messages.map { it.id } shouldBe listOf(saved[4].id, saved[3].id, saved[2].id, saved[1].id)
+        page.nextCursor shouldBe saved[1].id
+    }
+
+    "원문이 방의 첫 메시지면 원문까지 받은 뒤 nextCursor 는 null 이다" {
+        val room = saveOpenedRoom(100L, 1L, 2L)
+        val saved = (1..3).map { chatMessageRepository.save(ChatMessage.of(room.id, 2L, "메시지 $it")) }
+
+        val page = chatService.getMessages(
+            memberId = 1L, roomId = room.id, cursor = saved[2].id, size = 30, fromMessageId = saved[0].id,
+        )
+
+        page.messages.map { it.id } shouldBe listOf(saved[1].id, saved[0].id)
+        page.nextCursor shouldBe null
+    }
+
     "다른 방·없는·서버가 만든 메시지에는 답장할 수 없다" {
         val room = saveOpenedRoom(100L, 1L, 2L)
         val otherRoom = saveOpenedRoom(200L, 3L, 4L)

@@ -228,13 +228,22 @@ class ChatService(
         if (muted) roomMember.mute(realNow()) else roomMember.unmute()
     }
 
-    /** 방의 과거 메시지 커서 페이징 (최신순). cursor 미만(더 과거)으로 size 개. */
-    fun getMessages(memberId: Long, roomId: Long, cursor: Long?, size: Int): ChatMessagesResponse {
+    /**
+     * 방의 과거 메시지 커서 페이징 (최신순). cursor 미만(더 과거)으로 size 개.
+     * fromMessageId 를 주면 size 대신 그 메시지부터 cursor 앞까지 한 번에 준다(답장 원문으로 이동).
+     */
+    fun getMessages(
+        memberId: Long,
+        roomId: Long,
+        cursor: Long?,
+        size: Int,
+        fromMessageId: Long? = null,
+    ): ChatMessagesResponse {
         chatRoomAccessChecker.validateMember(roomId, memberId)
 
-        val pageSize = size.coerceIn(1, MAX_PAGE_SIZE)
-        val messages = chatMessageRepository.findByRoomIdWithCursor(roomId, cursor, pageSize)
-        val nextCursor = if (messages.size == pageSize) messages.last().id else null
+        val pageSize = if (fromMessageId == null) size.coerceIn(1, MAX_PAGE_SIZE) else MAX_RANGE_SIZE
+        val messages = chatMessageRepository.findByRoomIdWithCursor(roomId, cursor, pageSize, fromMessageId)
+        val nextCursor = nextCursorOf(roomId, messages, pageSize, fromMessageId)
         val roomMembers = chatRoomMemberRepository.findByRoomId(roomId)
         val parentMessagesById = findParentMessagesById(messages)
 
@@ -344,6 +353,17 @@ class ChatService(
         )
     }
 
+    /**
+     * 페이지가 가득 찼으면 더 과거가 있다고 본다. 원문까지 불러온 범위는 가득 차지 않아도 원문보다 과거가
+     * 남을 수 있어 확인한다. 이걸 놓치면 원문으로 이동한 뒤 위로 스크롤이 끊긴다.
+     */
+    private fun nextCursorOf(roomId: Long, messages: List<ChatMessage>, pageSize: Int, fromMessageId: Long?): Long? {
+        val oldest = messages.lastOrNull() ?: return null
+        if (messages.size == pageSize) return oldest.id
+        if (fromMessageId == null) return null
+        return oldest.id.takeIf { chatMessageRepository.existsByRoomIdAndIdLessThan(roomId, it) }
+    }
+
     /** 페이지의 답장 원문을 한 번에 읽는다. 원문은 페이지 밖(더 과거)에 있을 수 있다. */
     private fun findParentMessagesById(messages: List<ChatMessage>): Map<Long, ChatMessage> {
         val parentMessageIds = messages.mapNotNull { it.parentMessageId }.distinct()
@@ -430,6 +450,10 @@ class ChatService(
 
     companion object {
         private const val MAX_PAGE_SIZE = 100
+
+        // 방이 사흘만 열려 넉넉하다(2026-12 운영 최대 874건). 넘치면 nextCursor 로 이어 받는다.
+        private const val MAX_RANGE_SIZE = 1000
+
         private const val MAX_IMAGE_BYTES = 10L * 1024 * 1024 // 10MB
         private const val IMAGE_CONTENT_TYPE_PREFIX = "image/"
         private const val IMAGE_KEY_ROOT = "chat"

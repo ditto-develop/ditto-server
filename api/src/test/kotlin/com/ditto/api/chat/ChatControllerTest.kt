@@ -247,18 +247,27 @@ class ChatControllerTest : ControllerUnitTest() {
                     queryParameters(
                         parameterWithName("cursor").description("이 메시지 ID 미만(더 과거)을 조회. 최초 조회 시 생략").optional(),
                         parameterWithName("size").description("조회 개수 (기본 30, 최대 100)").optional(),
+                        parameterWithName("fromMessageId")
+                            .description("답장 원문 ID. 주면 size 대신 이 메시지부터 cursor 앞까지 한 번에 준다(최대 1000개)")
+                            .optional(),
                     ),
                     resource(
                         ResourceSnippetParameters.builder()
                             .tag("Chat")
                             .summary("과거 메시지 조회")
-                            .description("채팅방 메시지를 최신순으로 조회합니다. cursor 미만(더 과거)으로 size 개. 응답의 nextCursor 로 위로 스크롤 페이징합니다.")
+                            .description(
+                                "채팅방 메시지를 최신순으로 조회합니다. cursor 미만(더 과거)으로 size 개. 응답의 nextCursor 로 위로 스크롤 페이징합니다. " +
+                                    "답장 인용을 눌러 원문으로 이동할 때는 fromMessageId 를 줍니다.",
+                            )
                             .pathParameters(
                                 parameterWithName("roomId").description("채팅방 ID"),
                             )
                             .queryParameters(
                                 parameterWithName("cursor").description("이 메시지 ID 미만(더 과거)을 조회. 최초 조회 시 생략").optional(),
                                 parameterWithName("size").description("조회 개수 (기본 30, 최대 100)").optional(),
+                                parameterWithName("fromMessageId")
+                                    .description("답장 원문 ID. 주면 size 대신 이 메시지부터 cursor 앞까지 한 번에 준다(최대 1000개)")
+                                    .optional(),
                             )
                             .responseFields(
                                 fieldWithPath("success").description("성공 여부"),

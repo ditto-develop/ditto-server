@@ -49,8 +49,9 @@ class ChatController(
         @PathVariable roomId: Long,
         @RequestParam(required = false) cursor: Long?,
         @RequestParam(required = false, defaultValue = "30") size: Int,
+        @RequestParam(required = false) fromMessageId: Long?,
     ): ApiResponse<ChatMessagesResponse> =
-        ApiResponse.ok(chatService.getMessages(principal.memberId, roomId, cursor, size))
+        ApiResponse.ok(chatService.getMessages(principal.memberId, roomId, cursor, size, fromMessageId))
 
     /** 읽음 처리. 커서가 전진했을 때만 READ 이벤트를 발행한다(트랜잭션 커밋 뒤). */
     @PostMapping("/api/v1/chat/rooms/{roomId}/read")
