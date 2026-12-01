@@ -360,22 +360,21 @@ class ChatService(
         return messages to nextCursor
     }
 
-    /**
-     * 가득 차지 않아도 원문보다 과거가 남을 수 있어 확인한다. 놓치면 원문으로 이동한 뒤 위로 스크롤이 끊긴다.
-     * 원문이 이미 받은 범위라 결과가 비면 cursor 보다 과거를 본다.
-     */
+    /** 가득 차지 않아도 원문보다 과거가 남을 수 있어 확인한다. 놓치면 원문으로 이동한 뒤 위로 스크롤이 끊긴다. */
     private fun findMessagesUpToParent(
         roomId: Long,
         cursor: Long?,
         parentMessageId: Long,
     ): Pair<List<ChatMessage>, Long?> {
         val messages = chatMessageRepository.findByRoomIdWithCursor(
-            roomId, cursor, MAX_MESSAGES_UP_TO_PARENT, parentMessageId,
+            roomId, cursor, size = MAX_MESSAGES_UP_TO_PARENT, fromMessageId = parentMessageId,
         )
         if (messages.size == MAX_MESSAGES_UP_TO_PARENT) return messages to messages.last().id
 
-        val oldestId = messages.lastOrNull()?.id ?: cursor ?: return messages to null
-        val nextCursor = oldestId.takeIf { chatMessageRepository.existsByRoomIdAndIdLessThan(roomId, it) }
+        // 원문이 이미 받은 범위라 결과가 비면 cursor 가 받은 것 중 가장 오래된 메시지다.
+        val oldestReceivedId = messages.lastOrNull()?.id ?: cursor
+            ?: return messages to null
+        val nextCursor = oldestReceivedId.takeIf { chatMessageRepository.existsByRoomIdAndIdLessThan(roomId, it) }
         return messages to nextCursor
     }
 

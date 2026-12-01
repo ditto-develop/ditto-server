@@ -225,7 +225,7 @@ class AdminQaRoomWebTest(
                 .andExpect(content().string(containsString("↪ #${parent.id}에 답장")))
         }
 
-        "답장할 수 없는 메시지 번호면 앱과 같은 거부를 보여준다" {
+        "답장할 수 없는 메시지 번호면 7013 거부를 보여주고 메시지를 남기지 않는다" {
             val dummy = saveMember("dummy-female-aaaa")
             val room = saveRoom(ChatRoomFixture.personal(), listOf(saveMember("테스터"), dummy))
 
