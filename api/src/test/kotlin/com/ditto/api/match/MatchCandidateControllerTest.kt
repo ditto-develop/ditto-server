@@ -84,7 +84,7 @@ class MatchCandidateControllerTest : ControllerUnitTest() {
                                     "대상 퀴즈셋은 서버가 결정하며, 응답의 quizSetId·weekStartedOn 으로 확인합니다. " +
                                     "이번 주에 1:1 퀴즈를 완주하지 않았으면 404(0004) 입니다 — 지난 주 후보는 내려가지 않습니다. " +
                                     "1:1 성사 방이 끝난 회원은 방이 끝난 뒤 시작한 시크릿 라운드의 후보만 받습니다. " +
-                                    "후보 쪽이 성사 방이 끝난 회원일 때도 같은 기준으로 신청할 수 없는 후보는 빠집니다.",
+                                    "후보가 성사 방이 끝난 회원이어도 같은 기준으로 신청할 수 없으면 빠집니다.",
                             )
                             .responseFields(
                                 fieldWithPath("success").description("성공 여부"),

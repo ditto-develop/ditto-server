@@ -545,7 +545,7 @@ class MatchmakingServiceTest(
 
             val thursday = monday.plusDays(3).atTime(10, 0)
 
-            fun saveAcceptedMatchWithRoom(quizSetId: Long, memberId: Long, partnerId: Long, endedAt: LocalDateTime?) {
+            fun saveCandidatePairMatchedWithRoom(quizSetId: Long, memberId: Long, partnerId: Long, endedAt: LocalDateTime?) {
                 matchCandidateRepository.saveAll(
                     listOf(
                         MatchCandidateFixture.create(ownerMemberId = memberId, otherMemberId = partnerId, quizSetId = quizSetId),
@@ -574,9 +574,9 @@ class MatchmakingServiceTest(
                     leftBeforeRound, leftBeforeRoundPartner, leftAtRound, leftAtRoundPartner,
                     stillInRoom, stillInRoomPartner, unmatched,
                 ).forEach { saveCompleted(quizSetId, quizId1, quizId2, it) }
-                saveAcceptedMatchWithRoom(quizSetId, leftBeforeRound, leftBeforeRoundPartner, firstRoundStartsAt.minusSeconds(1))
-                saveAcceptedMatchWithRoom(quizSetId, leftAtRound, leftAtRoundPartner, firstRoundStartsAt)
-                saveAcceptedMatchWithRoom(quizSetId, stillInRoom, stillInRoomPartner, endedAt = null)
+                saveCandidatePairMatchedWithRoom(quizSetId, leftBeforeRound, leftBeforeRoundPartner, firstRoundStartsAt.minusSeconds(1))
+                saveCandidatePairMatchedWithRoom(quizSetId, leftAtRound, leftAtRoundPartner, firstRoundStartsAt)
+                saveCandidatePairMatchedWithRoom(quizSetId, stillInRoom, stillInRoomPartner, endedAt = null)
 
                 val result = matchmakingService.generateSecretRoundCandidates(quizSetId, CandidateOrigin.SECRET_FIRST)
 

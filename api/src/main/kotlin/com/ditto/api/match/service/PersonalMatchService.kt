@@ -134,25 +134,25 @@ class PersonalMatchService(
         if (matchStates.isEmpty()) return
 
         val pairOrigin = findPairCandidateOrigin(selfId, counterpartId, quizSet.id)
-        val selfCanMatch = matchStates[selfId].canMatchCandidateFrom(pairOrigin, quizSet.operationWeek)
-        val counterpartCanMatch = matchStates[counterpartId].canMatchCandidateFrom(pairOrigin, quizSet.operationWeek)
+        // 후보가 아니면 정규 후보처럼 막는다. 후보 쌍 검사가 성사 검사 뒤라서다.
+        val judgedOrigin = pairOrigin ?: CandidateOrigin.REGULAR
+        val selfCanMatch = matchStates[selfId].canMatchCandidateFrom(judgedOrigin, quizSet.operationWeek)
+        val counterpartCanMatch = matchStates[counterpartId].canMatchCandidateFrom(judgedOrigin, quizSet.operationWeek)
         if (selfCanMatch && counterpartCanMatch) return
 
         // 방에 있어서인지, 방은 끝났는데 후보의 라운드가 맞지 않아서인지 응답 코드만으로는 알 수 없어 남긴다.
         log.info {
-            "1:1 성사 검사 거절: selfId=$selfId counterpartId=$counterpartId origin=$pairOrigin " +
-                "self=${matchStates[selfId]} counterpart=${matchStates[counterpartId]}"
+            "1:1 성사 검사 거절: quizSetId=${quizSet.id} selfId=$selfId counterpartId=$counterpartId " +
+                "origin=${pairOrigin ?: "후보아님"} self=${matchStates[selfId]} counterpart=${matchStates[counterpartId]}"
         }
         if (!selfCanMatch) throw WarnException(ErrorCode.ALREADY_MATCHED)
         throw WarnException(ErrorCode.COUNTERPART_ALREADY_MATCHED)
     }
 
-    // 후보가 아니면 정규 후보처럼 막는다. 후보 쌍 검사가 성사 검사 뒤라서다.
-    private fun findPairCandidateOrigin(selfId: Long, counterpartId: Long, quizSetId: Long): CandidateOrigin =
+    private fun findPairCandidateOrigin(selfId: Long, counterpartId: Long, quizSetId: Long): CandidateOrigin? =
         matchCandidateRepository.findByOwnerMemberIdAndQuizSetId(selfId, quizSetId)
             .firstOrNull { it.otherMemberId == counterpartId }
             ?.candidateOrigin
-            ?: CandidateOrigin.REGULAR
 
     private fun validateCandidatePair(requesterId: Long, receiverId: Long, quizSetId: Long) {
         if (!matchCandidateRepository.existsPairByQuizSetId(requesterId, receiverId, quizSetId)) {

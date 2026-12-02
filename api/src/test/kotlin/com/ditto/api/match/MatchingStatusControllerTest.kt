@@ -121,7 +121,7 @@ class MatchingStatusControllerTest : ControllerUnitTest() {
                                 fieldWithPath("data.receivedRequests[].createdAt").description("요청 생성일시"),
                                 fieldWithPath("data.receivedRequests[].respondedAt").description("응답 일시 (없으면 null)").optional(),
                                 fieldWithPath("data.hasAcceptedMatch").description("끝나지 않은 1:1 성사 방이 있는지"),
-                                fieldWithPath("data.acceptedMatchUserId").description("그 매칭의 상대 회원 ID (없으면 null)").optional(),
+                                fieldWithPath("data.acceptedMatchUserId").description("그 방의 상대 회원 ID (없으면 null)").optional(),
                                 fieldWithPath("data.groupDeclined").description("그룹 매칭 거절 여부"),
                                 fieldWithPath("data.groupJoined").description("활성화된(3명 이상) 그룹 방 참여 여부"),
                                 fieldWithPath("data.groupJoinPending").description("그룹 방 참여했으나 인원 대기(비활성) 여부"),

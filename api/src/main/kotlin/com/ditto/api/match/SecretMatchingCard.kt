@@ -66,7 +66,7 @@ data class SecretMatchingCard(
 
         fun none() = SecretMatchingCard(SecretMatchingState.NONE, null)
 
-        // 마지막 라운드 뒤에 방이 끝났으면 다시 들어갈 라운드가 없어서 카드를 띄우지 않는다.
+        // 마지막 라운드 정각이나 그 뒤에 방이 끝났으면 다시 들어갈 라운드가 없어서 카드를 띄우지 않는다.
         private fun roomEndedCard(facts: SecretMatchingFacts, endedAt: LocalDateTime): SecretMatchingCard {
             if (SecretMatchingSchedule.nextRoundAfter(facts.week, endedAt) == null) return none()
             if (facts.isBeforeLastRound()) return facts.cardWithNextRound(SecretMatchingState.AUTO_ENTERED)

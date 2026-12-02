@@ -16,22 +16,22 @@ class MatchingStatusService(
 
     fun getMatchingStatus(memberId: Long, quizSetId: Long): MatchingStatusResponse {
         val personalMatches = personalMatchService.getPersonalMatches(memberId, quizSetId)
-        val acceptedMatchUserId = findInRoomPartnerId(memberId, quizSetId)
+        val inRoomPartnerId = findInRoomPartnerId(memberId, quizSetId)
         val group = groupFlags(memberId, quizSetId)
 
         return MatchingStatusResponse(
             quizSetId = quizSetId,
             sentRequests = personalMatches.sent,
             receivedRequests = personalMatches.received,
-            hasAcceptedMatch = acceptedMatchUserId != null,
-            acceptedMatchUserId = acceptedMatchUserId,
+            hasAcceptedMatch = inRoomPartnerId != null,
+            acceptedMatchUserId = inRoomPartnerId,
             groupDeclined = group.declined,
             groupJoined = group.joined,
             groupJoinPending = group.pending,
         )
     }
 
-    // 방을 나온 사람에게 후보 화면을 다시 보여 주려고 방이 끝난 성사는 성사로 내리지 않는다.
+    // 방이 끝난 성사는 상대 ID를 주지 않는다. 방을 나온 사람에게 후보 화면을 다시 보여 주려는 것이다.
     private fun findInRoomPartnerId(memberId: Long, quizSetId: Long): Long? =
         (oneToOneMatchStateReader.read(quizSetId, memberId) as? OneToOneMatchState.InRoom)?.partnerId
 

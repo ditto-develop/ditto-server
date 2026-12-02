@@ -35,7 +35,6 @@ class QaRoomView(
     val opensAt: LocalDateTime,
     val expiresAt: LocalDateTime,
     val endReason: ChatEndReason?,
-    /** 시크릿 매칭은 이 시각을 라운드 시각(금·토 20:00)과 비교해 다시 넣을지 정한다. */
     val endedAt: LocalDateTime?,
     val members: List<QaRoomMember>,
     val messages: List<QaRoomMessage>,

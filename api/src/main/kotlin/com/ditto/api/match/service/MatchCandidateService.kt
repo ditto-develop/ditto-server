@@ -76,11 +76,10 @@ class MatchCandidateService(
                     !state.canMatchCandidateFrom(candidate.candidateOrigin, quizSet.operationWeek)
             }
         }
-        // 어드민과 QA 콘솔은 후보 행을 그대로 보여 줘서 앱 목록과 다른 이유를 남긴다.
+        // 어드민·QA 콘솔은 후보 행을 그대로 보여 줘서, 앱 목록이 더 적은 이유를 남긴다.
         if (unmatchable.isNotEmpty()) {
-            log.info {
-                "1:1 후보 목록에서 뺌: memberId=$memberId 뺀 후보=${unmatchable.map { it.otherMemberId to it.candidateOrigin }}"
-            }
+            val excluded = unmatchable.map { "${it.otherMemberId}:${it.candidateOrigin}:${matchStates[it.otherMemberId]}" }
+            log.info { "1:1 후보 목록에서 뺌: memberId=$memberId state=${matchStates[memberId]} excluded=$excluded" }
         }
         return matchable
     }
