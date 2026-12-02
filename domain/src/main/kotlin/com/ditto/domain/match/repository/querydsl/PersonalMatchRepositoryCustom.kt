@@ -7,13 +7,6 @@ import java.time.LocalDate
 
 interface PersonalMatchRepositoryCustom {
 
-    /** 특정 퀴즈셋에서 memberId가 포함된 특정 상태의 매칭 조회 (방향 무관) */
-    fun findMatchByQuizSetIdAndStatusAndMemberId(
-        quizSetId: Long,
-        status: PersonalMatchStatus,
-        memberId: Long,
-    ): PersonalMatch?
-
     /** 매칭의 두 회원 ID (`memberId1`, `memberId2`). 엔티티를 영속성 컨텍스트에 올리지 않으려고 값만 읽는다. */
     fun findPairMemberIdsById(id: Long): Pair<Long, Long>?
 

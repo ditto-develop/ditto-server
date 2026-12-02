@@ -164,6 +164,49 @@ class SecretMatchingStateServiceTest(
             stateAt(firstRound.plusMinutes(1)).state shouldBe SecretMatchingState.SECRET_RESULT
         }
 
+        "1:1 성사 방이 끝났으면 성사 전처럼 카드를 판단한다" - {
+            fun saveEndedRoom(quizSetId: Long, endedAt: LocalDateTime) {
+                val match = personalMatchRepository.save(
+                    PersonalMatchFixture.create(
+                        requesterId = memberId,
+                        receiverId = otherMemberId,
+                        quizSetId = quizSetId,
+                        status = PersonalMatchStatus.ACCEPTED,
+                    ),
+                )
+                chatRoomRepository.save(ChatRoomFixture.personal(sourceId = match.id, now = thursday).apply { endByUser(endedAt) })
+            }
+
+            "라운드 전에 끝났으면 AUTO_ENTERED 다" {
+                enableSecretMatching()
+                val quizSetId = saveWeekQuizSet()
+                complete(quizSetId)
+                saveEndedRoom(quizSetId, endedAt = thursday.plusHours(1))
+
+                val response = stateAt(friday)
+
+                response.state shouldBe SecretMatchingState.AUTO_ENTERED
+                response.nextRoundAt shouldBe firstRound
+            }
+
+            "끝나기 전 라운드의 시크릿 후보는 세지 않는다" {
+                enableSecretMatching()
+                val quizSetId = saveWeekQuizSet()
+                complete(quizSetId)
+                matchCandidateRepository.save(
+                    MatchCandidateFixture.create(
+                        ownerMemberId = memberId,
+                        otherMemberId = 3L,
+                        quizSetId = quizSetId,
+                        candidateOrigin = CandidateOrigin.SECRET_FIRST,
+                    ),
+                )
+                saveEndedRoom(quizSetId, endedAt = firstRound.plusHours(1))
+
+                stateAt(firstRound.plusHours(2)).state shouldBe SecretMatchingState.AUTO_ENTERED
+            }
+        }
+
         "1:1 을 안 푼 그룹 완주자" - {
             "셋에 후보 그룹이 아직 없으면 그룹 응답 마감 전에는 NONE 이다" {
                 enableSecretMatching()

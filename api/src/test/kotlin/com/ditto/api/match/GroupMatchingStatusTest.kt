@@ -20,6 +20,7 @@ class GroupMatchingStatusTest : FreeSpec({
             GroupMatchingStatus.NOT_RESPONDED to (false to false),
             GroupMatchingStatus.WAITING_FOR_GROUP to (false to true),
             GroupMatchingStatus.JOINED_GROUP to (false to false),
+            GroupMatchingStatus.LEFT_GROUP to (true to true),
         )
 
         expectedBeforeAndAfterDeadline.keys shouldBe GroupMatchingStatus.entries.toSet()
