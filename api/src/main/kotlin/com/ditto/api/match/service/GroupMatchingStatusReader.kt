@@ -3,6 +3,9 @@ package com.ditto.api.match.service
 import com.ditto.api.match.GroupMatchingStatus
 import com.ditto.common.exception.ErrorCode
 import com.ditto.common.exception.ErrorException
+import com.ditto.domain.chat.entity.ChatRoomType
+import com.ditto.domain.chat.repository.ChatRoomMemberRepository
+import com.ditto.domain.chat.repository.ChatRoomRepository
 import com.ditto.domain.match.entity.GroupMatchMember
 import com.ditto.domain.match.entity.InvitationStatus
 import com.ditto.domain.match.repository.GroupMatchMemberRepository
@@ -13,6 +16,8 @@ import org.springframework.stereotype.Component
 class GroupMatchingStatusReader(
     private val groupMatchRepository: GroupMatchRepository,
     private val groupMatchMemberRepository: GroupMatchMemberRepository,
+    private val chatRoomRepository: ChatRoomRepository,
+    private val chatRoomMemberRepository: ChatRoomMemberRepository,
 ) {
 
     fun read(memberId: Long, groupQuizSetId: Long): GroupMatchingStatus {
@@ -25,7 +30,18 @@ class GroupMatchingStatusReader(
         val group = groupMatchRepository.findById(acceptedInvitation.roomId).orElseThrow {
             ErrorException(ErrorCode.INTERNAL_ERROR, "참여 기록의 그룹 방이 없습니다: roomId=${acceptedInvitation.roomId}")
         }
-        return if (group.isActive) GroupMatchingStatus.JOINED_GROUP else GroupMatchingStatus.WAITING_FOR_GROUP
+        return when {
+            !group.isActive -> GroupMatchingStatus.WAITING_FOR_GROUP
+            isOutOfGroupRoom(group.id, memberId) -> GroupMatchingStatus.LEFT_GROUP
+            else -> GroupMatchingStatus.JOINED_GROUP
+        }
+    }
+
+    // 해체된 방은 마지막에 남은 사람의 left_at 이 비어 있어서 방이 끝났는지도 본다.
+    private fun isOutOfGroupRoom(groupMatchId: Long, memberId: Long): Boolean {
+        val room = chatRoomRepository.findBySourceTypeAndSourceId(ChatRoomType.GROUP, groupMatchId) ?: return false
+        if (room.isEnded) return true
+        return chatRoomMemberRepository.findByRoomIdAndMemberId(room.id, memberId)?.hasLeft == true
     }
 
     // 배치가 끝났다는 기록이 따로 없어서 그 셋에 후보 그룹이 하나라도 있으면 끝난 것으로 본다.

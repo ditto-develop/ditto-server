@@ -4,6 +4,11 @@ import com.ditto.api.match.service.SecretMatchingStateService
 import com.ditto.api.support.IntegrationTest
 import com.ditto.api.system.featureflag.FeatureFlagAdminService
 import com.ditto.api.system.featureflag.FeatureFlags
+import com.ditto.domain.chat.ChatRoomFixture
+import com.ditto.domain.chat.ChatRoomMemberFixture
+import com.ditto.domain.chat.entity.ChatRoom
+import com.ditto.domain.chat.repository.ChatRoomMemberRepository
+import com.ditto.domain.chat.repository.ChatRoomRepository
 import com.ditto.domain.match.GroupMatchFixture
 import com.ditto.domain.match.MatchCandidateFixture
 import com.ditto.domain.match.PersonalMatchFixture
@@ -37,6 +42,8 @@ class SecretMatchingStateServiceTest(
     private val groupMatchMemberRepository: GroupMatchMemberRepository,
     private val matchCandidateRepository: MatchCandidateRepository,
     private val sanctionRepository: SanctionRepository,
+    private val chatRoomRepository: ChatRoomRepository,
+    private val chatRoomMemberRepository: ChatRoomMemberRepository,
     private val featureFlags: FeatureFlags,
     private val featureFlagAdminService: FeatureFlagAdminService,
     dataSource: DataSource,
@@ -157,6 +164,49 @@ class SecretMatchingStateServiceTest(
             stateAt(firstRound.plusMinutes(1)).state shouldBe SecretMatchingState.SECRET_RESULT
         }
 
+        "1:1 성사 방이 끝난 회원" - {
+            fun saveAcceptedMatchWithRoom(quizSetId: Long, endedAt: LocalDateTime) {
+                val match = personalMatchRepository.save(
+                    PersonalMatchFixture.create(
+                        requesterId = memberId,
+                        receiverId = otherMemberId,
+                        quizSetId = quizSetId,
+                        status = PersonalMatchStatus.ACCEPTED,
+                    ),
+                )
+                chatRoomRepository.save(ChatRoomFixture.personal(sourceId = match.id, now = thursday).apply { endByUser(endedAt) })
+            }
+
+            "라운드 전에 끝났으면 AUTO_ENTERED 다" {
+                enableSecretMatching()
+                val quizSetId = saveWeekQuizSet()
+                complete(quizSetId)
+                saveAcceptedMatchWithRoom(quizSetId, endedAt = thursday.plusHours(1))
+
+                val response = stateAt(friday)
+
+                response.state shouldBe SecretMatchingState.AUTO_ENTERED
+                response.nextRoundAt shouldBe firstRound
+            }
+
+            "끝나기 전 라운드의 시크릿 후보는 세지 않는다" {
+                enableSecretMatching()
+                val quizSetId = saveWeekQuizSet()
+                complete(quizSetId)
+                matchCandidateRepository.save(
+                    MatchCandidateFixture.create(
+                        ownerMemberId = memberId,
+                        otherMemberId = 3L,
+                        quizSetId = quizSetId,
+                        candidateOrigin = CandidateOrigin.SECRET_FIRST,
+                    ),
+                )
+                saveAcceptedMatchWithRoom(quizSetId, endedAt = firstRound.plusHours(1))
+
+                stateAt(firstRound.plusHours(2)).state shouldBe SecretMatchingState.AUTO_ENTERED
+            }
+        }
+
         "1:1 을 안 푼 그룹 완주자" - {
             "셋에 후보 그룹이 아직 없으면 그룹 응답 마감 전에는 NONE 이다" {
                 enableSecretMatching()
@@ -207,15 +257,42 @@ class SecretMatchingStateServiceTest(
                 stateAt(friday).state shouldBe SecretMatchingState.ELIGIBLE
             }
 
-            "성사된 그룹에 수락했으면 NONE 이다" {
-                enableSecretMatching()
-                saveWeekQuizSet()
+            fun saveFormedGroupRoom(): ChatRoom {
                 val groupQuizSetId = saveWeekQuizSet(MatchingType.GROUP)
                 complete(groupQuizSetId)
                 val formedGroup = groupMatchRepository.save(GroupMatchFixture.create(quizSetId = groupQuizSetId, acceptedCount = 3))
                 groupMatchMemberRepository.save(GroupMatchMember.candidate(formedGroup.id, memberId).apply { accept() })
+                return chatRoomRepository.save(ChatRoomFixture.group(sourceId = formedGroup.id, now = friday))
+            }
+
+            "성사된 그룹 방에 있으면 NONE 이다" {
+                enableSecretMatching()
+                saveWeekQuizSet()
+                val room = saveFormedGroupRoom()
+                chatRoomMemberRepository.save(ChatRoomMemberFixture.create(roomId = room.id, memberId = memberId))
 
                 stateAt(friday).state shouldBe SecretMatchingState.NONE
+            }
+
+            "성사된 그룹 방을 나왔으면 ELIGIBLE 이다" {
+                enableSecretMatching()
+                saveWeekQuizSet()
+                val room = saveFormedGroupRoom()
+                chatRoomMemberRepository.save(
+                    ChatRoomMemberFixture.create(roomId = room.id, memberId = memberId).apply { leave(friday) },
+                )
+
+                stateAt(friday).state shouldBe SecretMatchingState.ELIGIBLE
+            }
+
+            "다른 사람들이 나가 그룹 방이 해체됐으면 남은 사람도 ELIGIBLE 이다" {
+                enableSecretMatching()
+                saveWeekQuizSet()
+                val room = saveFormedGroupRoom()
+                chatRoomMemberRepository.save(ChatRoomMemberFixture.create(roomId = room.id, memberId = memberId))
+                chatRoomRepository.save(room.apply { endByInsufficientMembers(friday) })
+
+                stateAt(friday).state shouldBe SecretMatchingState.ELIGIBLE
             }
         }
     },

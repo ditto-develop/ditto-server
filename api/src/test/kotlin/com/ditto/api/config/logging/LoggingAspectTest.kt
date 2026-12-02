@@ -197,6 +197,15 @@ class LoggingAspectTest : RestDocsTest() {
         }
 
         @Test
+        @DisplayName("리플렉션이 못 읽는 LinkedHashSet 인자도 요청을 깨지 않고 그대로 찍힌다")
+        fun logSetParameterWithoutFailing() {
+            mockMvc.perform(get("/api/test/logging/set-param").withApiKey().withBearerToken())
+                .andExpect(status().isOk)
+
+            logs().forAtLeastOne { it shouldContain "memberIds=[1, 2]" }
+        }
+
+        @Test
         @DisplayName("@Loggable 컨텍스트 밖의 내부 메서드 호출은 로깅되지 않는다")
         fun skipInternalCallOutsideLoggable() {
             mockMvc.perform(get("/api/test/logging/direct-service").withApiKey().withBearerToken())

@@ -34,6 +34,10 @@ class TestLoggingController(private val testLoggingService: TestLoggingService) 
     @GetMapping("/api/test/logging/masked-param")
     fun callMaskedParam(): String = testLoggingService.useSecret("tester", "secret-param")
 
+    @Loggable
+    @GetMapping("/api/test/logging/set-param")
+    fun callSetParam(): String = testLoggingService.countMembers(linkedSetOf(1L, 2L))
+
     @GetMapping("/api/test/logging/direct-service")
     fun directService(): String = testLoggingService.process("direct")
 
@@ -64,4 +68,6 @@ class TestLoggingService {
     fun process(value: String): String = "processed-$value"
 
     fun useSecret(owner: String, @Mask secret: String): String = "used-${secret.length}"
+
+    fun countMembers(memberIds: Set<Long>): String = "members-${memberIds.size}"
 }

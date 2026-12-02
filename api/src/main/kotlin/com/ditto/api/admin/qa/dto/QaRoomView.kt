@@ -35,6 +35,7 @@ class QaRoomView(
     val opensAt: LocalDateTime,
     val expiresAt: LocalDateTime,
     val endReason: ChatEndReason?,
+    val endedAt: LocalDateTime?,
     val members: List<QaRoomMember>,
     val messages: List<QaRoomMessage>,
     val votes: List<QaVote>,

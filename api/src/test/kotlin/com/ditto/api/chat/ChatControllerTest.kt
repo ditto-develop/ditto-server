@@ -19,6 +19,7 @@ import com.ditto.api.notification.notifier.RematchNotifier
 import com.ditto.api.notification.notifier.ReviewRequestNotifier
 import com.ditto.api.review.service.EndedChatReviewOpener
 import com.ditto.api.support.ControllerUnitTest
+import com.ditto.api.system.ServerTimeProvider
 import com.ditto.domain.chat.entity.ChatEndReason
 import com.ditto.domain.chat.entity.ChatMessageType
 import com.ditto.domain.chat.entity.ChatRoomStatus
@@ -57,6 +58,8 @@ class ChatControllerTest : ControllerUnitTest() {
     private val endedChatReviewOpener: EndedChatReviewOpener = mockk(relaxed = true)
     private val reviewRequestNotifier: ReviewRequestNotifier = mockk(relaxed = true)
     private val rematchNotifier: RematchNotifier = mockk(relaxed = true)
+    private val serverNow = LocalDateTime.of(2026, 7, 25, 21, 0)
+    private val serverTimeProvider: ServerTimeProvider = mockk { every { now() } returns serverNow }
 
     override val controller = ChatController(
         chatService,
@@ -65,6 +68,7 @@ class ChatControllerTest : ControllerUnitTest() {
         endedChatReviewOpener,
         reviewRequestNotifier,
         rematchNotifier,
+        serverTimeProvider,
     )
 
     private fun sampleMessage(id: Long = 3L, imageUrl: String? = null) = ChatMessageResponse(
@@ -374,6 +378,7 @@ class ChatControllerTest : ControllerUnitTest() {
         mockMvc.perform(post("/api/v1/chat/rooms/{roomId}/end", 1L))
             .andExpect(status().isOk)
             .andExpect(jsonPath("$.success").value(true))
+            .andDo { verify { chatRoomEndService.endByUser(1L, any(), serverNow) } }
             .andDo(
                 document(
                     "chat-end",
@@ -416,6 +421,7 @@ class ChatControllerTest : ControllerUnitTest() {
         mockMvc.perform(post("/api/v1/chat/rooms/{roomId}/leave", 1L))
             .andExpect(status().isOk)
             .andExpect(jsonPath("$.success").value(true))
+            .andDo { verify { chatRoomEndService.leave(1L, any(), serverNow) } }
             .andDo(
                 document(
                     "chat-leave",

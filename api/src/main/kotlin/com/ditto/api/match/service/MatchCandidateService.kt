@@ -1,6 +1,8 @@
 package com.ditto.api.match.service
 
 import com.ditto.api.match.MatchWeekPolicy
+import com.ditto.api.match.OneToOneMatchState
+import com.ditto.api.match.canMatchCandidateFrom
 import com.ditto.api.match.dto.Candidate
 import com.ditto.api.match.dto.MatchCandidateResponse
 import com.ditto.api.match.matching.MatchScore
@@ -14,8 +16,12 @@ import com.ditto.domain.match.repository.MatchCandidateRepository
 import com.ditto.domain.member.entity.Member
 import com.ditto.domain.member.repository.MemberRepository
 import com.ditto.domain.quiz.entity.MatchingType
+import com.ditto.domain.quiz.entity.QuizSet
+import io.github.oshai.kotlinlogging.KotlinLogging
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
+
+private val log = KotlinLogging.logger {}
 
 @Service
 @Transactional(readOnly = true)
@@ -24,6 +30,7 @@ class MatchCandidateService(
     private val matchCandidateRepository: MatchCandidateRepository,
     private val memberRepository: MemberRepository,
     private val introNoteRepository: IntroNoteRepository,
+    private val oneToOneMatchStateReader: OneToOneMatchStateReader,
 ) {
 
     /**
@@ -38,6 +45,7 @@ class MatchCandidateService(
 
         val matchCandidates = matchCandidateRepository
             .findByOwnerMemberIdAndQuizSetId(memberId, quizSet.id)
+            .let { excludeUnmatchableAfterRoomEnded(memberId, quizSet, it) }
             // 점수 내림차순, 동점이면 otherMemberId 오름차순으로 노출 순서를 결정적으로 고정
             .sortedWith(compareByDescending<MatchCandidate> { it.score }.thenBy { it.otherMemberId })
 
@@ -48,6 +56,32 @@ class MatchCandidateService(
             algorithmVersion = ALGORITHM_VERSION,
             candidates = toCandidates(matchCandidates),
         )
+    }
+
+    // 성사 방이 끝난 사람은 끝난 뒤 시작한 시크릿 라운드의 후보하고만 성사되므로 나머지 후보를 뺀다.
+    // 방에 있는 사람이 끼면 그대로 둔다. 성사 화면이 이 목록에서 상대를 찾는다.
+    private fun excludeUnmatchableAfterRoomEnded(
+        memberId: Long,
+        quizSet: QuizSet,
+        matchCandidates: List<MatchCandidate>,
+    ): List<MatchCandidate> {
+        val memberIds = matchCandidates.map { it.otherMemberId }.toSet() + memberId
+        val matchStates = oneToOneMatchStateReader.readAll(quizSet.id, memberIds)
+        if (matchStates.values.none { it is OneToOneMatchState.RoomEnded }) return matchCandidates
+
+        val (unmatchable, matchable) = matchCandidates.partition { candidate ->
+            listOf(memberId, candidate.otherMemberId).any { id ->
+                val state = matchStates[id]
+                state is OneToOneMatchState.RoomEnded &&
+                    !state.canMatchCandidateFrom(candidate.candidateOrigin, quizSet.operationWeek)
+            }
+        }
+        // 어드민·QA 콘솔은 후보 행을 그대로 보여 줘서, 앱 목록이 더 적은 이유를 남긴다.
+        if (unmatchable.isNotEmpty()) {
+            val excluded = unmatchable.map { "${it.otherMemberId}:${it.candidateOrigin}:${matchStates[it.otherMemberId]}" }
+            log.info { "1:1 후보 목록에서 뺌: memberId=$memberId state=${matchStates[memberId]} excluded=$excluded" }
+        }
+        return matchable
     }
 
     private fun toCandidates(matchCandidates: List<MatchCandidate>): List<Candidate> {

@@ -1,6 +1,6 @@
 # ADR 0055 — 그룹 완주자의 1:1 응시 시점은 그 주 그룹 상태로 정한다
 
-- 상태: Accepted (2026-11-19). 마감 뒤 `NOT_RESPONDED`는 [0056](0056-group-invitation-default-join.md)으로 바뀜
+- 상태: Accepted (2026-11-19). 마감 뒤 `NOT_RESPONDED`는 [0056](0056-group-invitation-default-join.md)으로, `JOINED_GROUP`에서 방을 나왔거나 방이 해체된 경우는 [0059](0059-secret-round-after-chat-room-ended.md)로 바뀜
 - 근거: 기획 IMP-2 시크릿 매칭 v0.2 변경 이력(D-2), 이슈 #393
 
 ## Context
@@ -18,7 +18,8 @@
 | `NOT_INVITED` 셋에 후보 그룹은 있는데 내 그룹이 없음, `DECLINED` 초대를 모두 거절 | 바로 |
 | `NO_CANDIDATE_GROUPS` 셋에 후보 그룹이 하나도 없음, `WAITING_FOR_GROUP` 수락하고 성사 대기 | 그룹 응답 마감(금 00:00)부터 |
 | `NOT_RESPONDED` 아직 응답 전 | 마감 뒤에도 막는다. 참여로 바뀌면 `WAITING_FOR_GROUP`이나 `JOINED_GROUP`을 따른다([ADR 0056](0056-group-invitation-default-join.md)) |
-| `JOINED_GROUP` 수락한 그룹이 성사됨(채팅방을 나갔어도) | 대상 아님 |
+| `JOINED_GROUP` 수락한 그룹이 성사돼 채팅방에 있음 | 대상 아님 |
+| `LEFT_GROUP` 성사된 그룹의 채팅방을 나왔거나 방이 해체됨 | 바로([ADR 0059](0059-secret-round-after-chat-room-ended.md)) |
 
 - 그룹 배치가 끝났다는 기록이 따로 없어서, 그 셋에 후보 그룹이 하나라도 있으면 끝난 것으로 본다. 목 00:01이 지났는지로 판단하면, 배치가 도는 사이나 실패 뒤 재시도 중에 1:1 을 낸 사람이 그룹 초대까지 받을 수 있다.
 - 아직 응답하지 않은 사람은 기다린다. 화면에 후보 그룹이 떠 있어 빈 상태가 아니고, 1:1 을 원하면 거절하면 된다. 금 00:00에는 참여로 바뀌어 그룹이 성사되면 1:1 대상에서 빠진다([ADR 0056](0056-group-invitation-default-join.md)).

@@ -1,5 +1,6 @@
 package com.ditto.api.match
 
+import com.ditto.domain.match.entity.CandidateOrigin
 import com.ditto.domain.quiz.QuizProgressFixture
 import com.ditto.domain.quiz.QuizSetFixture
 import com.ditto.domain.quiz.entity.MatchingType
@@ -35,35 +36,43 @@ class SecretMatchingCardTest : FreeSpec({
     fun facts(
         now: LocalDateTime,
         oneToOneProgress: QuizProgress? = null,
-        hasAcceptedOneToOneMatch: Boolean = false,
-        isAcceptedInFormedGroup: Boolean = false,
+        oneToOneMatchState: OneToOneMatchState? = null,
         groupMatchingStatus: GroupMatchingStatus? = null,
         isUnderWarningSanction: Boolean = false,
-        hasSecretCandidates: Boolean = false,
+        secretCandidateOrigins: Set<CandidateOrigin> = emptySet(),
     ) = SecretMatchingFacts(
         now = now,
         week = week,
         oneToOneQuizSet = oneToOneQuizSet,
         oneToOneProgress = oneToOneProgress,
-        hasAcceptedOneToOneMatch = hasAcceptedOneToOneMatch,
-        isAcceptedInFormedGroup = isAcceptedInFormedGroup,
+        oneToOneMatchState = oneToOneMatchState,
         groupMatchingStatus = groupMatchingStatus,
         isUnderWarningSanction = isUnderWarningSanction,
-        hasSecretCandidates = hasSecretCandidates,
+        secretCandidateOrigins = secretCandidateOrigins,
     )
 
     fun cardOf(facts: SecretMatchingFacts) = SecretMatchingCard.determine(facts)
+
+    val firstRoundCandidates = setOf(CandidateOrigin.SECRET_FIRST)
 
     "카드를 띄우지 않는 경우" - {
         "응답 마감까지는 NONE 이다" {
             cardOf(facts(responseDeadline)) shouldBe SecretMatchingCard(SecretMatchingState.NONE, null)
         }
 
-        "1:1 성사, 성사된 그룹 수락, 경고 제재 중이면 시크릿 후보가 있어도 NONE 이다" {
+        "1:1 성사 방에 있거나, 성사된 그룹 방에 있거나, 경고 제재 중이면 시크릿 후보가 있어도 NONE 이다" {
             listOf(
-                facts(friday, hasAcceptedOneToOneMatch = true, hasSecretCandidates = true),
-                facts(friday, isAcceptedInFormedGroup = true, hasSecretCandidates = true),
-                facts(friday, isUnderWarningSanction = true, hasSecretCandidates = true),
+                facts(
+                    secondRound,
+                    oneToOneMatchState = OneToOneMatchState.InRoom(partnerId = 2L),
+                    secretCandidateOrigins = firstRoundCandidates,
+                ),
+                facts(
+                    secondRound,
+                    groupMatchingStatus = GroupMatchingStatus.JOINED_GROUP,
+                    secretCandidateOrigins = firstRoundCandidates,
+                ),
+                facts(secondRound, isUnderWarningSanction = true, secretCandidateOrigins = firstRoundCandidates),
             ).forEach { cardOf(it).state shouldBe SecretMatchingState.NONE }
         }
 
@@ -97,6 +106,11 @@ class SecretMatchingCardTest : FreeSpec({
             listOf(GroupMatchingStatus.NOT_INVITED, GroupMatchingStatus.DECLINED).forEach {
                 cardOf(facts(thursday, groupMatchingStatus = it)).state shouldBe SecretMatchingState.ELIGIBLE
             }
+        }
+
+        "성사된 그룹 방을 나왔거나 방이 해체된 그룹 완주자는 ELIGIBLE 이다" {
+            cardOf(facts(friday, groupMatchingStatus = GroupMatchingStatus.LEFT_GROUP)) shouldBe
+                SecretMatchingCard(SecretMatchingState.ELIGIBLE, firstRound)
         }
 
         "목요일에 기다리던 그룹 완주자도 그룹 응답 마감부터 ELIGIBLE 이다" {
@@ -157,14 +171,58 @@ class SecretMatchingCardTest : FreeSpec({
     "시크릿 후보가 있는 회원" - {
         "토 라운드 전이면 SECRET_RESULT 와 토 라운드 시각을 준다" {
             val progress = progressCompletedAt(thursday)
-            cardOf(facts(firstRound, oneToOneProgress = progress, hasSecretCandidates = true)) shouldBe
+            cardOf(facts(firstRound, oneToOneProgress = progress, secretCandidateOrigins = firstRoundCandidates)) shouldBe
                 SecretMatchingCard(SecretMatchingState.SECRET_RESULT, secondRound)
         }
 
         "토 라운드 뒤에도 SECRET_RESULT 이고 남은 라운드가 없다" {
             val progress = progressCompletedAt(thursday)
-            cardOf(facts(secondRound.plusHours(3), oneToOneProgress = progress, hasSecretCandidates = true)) shouldBe
+            cardOf(facts(secondRound.plusHours(3), oneToOneProgress = progress, secretCandidateOrigins = firstRoundCandidates)) shouldBe
                 SecretMatchingCard(SecretMatchingState.SECRET_RESULT, null)
+        }
+    }
+
+    "1:1 성사 방이 끝난 회원" - {
+        val onTime = progressCompletedAt(responseDeadline.minusHours(1))
+
+        fun roomEndedAt(time: LocalDateTime) = OneToOneMatchState.RoomEnded(endedAt = time)
+
+        "다음 라운드 전이면 AUTO_ENTERED 이고 그 라운드 시각을 준다" {
+            cardOf(facts(friday, oneToOneProgress = onTime, oneToOneMatchState = roomEndedAt(thursday))) shouldBe
+                SecretMatchingCard(SecretMatchingState.AUTO_ENTERED, firstRound)
+            val afterFirstRound = firstRound.plusHours(1)
+            cardOf(
+                facts(afterFirstRound.plusHours(1), oneToOneProgress = onTime, oneToOneMatchState = roomEndedAt(afterFirstRound)),
+            ) shouldBe SecretMatchingCard(SecretMatchingState.AUTO_ENTERED, secondRound)
+        }
+
+        "끝난 뒤 라운드의 시크릿 후보만 센다" {
+            val afterFirstRound = firstRound.plusHours(1)
+            val now = secondRound.plusHours(1)
+
+            cardOf(
+                facts(
+                    now,
+                    oneToOneProgress = onTime,
+                    oneToOneMatchState = roomEndedAt(afterFirstRound),
+                    secretCandidateOrigins = firstRoundCandidates,
+                ),
+            ) shouldBe SecretMatchingCard(SecretMatchingState.ENDED, null)
+            cardOf(
+                facts(
+                    now,
+                    oneToOneProgress = onTime,
+                    oneToOneMatchState = roomEndedAt(afterFirstRound),
+                    secretCandidateOrigins = setOf(CandidateOrigin.SECRET_FIRST, CandidateOrigin.SECRET_SECOND),
+                ),
+            ) shouldBe SecretMatchingCard(SecretMatchingState.SECRET_RESULT, null)
+        }
+
+        "토 20:00 뒤에 끝났으면 들어갈 라운드가 없어서 NONE 이다" {
+            val afterSecondRound = secondRound.plusHours(1)
+            cardOf(
+                facts(afterSecondRound.plusHours(1), oneToOneProgress = onTime, oneToOneMatchState = roomEndedAt(afterSecondRound)),
+            ) shouldBe SecretMatchingCard(SecretMatchingState.NONE, null)
         }
     }
 })

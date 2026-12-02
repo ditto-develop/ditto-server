@@ -64,24 +64,24 @@ class MatchWeekPolicyTest(
         }
     }
 
-    "validateCurrentWeek" - {
+    "requireCurrentWeekQuizSet" - {
 
         "이번 주 퀴즈셋이면 통과한다" {
             val quizSet = quizSetRepository.save(QuizSetFixture.currentWeek())
 
-            matchWeekPolicy.validateCurrentWeek(quizSet.id)
+            matchWeekPolicy.requireCurrentWeekQuizSet(quizSet.id)
         }
 
         "지난 주 퀴즈셋이면 NOT_MATCHING_PERIOD 다" {
             val lastWeek = saveLastWeekQuizSet()
 
-            val exception = shouldThrow<WarnException> { matchWeekPolicy.validateCurrentWeek(lastWeek.id) }
+            val exception = shouldThrow<WarnException> { matchWeekPolicy.requireCurrentWeekQuizSet(lastWeek.id) }
 
             exception.errorCode shouldBe ErrorCode.NOT_MATCHING_PERIOD
         }
 
         "없는 퀴즈셋이면 NOT_FOUND 다" {
-            val exception = shouldThrow<WarnException> { matchWeekPolicy.validateCurrentWeek(9999L) }
+            val exception = shouldThrow<WarnException> { matchWeekPolicy.requireCurrentWeekQuizSet(9999L) }
 
             exception.errorCode shouldBe ErrorCode.NOT_FOUND
         }

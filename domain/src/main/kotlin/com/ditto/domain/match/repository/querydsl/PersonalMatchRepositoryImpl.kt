@@ -17,33 +17,6 @@ class PersonalMatchRepositoryImpl(
     private val queryFactory: JPAQueryFactory,
 ) : PersonalMatchRepositoryCustom {
 
-    override fun existsMatchByQuizSetIdAndStatusAndMemberId(
-        quizSetId: Long,
-        status: PersonalMatchStatus,
-        memberId: Long,
-    ): Boolean = queryFactory
-        .selectOne()
-        .from(personalMatch)
-        .where(
-            personalMatch.quizSetId.eq(quizSetId),
-            personalMatch.status.eq(status),
-            personalMatch.memberId1.eq(memberId).or(personalMatch.memberId2.eq(memberId)),
-        )
-        .fetchFirst() != null
-
-    override fun findMatchByQuizSetIdAndStatusAndMemberId(
-        quizSetId: Long,
-        status: PersonalMatchStatus,
-        memberId: Long,
-    ): PersonalMatch? = queryFactory
-        .selectFrom(personalMatch)
-        .where(
-            personalMatch.quizSetId.eq(quizSetId),
-            personalMatch.status.eq(status),
-            personalMatch.memberId1.eq(memberId).or(personalMatch.memberId2.eq(memberId)),
-        )
-        .fetchFirst()
-
     override fun findPairMemberIdsById(id: Long): Pair<Long, Long>? {
         val row = queryFactory
             .select(personalMatch.memberId1, personalMatch.memberId2)

@@ -26,6 +26,7 @@ import com.ditto.domain.quiz.repository.QuizSetRepository
 import io.github.oshai.kotlinlogging.KotlinLogging
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
+import java.time.LocalDateTime
 import kotlin.time.Duration
 import kotlin.time.measureTimedValue
 
@@ -95,7 +96,7 @@ class MatchmakingService(
         }
 
         val roundStartsAt = SecretMatchingSchedule.roundStartsAt(secretRound, quizSet.operationWeek)
-        val pool = findPool(quizSet) { it.isCompletedBefore(roundStartsAt) }
+        val pool = findPool(quizSet, secretRoundStartsAt = roundStartsAt) { it.isCompletedBefore(roundStartsAt) }
         val participants = if (pool.memberIds.size < 2) emptyList() else loadSecretRoundParticipants(pool)
         val matches = oneToOneProcessor().match(participants)
         val saved = matchCandidateRepository.saveAll(toCandidates(quizSetId, matches, secretRound))
@@ -190,29 +191,33 @@ class MatchmakingService(
 
     // 정규 배치·NO_MATCH 알림·어드민 재계산이 모두 이 풀을 쓴다. 한쪽만 바뀌면 화면 이유가 배치와 어긋난다.
     private fun findRegularPool(quizSet: QuizSet): MatchingPool =
-        findPool(quizSet) { it.isCompletedOnTime(quizSet.endDate) }
+        findPool(quizSet, secretRoundStartsAt = null) { it.isCompletedOnTime(quizSet.endDate) }
 
-    private fun findPool(quizSet: QuizSet, isInPool: (QuizProgress) -> Boolean): MatchingPool {
+    private fun findPool(
+        quizSet: QuizSet,
+        secretRoundStartsAt: LocalDateTime?,
+        isInPool: (QuizProgress) -> Boolean,
+    ): MatchingPool {
         val (completedProgresses, completedAfterCutoffProgresses) =
             quizProgressRepository.findByQuizSetIdAndStatus(quizSet.id, QuizProgressStatus.COMPLETED)
                 .partition(isInPool)
-        val memberIds = availableMemberIds(quizSet.id, quizSet.matchingType, completedProgresses)
+        val memberIds = availableMemberIds(quizSet, completedProgresses, secretRoundStartsAt)
         return MatchingPool(quizSet.id, completedProgresses, memberIds, completedAfterCutoffProgresses.size)
     }
 
     /** 완료자 중 해당 매칭 타입의 제외 정책에 걸리지 않은 회원 */
     private fun availableMemberIds(
-        quizSetId: Long,
-        matchingType: MatchingType,
+        quizSet: QuizSet,
         completedProgresses: List<QuizProgress>,
+        secretRoundStartsAt: LocalDateTime?,
     ): Set<Long> {
         val participantMemberIds = completedProgresses.map { it.memberId }.toSet()
 
         if (participantMemberIds.isEmpty()) return emptySet()
 
         val excludedMemberIds = exclusionPolicies
-            .firstOrNull { it.matchingType == matchingType }
-            ?.excludedMemberIds(quizSetId, participantMemberIds)
+            .firstOrNull { it.matchingType == quizSet.matchingType }
+            ?.excludedMemberIds(quizSet.id, participantMemberIds, secretRoundStartsAt)
             ?: emptySet()
 
         return participantMemberIds - excludedMemberIds

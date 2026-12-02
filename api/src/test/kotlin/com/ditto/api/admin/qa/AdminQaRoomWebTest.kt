@@ -448,6 +448,9 @@ class AdminQaRoomWebTest(
             chatRoomRepository.findByIdOrNull(room.id)?.endReason shouldBe ChatEndReason.USER_ENDED
             messagesIn(room).last().content shouldBe "USER_LEFT"
             roomView(room).messages.last().systemMeaning shouldBe "채팅 종료, 방 끝남"
+            val endedAt = chatRoomRepository.findByIdOrNull(room.id)?.endedAt.shouldNotBeNull()
+            mockMvc.perform(get("/admin/qa/rooms/{id}", room.id).with(authentication(admin)))
+                .andExpect(content().string(containsString(QaTimeFormat.format(endedAt))))
         }
     }
 

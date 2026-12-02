@@ -25,6 +25,12 @@ object SecretMatchingSchedule {
         return week.startedOn.with(TemporalAdjusters.nextOrSame(roundDay)).atTime(ROUND_TIME)
     }
 
+    /** 후보가 생긴 라운드의 시각. 정규 후보는 null 이다. */
+    fun roundStartsAtOrNull(candidateOrigin: CandidateOrigin, week: OperationWeek): LocalDateTime? {
+        if (candidateOrigin !in ROUND_DAYS) return null
+        return roundStartsAt(candidateOrigin, week)
+    }
+
     /** [now]가 속한 주에서 시각이 지난 가장 늦은 라운드. 1차 라운드 전이면 null 이다. */
     fun dueRoundAt(now: LocalDateTime): Pair<OperationWeek, CandidateOrigin>? {
         val week = OperationWeek.containing(now.toLocalDate())

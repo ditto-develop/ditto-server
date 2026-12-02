@@ -2,15 +2,22 @@ package com.ditto.api.match
 
 import com.ditto.api.match.service.MatchCandidateService
 import com.ditto.api.support.IntegrationTest
+import com.ditto.api.system.featureflag.FeatureFlagAdminService
+import com.ditto.api.system.featureflag.FeatureFlags
 import com.ditto.common.exception.ErrorCode
 import com.ditto.common.exception.ErrorException
 import com.ditto.common.exception.WarnException
+import com.ditto.domain.chat.ChatRoomFixture
+import com.ditto.domain.chat.repository.ChatRoomRepository
 import com.ditto.domain.intronote.entity.IntroNote
 import com.ditto.domain.intronote.entity.IntroQuestion
 import com.ditto.domain.intronote.repository.IntroNoteRepository
 import com.ditto.domain.match.MatchCandidateFixture
+import com.ditto.domain.match.PersonalMatchFixture
 import com.ditto.domain.match.entity.CandidateOrigin
+import com.ditto.domain.match.entity.PersonalMatchStatus
 import com.ditto.domain.match.repository.MatchCandidateRepository
+import com.ditto.domain.match.repository.PersonalMatchRepository
 import com.ditto.domain.member.MemberFixture
 import com.ditto.domain.member.entity.Gender
 import com.ditto.domain.member.entity.Location
@@ -23,8 +30,11 @@ import com.ditto.domain.quiz.entity.MatchingType
 import com.ditto.domain.quiz.entity.QuizSet
 import com.ditto.domain.quiz.repository.QuizProgressRepository
 import com.ditto.domain.quiz.repository.QuizSetRepository
+import com.ditto.domain.system.entity.FeatureFlagKey
 import io.kotest.assertions.throwables.shouldThrow
+import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.shouldBe
+import java.time.LocalDateTime
 import javax.sql.DataSource
 
 class MatchCandidateServiceTest(
@@ -34,8 +44,15 @@ class MatchCandidateServiceTest(
     private val matchCandidateRepository: MatchCandidateRepository,
     private val memberRepository: MemberRepository,
     private val introNoteRepository: IntroNoteRepository,
+    private val personalMatchRepository: PersonalMatchRepository,
+    private val chatRoomRepository: ChatRoomRepository,
+    private val featureFlags: FeatureFlags,
+    private val featureFlagAdminService: FeatureFlagAdminService,
     dataSource: DataSource,
 ) : IntegrationTest(dataSource, {
+
+    beforeTest { featureFlags.evict() }
+    afterTest { featureFlags.evict() }
 
     fun saveMember(
         nickname: String,
@@ -230,5 +247,97 @@ class MatchCandidateServiceTest(
         saveCandidate(quizSet.id, owner.id, member.id, score = 80.0)
 
         matchCandidateService.getMatchCandidates(owner.id).candidates.single().introduction shouldBe null
+    }
+
+    "성사 방이 끝난 회원" - {
+
+        fun enableSecretMatching() =
+            featureFlagAdminService.set(FeatureFlagKey.SECRET_MATCHING, enabled = true, adminMemberId = 1L)
+
+        // 이번 주 목요일에 성사된 방을 만든다. endedAt 이 null 이면 방이 열려 있다.
+        fun saveAcceptedMatchWithRoom(memberId: Long, partnerId: Long, quizSet: QuizSet, endedAt: LocalDateTime?) {
+            val match = personalMatchRepository.save(
+                PersonalMatchFixture.create(
+                    requesterId = memberId,
+                    receiverId = partnerId,
+                    quizSetId = quizSet.id,
+                    status = PersonalMatchStatus.ACCEPTED,
+                ),
+            )
+            val thursday = quizSet.operationWeek.startedOn.plusDays(3).atTime(12, 0)
+            val room = ChatRoomFixture.personal(sourceId = match.id, now = thursday)
+            endedAt?.let { room.endByUser(it) }
+            chatRoomRepository.save(room)
+        }
+
+        fun fridayAfterFirstRound(quizSet: QuizSet): LocalDateTime =
+            quizSet.operationWeek.startedOn.plusDays(4).atTime(21, 0)
+
+        "끝난 뒤 시작한 시크릿 라운드의 후보만 보여 준다" {
+            enableSecretMatching()
+            val owner = saveMember("주인")
+            val quizSet = completeOneToOneQuizSet(owner.id)
+            val partner = saveMember("전상대")
+            val regular = saveMember("정규")
+            val firstRoundCandidate = saveMember("금요일후보")
+            val secondRoundCandidate = saveMember("토요일후보")
+            saveCandidate(quizSet.id, owner.id, partner.id, score = 90.0)
+            saveCandidate(quizSet.id, owner.id, regular.id, score = 80.0)
+            saveCandidate(quizSet.id, owner.id, firstRoundCandidate.id, score = 70.0, candidateOrigin = CandidateOrigin.SECRET_FIRST)
+            saveCandidate(quizSet.id, owner.id, secondRoundCandidate.id, score = 60.0, candidateOrigin = CandidateOrigin.SECRET_SECOND)
+            saveAcceptedMatchWithRoom(owner.id, partner.id, quizSet, endedAt = fridayAfterFirstRound(quizSet))
+
+            val candidates = matchCandidateService.getMatchCandidates(owner.id).candidates
+
+            candidates.map { it.userId } shouldBe listOf(secondRoundCandidate.id)
+        }
+
+        "후보 쪽 성사 방이 끝났으면 같은 기준으로 빼고 방에 있는 후보는 그대로 둔다" {
+            enableSecretMatching()
+            val owner = saveMember("주인")
+            val quizSet = completeOneToOneQuizSet(owner.id)
+            val secondRoundCandidate = saveMember("토요일후보")
+            val firstRoundCandidate = saveMember("금요일후보")
+            val inRoom = saveMember("대화중")
+            saveCandidate(quizSet.id, owner.id, secondRoundCandidate.id, score = 90.0, candidateOrigin = CandidateOrigin.SECRET_SECOND)
+            saveCandidate(quizSet.id, owner.id, firstRoundCandidate.id, score = 80.0, candidateOrigin = CandidateOrigin.SECRET_FIRST)
+            saveCandidate(quizSet.id, owner.id, inRoom.id, score = 70.0)
+            saveAcceptedMatchWithRoom(secondRoundCandidate.id, saveMember("상대1").id, quizSet, endedAt = fridayAfterFirstRound(quizSet))
+            saveAcceptedMatchWithRoom(firstRoundCandidate.id, saveMember("상대2").id, quizSet, endedAt = fridayAfterFirstRound(quizSet))
+            saveAcceptedMatchWithRoom(inRoom.id, saveMember("상대3").id, quizSet, endedAt = null)
+
+            val candidates = matchCandidateService.getMatchCandidates(owner.id).candidates
+
+            candidates.map { it.userId } shouldContainExactlyInAnyOrder listOf(secondRoundCandidate.id, inRoom.id)
+        }
+
+        "방에 있으면 성사 상대를 포함해 다 보여 준다" {
+            enableSecretMatching()
+            val owner = saveMember("주인")
+            val quizSet = completeOneToOneQuizSet(owner.id)
+            val partner = saveMember("상대")
+            val regular = saveMember("정규")
+            saveCandidate(quizSet.id, owner.id, partner.id, score = 90.0)
+            saveCandidate(quizSet.id, owner.id, regular.id, score = 80.0)
+            saveAcceptedMatchWithRoom(owner.id, partner.id, quizSet, endedAt = null)
+
+            val candidates = matchCandidateService.getMatchCandidates(owner.id).candidates
+
+            candidates.map { it.userId } shouldBe listOf(partner.id, regular.id)
+        }
+
+        "시크릿 매칭 플래그가 꺼져 있으면 방이 끝나도 다 보여 준다" {
+            val owner = saveMember("주인")
+            val quizSet = completeOneToOneQuizSet(owner.id)
+            val partner = saveMember("전상대")
+            val regular = saveMember("정규")
+            saveCandidate(quizSet.id, owner.id, partner.id, score = 90.0)
+            saveCandidate(quizSet.id, owner.id, regular.id, score = 80.0)
+            saveAcceptedMatchWithRoom(owner.id, partner.id, quizSet, endedAt = fridayAfterFirstRound(quizSet))
+
+            val candidates = matchCandidateService.getMatchCandidates(owner.id).candidates
+
+            candidates.map { it.userId } shouldBe listOf(partner.id, regular.id)
+        }
     }
 })
