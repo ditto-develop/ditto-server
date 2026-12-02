@@ -7,13 +7,13 @@ import com.ditto.api.system.featureflag.FeatureFlags
 import com.ditto.api.support.IntegrationTest
 import com.ditto.common.exception.ErrorCode
 import com.ditto.common.exception.ErrorException
-import com.ditto.domain.match.GroupMatchFixture
-import com.ditto.domain.match.entity.GroupMatch
-import com.ditto.domain.match.entity.GroupMatchMember
 import com.ditto.domain.chat.ChatRoomFixture
 import com.ditto.domain.chat.ChatRoomMemberFixture
 import com.ditto.domain.chat.repository.ChatRoomMemberRepository
 import com.ditto.domain.chat.repository.ChatRoomRepository
+import com.ditto.domain.match.GroupMatchFixture
+import com.ditto.domain.match.entity.GroupMatch
+import com.ditto.domain.match.entity.GroupMatchMember
 import com.ditto.domain.match.repository.GroupMatchMemberRepository
 import com.ditto.domain.match.repository.GroupMatchRepository
 import com.ditto.domain.member.entity.Member

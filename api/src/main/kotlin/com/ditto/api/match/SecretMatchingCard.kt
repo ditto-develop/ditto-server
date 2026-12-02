@@ -53,9 +53,8 @@ data class SecretMatchingCard(
         fun determine(facts: SecretMatchingFacts): SecretMatchingCard {
             if (facts.now <= facts.oneToOneQuizSet.endDate) return none()
             val matchState = facts.oneToOneMatchState
-            if (matchState is OneToOneMatchState.InRoom || facts.groupMatchingStatus == GroupMatchingStatus.JOINED_GROUP) {
-                return none()
-            }
+            if (matchState is OneToOneMatchState.InRoom) return none()
+            if (facts.groupMatchingStatus == GroupMatchingStatus.JOINED_GROUP) return none()
             if (facts.isUnderWarningSanction) return none()
             if (facts.hasSecretCandidatesToMatch()) return facts.cardWithNextRound(SecretMatchingState.SECRET_RESULT)
             if (matchState is OneToOneMatchState.RoomEnded) return roomEndedCard(facts, matchState.endedAt)
@@ -67,6 +66,13 @@ data class SecretMatchingCard(
 
         fun none() = SecretMatchingCard(SecretMatchingState.NONE, null)
 
+        // 마지막 라운드 뒤에 방이 끝났으면 다시 들어갈 라운드가 없어서 카드를 띄우지 않는다.
+        private fun roomEndedCard(facts: SecretMatchingFacts, endedAt: LocalDateTime): SecretMatchingCard {
+            if (SecretMatchingSchedule.nextRoundAfter(facts.week, endedAt) == null) return none()
+            if (facts.isBeforeLastRound()) return facts.cardWithNextRound(SecretMatchingState.AUTO_ENTERED)
+            return ended()
+        }
+
         private fun completedCard(facts: SecretMatchingFacts, progress: QuizProgress): SecretMatchingCard {
             facts.ownRoundAtIfWaiting(progress)?.let { return SecretMatchingCard(SecretMatchingState.WAITING, it) }
             if (facts.isBeforeLastRound()) return facts.cardWithNextRound(SecretMatchingState.AUTO_ENTERED)
@@ -76,13 +82,6 @@ data class SecretMatchingCard(
         private fun unfinishedCard(facts: SecretMatchingFacts): SecretMatchingCard {
             if (!facts.canTakeOneToOne()) return none()
             if (facts.isBeforeLastRound()) return facts.cardWithNextRound(SecretMatchingState.ELIGIBLE)
-            return ended()
-        }
-
-        // 마지막 라운드 뒤에 방이 끝났으면 다시 들어갈 라운드가 없어서 카드를 띄우지 않는다.
-        private fun roomEndedCard(facts: SecretMatchingFacts, endedAt: LocalDateTime): SecretMatchingCard {
-            if (SecretMatchingSchedule.nextRoundAfter(facts.week, endedAt) == null) return none()
-            if (facts.isBeforeLastRound()) return facts.cardWithNextRound(SecretMatchingState.AUTO_ENTERED)
             return ended()
         }
 

@@ -42,7 +42,7 @@ class MatchCandidateService(
 
         val matchCandidates = matchCandidateRepository
             .findByOwnerMemberIdAndQuizSetId(memberId, quizSet.id)
-            .let { excludeBlockedByEndedRoom(memberId, quizSet, it) }
+            .let { excludeUnmatchableAfterRoomEnded(memberId, quizSet, it) }
             // 점수 내림차순, 동점이면 otherMemberId 오름차순으로 노출 순서를 결정적으로 고정
             .sortedWith(compareByDescending<MatchCandidate> { it.score }.thenBy { it.otherMemberId })
 
@@ -57,7 +57,7 @@ class MatchCandidateService(
 
     // 성사 방이 끝난 사람은 끝난 뒤 시작한 시크릿 라운드의 후보하고만 성사되므로 나머지 후보를 뺀다.
     // 방에 있는 사람 때문에는 빼지 않는다. 성사 화면이 이 목록에서 상대를 찾는다.
-    private fun excludeBlockedByEndedRoom(
+    private fun excludeUnmatchableAfterRoomEnded(
         memberId: Long,
         quizSet: QuizSet,
         matchCandidates: List<MatchCandidate>,

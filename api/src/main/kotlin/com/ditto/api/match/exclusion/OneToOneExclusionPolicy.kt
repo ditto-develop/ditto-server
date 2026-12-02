@@ -8,7 +8,8 @@ import java.time.LocalDateTime
 
 /**
  * 1:1 매칭 제외 정책.
- * - 이미 성사(ACCEPTED)된 회원. 시크릿 라운드는 라운드 전에 성사 방이 모두 끝났으면 다시 넣는다
+ * - 끝나지 않은 1:1 성사 방이 있는 회원
+ * - 성사 방이 끝났어도 시크릿 라운드 시각 전에 끝나지 않은 회원. 정규 매칭에서는 성사가 있으면 모두 뺀다
  * - ACTIVE 가 아닌 회원
  *
  * (차단/신고/정지 등은 해당 기능이 생기면 여기에 함께 추가한다.)
@@ -26,7 +27,7 @@ class OneToOneExclusionPolicy(
         participantIds: Set<Long>,
         secretRoundStartsAt: LocalDateTime?,
     ): Set<Long> {
-        val alreadyMatched = oneToOneMatchStateReader.readAll(quizSetId, participantIds)
+        val cannotMatchInRound = oneToOneMatchStateReader.readAll(quizSetId, participantIds)
             .filterValues { !it.canMatchInRound(secretRoundStartsAt) }
             .keys
         val inactive = memberRepository.findAllById(participantIds)
@@ -34,6 +35,6 @@ class OneToOneExclusionPolicy(
             .map { it.id }
             .toSet()
 
-        return alreadyMatched + inactive
+        return cannotMatchInRound + inactive
     }
 }

@@ -28,28 +28,35 @@ class OneToOneMatchStateReader(
         )
         if (acceptedMatches.isEmpty()) return emptyMap()
 
-        val endedAtByMatchId = chatRoomRepository
-            .findBySourceTypeAndSourceIdIn(ChatRoomType.PERSONAL, acceptedMatches.map { it.id })
-            .mapNotNull { room -> room.endedAt?.let { room.sourceId to it } }
-            .toMap()
-        val canRejoin = featureFlags.isEnabled(FeatureFlagKey.SECRET_MATCHING)
+        val endedAtByMatchId = findRoomEndedAtByMatchId(acceptedMatches)
         return memberIds.mapNotNull { memberId ->
             val matches = acceptedMatches.filter { memberId == it.memberId1 || memberId == it.memberId2 }
             if (matches.isEmpty()) return@mapNotNull null
-            memberId to stateOf(memberId, matches, endedAtByMatchId, canRejoin)
+            memberId to stateOf(memberId, matches, endedAtByMatchId)
         }.toMap()
     }
 
-    // 방이 아직 없는 성사도 끝나지 않은 것으로 본다. 플래그가 꺼져 있으면 지금처럼 마지막 성사 상대를 본다.
+    /** 성사가 없으면 null 이다. */
+    fun read(quizSetId: Long, memberId: Long): OneToOneMatchState? = readAll(quizSetId, setOf(memberId))[memberId]
+
+    // 플래그가 꺼져 있으면 방이 끝났는지 보지 않아서 모든 성사가 끝나지 않은 것으로 보인다.
+    private fun findRoomEndedAtByMatchId(matches: List<PersonalMatch>): Map<Long, LocalDateTime> {
+        if (!featureFlags.isEnabled(FeatureFlagKey.SECRET_MATCHING)) return emptyMap()
+        return chatRoomRepository
+            .findBySourceTypeAndSourceIdIn(ChatRoomType.PERSONAL, matches.map { it.id })
+            .mapNotNull { room -> room.endedAt?.let { room.sourceId to it } }
+            .toMap()
+    }
+
+    // 방이 아직 없는 성사도 끝나지 않은 것으로 본다.
+    // 끝나지 않은 성사가 여럿이면(플래그가 꺼져 있을 때) 가장 최근 것을 본다.
     private fun stateOf(
         memberId: Long,
         matches: List<PersonalMatch>,
         endedAtByMatchId: Map<Long, LocalDateTime>,
-        canRejoin: Boolean,
     ): OneToOneMatchState {
-        val openMatch = matches.firstOrNull { it.id !in endedAtByMatchId }
-        if (openMatch != null) return OneToOneMatchState.InRoom(openMatch.counterpartOf(memberId))
-        if (!canRejoin) return OneToOneMatchState.InRoom(matches.maxBy { it.id }.counterpartOf(memberId))
+        val latestOpenMatch = matches.filter { it.id !in endedAtByMatchId }.maxByOrNull { it.id }
+        if (latestOpenMatch != null) return OneToOneMatchState.InRoom(latestOpenMatch.counterpartOf(memberId))
         return OneToOneMatchState.RoomEnded(matches.maxOf { endedAtByMatchId.getValue(it.id) })
     }
 }

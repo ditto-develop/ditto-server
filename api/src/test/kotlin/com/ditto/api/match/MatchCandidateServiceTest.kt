@@ -255,7 +255,7 @@ class MatchCandidateServiceTest(
             featureFlagAdminService.set(FeatureFlagKey.SECRET_MATCHING, enabled = true, adminMemberId = 1L)
 
         // 이번 주 목요일에 성사된 방을 만든다. endedAt 이 null 이면 방이 열려 있다.
-        fun saveAcceptedRoom(memberId: Long, partnerId: Long, quizSet: QuizSet, endedAt: LocalDateTime?) {
+        fun saveAcceptedMatchWithRoom(memberId: Long, partnerId: Long, quizSet: QuizSet, endedAt: LocalDateTime?) {
             val match = personalMatchRepository.save(
                 PersonalMatchFixture.create(
                     requesterId = memberId,
@@ -285,7 +285,7 @@ class MatchCandidateServiceTest(
             saveCandidate(quizSet.id, owner.id, regular.id, score = 80.0)
             saveCandidate(quizSet.id, owner.id, first.id, score = 70.0, candidateOrigin = CandidateOrigin.SECRET_FIRST)
             saveCandidate(quizSet.id, owner.id, second.id, score = 60.0, candidateOrigin = CandidateOrigin.SECRET_SECOND)
-            saveAcceptedRoom(owner.id, partner.id, quizSet, endedAt = fridayAfterFirstRound(quizSet))
+            saveAcceptedMatchWithRoom(owner.id, partner.id, quizSet, endedAt = fridayAfterFirstRound(quizSet))
 
             val candidates = matchCandidateService.getMatchCandidates(owner.id).candidates
 
@@ -302,9 +302,9 @@ class MatchCandidateServiceTest(
             saveCandidate(quizSet.id, owner.id, leftBeforeSecond.id, score = 90.0, candidateOrigin = CandidateOrigin.SECRET_SECOND)
             saveCandidate(quizSet.id, owner.id, leftBeforeFirst.id, score = 80.0, candidateOrigin = CandidateOrigin.SECRET_FIRST)
             saveCandidate(quizSet.id, owner.id, inRoom.id, score = 70.0)
-            saveAcceptedRoom(leftBeforeSecond.id, saveMember("상대1").id, quizSet, endedAt = fridayAfterFirstRound(quizSet))
-            saveAcceptedRoom(leftBeforeFirst.id, saveMember("상대2").id, quizSet, endedAt = fridayAfterFirstRound(quizSet))
-            saveAcceptedRoom(inRoom.id, saveMember("상대3").id, quizSet, endedAt = null)
+            saveAcceptedMatchWithRoom(leftBeforeSecond.id, saveMember("상대1").id, quizSet, endedAt = fridayAfterFirstRound(quizSet))
+            saveAcceptedMatchWithRoom(leftBeforeFirst.id, saveMember("상대2").id, quizSet, endedAt = fridayAfterFirstRound(quizSet))
+            saveAcceptedMatchWithRoom(inRoom.id, saveMember("상대3").id, quizSet, endedAt = null)
 
             val candidates = matchCandidateService.getMatchCandidates(owner.id).candidates
 
@@ -319,7 +319,7 @@ class MatchCandidateServiceTest(
             val regular = saveMember("정규")
             saveCandidate(quizSet.id, owner.id, partner.id, score = 90.0)
             saveCandidate(quizSet.id, owner.id, regular.id, score = 80.0)
-            saveAcceptedRoom(owner.id, partner.id, quizSet, endedAt = null)
+            saveAcceptedMatchWithRoom(owner.id, partner.id, quizSet, endedAt = null)
 
             val candidates = matchCandidateService.getMatchCandidates(owner.id).candidates
 
@@ -333,7 +333,7 @@ class MatchCandidateServiceTest(
             val regular = saveMember("정규")
             saveCandidate(quizSet.id, owner.id, partner.id, score = 90.0)
             saveCandidate(quizSet.id, owner.id, regular.id, score = 80.0)
-            saveAcceptedRoom(owner.id, partner.id, quizSet, endedAt = fridayAfterFirstRound(quizSet))
+            saveAcceptedMatchWithRoom(owner.id, partner.id, quizSet, endedAt = fridayAfterFirstRound(quizSet))
 
             val candidates = matchCandidateService.getMatchCandidates(owner.id).candidates
 

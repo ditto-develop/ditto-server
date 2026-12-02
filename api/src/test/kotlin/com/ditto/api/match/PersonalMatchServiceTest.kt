@@ -254,7 +254,7 @@ class PersonalMatchServiceTest(
                 ),
             )
 
-        fun saveEndedRoom(requesterId: Long, receiverId: Long, quizSetId: Long, endedAt: LocalDateTime) {
+        fun saveAcceptedMatchWithRoom(requesterId: Long, receiverId: Long, quizSetId: Long, endedAt: LocalDateTime) {
             val match = saveAccepted(requesterId = requesterId, receiverId = receiverId, quizSetId = quizSetId)
             chatRoomRepository.save(ChatRoomFixture.personal(sourceId = match.id, now = thursday).apply { endByUser(endedAt) })
         }
@@ -262,7 +262,7 @@ class PersonalMatchServiceTest(
         "끝난 뒤 시작한 시크릿 라운드의 후보에게는 신청할 수 있다" {
             enableSecretMatching()
             val quizSetId = thisWeekQuizSetId()
-            saveEndedRoom(requesterId = 1L, receiverId = 2L, quizSetId = quizSetId, endedAt = thursday)
+            saveAcceptedMatchWithRoom(requesterId = 1L, receiverId = 2L, quizSetId = quizSetId, endedAt = thursday)
             saveCandidatePair(1L, 3L, quizSetId, CandidateOrigin.SECRET_FIRST)
 
             val result = personalMatchService.requestMatch(1L, PersonalMatchRequest(receiverId = 3L, quizSetId = quizSetId))
@@ -273,7 +273,7 @@ class PersonalMatchServiceTest(
         "정규 후보나 끝나기 전에 시작한 라운드의 후보에게는 신청할 수 없다" {
             enableSecretMatching()
             val quizSetId = thisWeekQuizSetId()
-            saveEndedRoom(requesterId = 1L, receiverId = 2L, quizSetId = quizSetId, endedAt = fridayAfterFirstRound)
+            saveAcceptedMatchWithRoom(requesterId = 1L, receiverId = 2L, quizSetId = quizSetId, endedAt = fridayAfterFirstRound)
             saveCandidatePair(1L, 3L, quizSetId, CandidateOrigin.REGULAR)
             saveCandidatePair(1L, 4L, quizSetId, CandidateOrigin.SECRET_FIRST)
             saveCandidatePair(1L, 5L, quizSetId, CandidateOrigin.SECRET_SECOND)
@@ -290,7 +290,7 @@ class PersonalMatchServiceTest(
         "상대의 방이 끝났으면 상대에게도 같은 규칙으로 COUNTERPART_ALREADY_MATCHED 다" {
             enableSecretMatching()
             val quizSetId = thisWeekQuizSetId()
-            saveEndedRoom(requesterId = 2L, receiverId = 3L, quizSetId = quizSetId, endedAt = thursday)
+            saveAcceptedMatchWithRoom(requesterId = 2L, receiverId = 3L, quizSetId = quizSetId, endedAt = thursday)
             saveCandidatePair(1L, 2L, quizSetId, CandidateOrigin.REGULAR)
 
             shouldThrow<WarnException> {
@@ -301,7 +301,7 @@ class PersonalMatchServiceTest(
         "시크릿 후보의 신청을 수락하면 다시 성사되고 새 채팅방이 생긴다" {
             enableSecretMatching()
             val quizSetId = thisWeekQuizSetId()
-            saveEndedRoom(requesterId = 1L, receiverId = 2L, quizSetId = quizSetId, endedAt = thursday)
+            saveAcceptedMatchWithRoom(requesterId = 1L, receiverId = 2L, quizSetId = quizSetId, endedAt = thursday)
             saveCandidatePair(1L, 3L, quizSetId, CandidateOrigin.SECRET_FIRST)
             val request = personalMatchRepository.save(
                 PersonalMatchFixture.create(requesterId = 3L, receiverId = 1L, quizSetId = quizSetId),
@@ -315,7 +315,7 @@ class PersonalMatchServiceTest(
 
         "시크릿 매칭 플래그가 꺼져 있으면 시크릿 후보에게도 신청할 수 없다" {
             val quizSetId = thisWeekQuizSetId()
-            saveEndedRoom(requesterId = 1L, receiverId = 2L, quizSetId = quizSetId, endedAt = thursday)
+            saveAcceptedMatchWithRoom(requesterId = 1L, receiverId = 2L, quizSetId = quizSetId, endedAt = thursday)
             saveCandidatePair(1L, 3L, quizSetId, CandidateOrigin.SECRET_FIRST)
 
             shouldThrow<WarnException> {

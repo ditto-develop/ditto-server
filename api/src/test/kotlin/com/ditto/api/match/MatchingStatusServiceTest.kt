@@ -196,7 +196,7 @@ class MatchingStatusServiceTest(
         fun enableSecretMatching() =
             featureFlagAdminService.set(FeatureFlagKey.SECRET_MATCHING, enabled = true, adminMemberId = 1L)
 
-        fun saveAcceptedRoom(partnerId: Long, endedAt: LocalDateTime?) {
+        fun saveAcceptedMatchWithRoom(partnerId: Long, endedAt: LocalDateTime?) {
             val match = personalMatchRepository.save(
                 PersonalMatchFixture.create(
                     requesterId = memberId, receiverId = partnerId, quizSetId = quizSetId,
@@ -210,7 +210,7 @@ class MatchingStatusServiceTest(
 
         "시크릿 매칭이 켜져 있으면 hasAcceptedMatch=false 다" {
             enableSecretMatching()
-            saveAcceptedRoom(partnerId = 2L, endedAt = roomOpenedAt.plusHours(1))
+            saveAcceptedMatchWithRoom(partnerId = 2L, endedAt = roomOpenedAt.plusHours(1))
 
             val result = matchingStatusService.getMatchingStatus(memberId, quizSetId)
 
@@ -220,8 +220,8 @@ class MatchingStatusServiceTest(
 
         "다시 성사됐으면 방이 열린 성사의 상대를 돌려준다" {
             enableSecretMatching()
-            saveAcceptedRoom(partnerId = 2L, endedAt = roomOpenedAt.plusHours(1))
-            saveAcceptedRoom(partnerId = 3L, endedAt = null)
+            saveAcceptedMatchWithRoom(partnerId = 2L, endedAt = roomOpenedAt.plusHours(1))
+            saveAcceptedMatchWithRoom(partnerId = 3L, endedAt = null)
 
             val result = matchingStatusService.getMatchingStatus(memberId, quizSetId)
 
@@ -230,7 +230,7 @@ class MatchingStatusServiceTest(
         }
 
         "시크릿 매칭이 꺼져 있으면 지금처럼 hasAcceptedMatch=true 다" {
-            saveAcceptedRoom(partnerId = 2L, endedAt = roomOpenedAt.plusHours(1))
+            saveAcceptedMatchWithRoom(partnerId = 2L, endedAt = roomOpenedAt.plusHours(1))
 
             val result = matchingStatusService.getMatchingStatus(memberId, quizSetId)
 

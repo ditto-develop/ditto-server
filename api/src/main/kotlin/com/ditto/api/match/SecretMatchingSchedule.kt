@@ -26,7 +26,7 @@ object SecretMatchingSchedule {
     }
 
     /** 후보가 생긴 라운드의 시각. 정규 후보는 null 이다. */
-    fun roundStartsAtOf(candidateOrigin: CandidateOrigin, week: OperationWeek): LocalDateTime? {
+    fun roundStartsAtOrNull(candidateOrigin: CandidateOrigin, week: OperationWeek): LocalDateTime? {
         if (candidateOrigin !in ROUND_DAYS) return null
         return roundStartsAt(candidateOrigin, week)
     }

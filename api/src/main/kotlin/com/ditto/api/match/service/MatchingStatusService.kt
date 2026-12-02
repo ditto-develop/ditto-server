@@ -16,7 +16,7 @@ class MatchingStatusService(
 
     fun getMatchingStatus(memberId: Long, quizSetId: Long): MatchingStatusResponse {
         val personalMatches = personalMatchService.getPersonalMatches(memberId, quizSetId)
-        val acceptedMatchUserId = findAcceptedMatchUserId(memberId, quizSetId)
+        val acceptedMatchUserId = findInRoomPartnerId(memberId, quizSetId)
         val group = groupFlags(memberId, quizSetId)
 
         return MatchingStatusResponse(
@@ -31,11 +31,9 @@ class MatchingStatusService(
         )
     }
 
-    // 방이 끝난 성사는 보지 않는다. 방을 나온 사람에게 후보 화면을 다시 보여 주려는 것이다.
-    private fun findAcceptedMatchUserId(memberId: Long, quizSetId: Long): Long? {
-        val matchState = oneToOneMatchStateReader.readAll(quizSetId, setOf(memberId))[memberId]
-        return (matchState as? OneToOneMatchState.InRoom)?.partnerId
-    }
+    // 방을 나온 사람에게 후보 화면을 다시 보여 주려고 방이 끝난 성사는 성사로 내리지 않는다.
+    private fun findInRoomPartnerId(memberId: Long, quizSetId: Long): Long? =
+        (oneToOneMatchStateReader.read(quizSetId, memberId) as? OneToOneMatchState.InRoom)?.partnerId
 
     // 시크릿 매칭 1:1 응시 판단과 같은 상태를 써서 그룹 화면과 1:1 제출이 어긋나지 않게 한다.
     // 방을 나온 사람도 그룹 화면은 성사로 보여 준다.

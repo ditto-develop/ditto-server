@@ -165,7 +165,7 @@ class SecretMatchingStateServiceTest(
         }
 
         "1:1 성사 방이 끝났으면 성사 전처럼 카드를 판단한다" - {
-            fun saveEndedRoom(quizSetId: Long, endedAt: LocalDateTime) {
+            fun saveAcceptedMatchWithRoom(quizSetId: Long, endedAt: LocalDateTime) {
                 val match = personalMatchRepository.save(
                     PersonalMatchFixture.create(
                         requesterId = memberId,
@@ -181,7 +181,7 @@ class SecretMatchingStateServiceTest(
                 enableSecretMatching()
                 val quizSetId = saveWeekQuizSet()
                 complete(quizSetId)
-                saveEndedRoom(quizSetId, endedAt = thursday.plusHours(1))
+                saveAcceptedMatchWithRoom(quizSetId, endedAt = thursday.plusHours(1))
 
                 val response = stateAt(friday)
 
@@ -201,7 +201,7 @@ class SecretMatchingStateServiceTest(
                         candidateOrigin = CandidateOrigin.SECRET_FIRST,
                     ),
                 )
-                saveEndedRoom(quizSetId, endedAt = firstRound.plusHours(1))
+                saveAcceptedMatchWithRoom(quizSetId, endedAt = firstRound.plusHours(1))
 
                 stateAt(firstRound.plusHours(2)).state shouldBe SecretMatchingState.AUTO_ENTERED
             }
@@ -257,7 +257,7 @@ class SecretMatchingStateServiceTest(
                 stateAt(friday).state shouldBe SecretMatchingState.ELIGIBLE
             }
 
-            fun joinFormedGroupWithRoom(): ChatRoom {
+            fun saveFormedGroupRoom(): ChatRoom {
                 val groupQuizSetId = saveWeekQuizSet(MatchingType.GROUP)
                 complete(groupQuizSetId)
                 val formedGroup = groupMatchRepository.save(GroupMatchFixture.create(quizSetId = groupQuizSetId, acceptedCount = 3))
@@ -268,7 +268,7 @@ class SecretMatchingStateServiceTest(
             "성사된 그룹에 수락했으면 NONE 이다" {
                 enableSecretMatching()
                 saveWeekQuizSet()
-                val room = joinFormedGroupWithRoom()
+                val room = saveFormedGroupRoom()
                 chatRoomMemberRepository.save(ChatRoomMemberFixture.create(roomId = room.id, memberId = memberId))
 
                 stateAt(friday).state shouldBe SecretMatchingState.NONE
@@ -277,7 +277,7 @@ class SecretMatchingStateServiceTest(
             "성사된 그룹 방을 나왔으면 ELIGIBLE 이다" {
                 enableSecretMatching()
                 saveWeekQuizSet()
-                val room = joinFormedGroupWithRoom()
+                val room = saveFormedGroupRoom()
                 chatRoomMemberRepository.save(
                     ChatRoomMemberFixture.create(roomId = room.id, memberId = memberId).apply { leave(friday) },
                 )
@@ -288,7 +288,7 @@ class SecretMatchingStateServiceTest(
             "다른 사람들이 나가 그룹 방이 해체됐으면 남은 사람도 ELIGIBLE 이다" {
                 enableSecretMatching()
                 saveWeekQuizSet()
-                val room = joinFormedGroupWithRoom()
+                val room = saveFormedGroupRoom()
                 chatRoomMemberRepository.save(ChatRoomMemberFixture.create(roomId = room.id, memberId = memberId))
                 chatRoomRepository.save(room.apply { endByInsufficientMembers(friday) })
 

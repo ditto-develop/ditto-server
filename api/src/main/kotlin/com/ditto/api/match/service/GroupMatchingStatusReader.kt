@@ -32,16 +32,16 @@ class GroupMatchingStatusReader(
         }
         return when {
             !group.isActive -> GroupMatchingStatus.WAITING_FOR_GROUP
-            hasLeftGroupRoom(group.id, memberId) -> GroupMatchingStatus.LEFT_GROUP
+            isOutOfGroupRoom(group.id, memberId) -> GroupMatchingStatus.LEFT_GROUP
             else -> GroupMatchingStatus.JOINED_GROUP
         }
     }
 
     // 해체된 방은 마지막에 남은 사람의 left_at 이 비어 있어서 방이 끝났는지도 본다.
-    private fun hasLeftGroupRoom(groupMatchId: Long, memberId: Long): Boolean {
+    private fun isOutOfGroupRoom(groupMatchId: Long, memberId: Long): Boolean {
         val room = chatRoomRepository.findBySourceTypeAndSourceId(ChatRoomType.GROUP, groupMatchId) ?: return false
         if (room.isEnded) return true
-        return chatRoomMemberRepository.findByRoomIdAndMemberId(room.id, memberId)?.hasLeft ?: false
+        return chatRoomMemberRepository.findByRoomIdAndMemberId(room.id, memberId)?.hasLeft == true
     }
 
     // 배치가 끝났다는 기록이 따로 없어서 그 셋에 후보 그룹이 하나라도 있으면 끝난 것으로 본다.

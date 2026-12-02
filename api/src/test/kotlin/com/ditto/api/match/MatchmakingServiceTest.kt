@@ -558,7 +558,7 @@ class MatchmakingServiceTest(
                     leftBeforeRound, leftBeforeRoundPartner, leftAtRound, leftAtRoundPartner,
                     stillInRoom, stillInRoomPartner, unmatched,
                 ).forEach { saveCompleted(quizSetId, quizId1, quizId2, it) }
-                fun saveAcceptedWithRoom(memberId: Long, partnerId: Long, endedAt: LocalDateTime?) {
+                fun saveAcceptedMatchWithRoom(memberId: Long, partnerId: Long, endedAt: LocalDateTime?) {
                     matchCandidateRepository.saveAll(
                         listOf(
                             MatchCandidateFixture.create(ownerMemberId = memberId, otherMemberId = partnerId, quizSetId = quizSetId),
@@ -572,9 +572,9 @@ class MatchmakingServiceTest(
                     endedAt?.let { room.endByUser(it) }
                     chatRoomRepository.save(room)
                 }
-                saveAcceptedWithRoom(leftBeforeRound, leftBeforeRoundPartner, firstRoundStartsAt.minusSeconds(1))
-                saveAcceptedWithRoom(leftAtRound, leftAtRoundPartner, firstRoundStartsAt)
-                saveAcceptedWithRoom(stillInRoom, stillInRoomPartner, endedAt = null)
+                saveAcceptedMatchWithRoom(leftBeforeRound, leftBeforeRoundPartner, firstRoundStartsAt.minusSeconds(1))
+                saveAcceptedMatchWithRoom(leftAtRound, leftAtRoundPartner, firstRoundStartsAt)
+                saveAcceptedMatchWithRoom(stillInRoom, stillInRoomPartner, endedAt = null)
 
                 val result = matchmakingService.generateSecretRoundCandidates(quizSetId, CandidateOrigin.SECRET_FIRST)
 

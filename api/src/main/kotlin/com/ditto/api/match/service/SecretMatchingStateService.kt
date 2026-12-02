@@ -54,7 +54,7 @@ class SecretMatchingStateService(
             week = week,
             oneToOneQuizSet = quizSet,
             oneToOneProgress = quizProgressRepository.findByMemberIdAndQuizSetId(memberId, quizSet.id),
-            oneToOneMatchState = oneToOneMatchStateReader.readAll(quizSet.id, setOf(memberId))[memberId],
+            oneToOneMatchState = oneToOneMatchStateReader.read(quizSet.id, memberId),
             groupMatchingStatus = quizSetRepository
                 .findCompletedQuizSetInWeek(memberId, MatchingType.GROUP, week.startedOn)
                 ?.let { groupMatchingStatusReader.read(memberId, it.id) },
