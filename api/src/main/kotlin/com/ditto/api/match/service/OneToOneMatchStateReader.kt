@@ -36,18 +36,20 @@ class OneToOneMatchStateReader(
         return memberIds.mapNotNull { memberId ->
             val matches = acceptedMatches.filter { memberId == it.memberId1 || memberId == it.memberId2 }
             if (matches.isEmpty()) return@mapNotNull null
-            memberId to stateOf(matches, endedAtByMatchId, canRejoin)
+            memberId to stateOf(memberId, matches, endedAtByMatchId, canRejoin)
         }.toMap()
     }
 
-    // 방이 아직 없는 성사도 끝나지 않은 것으로 본다.
+    // 방이 아직 없는 성사도 끝나지 않은 것으로 본다. 플래그가 꺼져 있으면 지금처럼 마지막 성사 상대를 본다.
     private fun stateOf(
+        memberId: Long,
         matches: List<PersonalMatch>,
         endedAtByMatchId: Map<Long, LocalDateTime>,
         canRejoin: Boolean,
     ): OneToOneMatchState {
-        val hasOpenMatch = matches.any { it.id !in endedAtByMatchId }
-        if (hasOpenMatch || !canRejoin) return OneToOneMatchState.InRoom
+        val openMatch = matches.firstOrNull { it.id !in endedAtByMatchId }
+        if (openMatch != null) return OneToOneMatchState.InRoom(openMatch.counterpartOf(memberId))
+        if (!canRejoin) return OneToOneMatchState.InRoom(matches.maxBy { it.id }.counterpartOf(memberId))
         return OneToOneMatchState.RoomEnded(matches.maxOf { endedAtByMatchId.getValue(it.id) })
     }
 }

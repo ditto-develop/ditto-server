@@ -2,6 +2,8 @@ package com.ditto.api.match
 
 import com.ditto.api.match.service.MatchingStatusService
 import com.ditto.api.support.IntegrationTest
+import com.ditto.api.system.featureflag.FeatureFlagAdminService
+import com.ditto.api.system.featureflag.FeatureFlags
 import com.ditto.domain.chat.ChatRoomFixture
 import com.ditto.domain.chat.ChatRoomMemberFixture
 import com.ditto.domain.chat.repository.ChatRoomMemberRepository
@@ -13,7 +15,9 @@ import com.ditto.domain.match.entity.PersonalMatchStatus
 import com.ditto.domain.match.repository.GroupMatchMemberRepository
 import com.ditto.domain.match.repository.GroupMatchRepository
 import com.ditto.domain.match.repository.PersonalMatchRepository
+import com.ditto.domain.system.entity.FeatureFlagKey
 import io.kotest.matchers.shouldBe
+import java.time.LocalDateTime
 import javax.sql.DataSource
 
 class MatchingStatusServiceTest(
@@ -23,8 +27,13 @@ class MatchingStatusServiceTest(
     private val groupMatchMemberRepository: GroupMatchMemberRepository,
     private val chatRoomRepository: ChatRoomRepository,
     private val chatRoomMemberRepository: ChatRoomMemberRepository,
+    private val featureFlags: FeatureFlags,
+    private val featureFlagAdminService: FeatureFlagAdminService,
     dataSource: DataSource,
 ) : IntegrationTest(dataSource, {
+
+    beforeTest { featureFlags.evict() }
+    afterTest { featureFlags.evict() }
 
     val memberId = 1L
     val quizSetId = 10L
@@ -178,5 +187,55 @@ class MatchingStatusServiceTest(
 
         result.groupDeclined shouldBe false
         result.groupJoined shouldBe true
+    }
+
+    "1:1 성사 방이 끝났을 때" - {
+
+        val roomOpenedAt = LocalDateTime.of(2026, 6, 4, 12, 0)
+
+        fun enableSecretMatching() =
+            featureFlagAdminService.set(FeatureFlagKey.SECRET_MATCHING, enabled = true, adminMemberId = 1L)
+
+        fun saveAcceptedRoom(partnerId: Long, endedAt: LocalDateTime?) {
+            val match = personalMatchRepository.save(
+                PersonalMatchFixture.create(
+                    requesterId = memberId, receiverId = partnerId, quizSetId = quizSetId,
+                    status = PersonalMatchStatus.ACCEPTED,
+                ),
+            )
+            val room = ChatRoomFixture.personal(sourceId = match.id, now = roomOpenedAt)
+            endedAt?.let { room.endByUser(it) }
+            chatRoomRepository.save(room)
+        }
+
+        "시크릿 매칭이 켜져 있으면 hasAcceptedMatch=false 다" {
+            enableSecretMatching()
+            saveAcceptedRoom(partnerId = 2L, endedAt = roomOpenedAt.plusHours(1))
+
+            val result = matchingStatusService.getMatchingStatus(memberId, quizSetId)
+
+            result.hasAcceptedMatch shouldBe false
+            result.acceptedMatchUserId shouldBe null
+        }
+
+        "다시 성사됐으면 방이 열린 성사의 상대를 돌려준다" {
+            enableSecretMatching()
+            saveAcceptedRoom(partnerId = 2L, endedAt = roomOpenedAt.plusHours(1))
+            saveAcceptedRoom(partnerId = 3L, endedAt = null)
+
+            val result = matchingStatusService.getMatchingStatus(memberId, quizSetId)
+
+            result.hasAcceptedMatch shouldBe true
+            result.acceptedMatchUserId shouldBe 3L
+        }
+
+        "시크릿 매칭이 꺼져 있으면 지금처럼 hasAcceptedMatch=true 다" {
+            saveAcceptedRoom(partnerId = 2L, endedAt = roomOpenedAt.plusHours(1))
+
+            val result = matchingStatusService.getMatchingStatus(memberId, quizSetId)
+
+            result.hasAcceptedMatch shouldBe true
+            result.acceptedMatchUserId shouldBe 2L
+        }
     }
 })

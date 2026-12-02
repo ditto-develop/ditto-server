@@ -10,7 +10,6 @@ import com.ditto.api.match.dto.PersonalMatchResponse
 import com.ditto.common.exception.ErrorCode
 import com.ditto.common.exception.ErrorException
 import com.ditto.common.exception.WarnException
-import com.ditto.domain.match.entity.CandidateOrigin
 import com.ditto.domain.match.entity.PersonalMatch
 import com.ditto.domain.match.entity.PersonalMatchStatus
 import com.ditto.domain.match.repository.MatchCandidateRepository
@@ -145,14 +144,12 @@ class PersonalMatchService(
         val candidateOrigin = matchCandidateRepository.findByOwnerMemberIdAndQuizSetId(selfId, quizSetId)
             .firstOrNull { it.otherMemberId == counterpartId }
             ?.candidateOrigin
-        if (candidateOrigin == null || candidateOrigin == CandidateOrigin.REGULAR) return null
-        return SecretMatchingSchedule.roundStartsAt(candidateOrigin, matchWeekPolicy.currentWeek())
+            ?: return null
+        return SecretMatchingSchedule.roundStartsAtOf(candidateOrigin, matchWeekPolicy.currentWeek())
     }
 
-    private fun OneToOneMatchState?.canMatchInRoundStartingAt(roundStartsAt: LocalDateTime?): Boolean {
-        if (this == null) return true
-        return roundStartsAt != null && canJoinSecretRound(roundStartsAt)
-    }
+    private fun OneToOneMatchState?.canMatchInRoundStartingAt(roundStartsAt: LocalDateTime?): Boolean =
+        this == null || canMatchInRound(roundStartsAt)
 
     private fun validateCandidatePair(requesterId: Long, receiverId: Long, quizSetId: Long) {
         if (!matchCandidateRepository.existsPairByQuizSetId(requesterId, receiverId, quizSetId)) {

@@ -27,7 +27,7 @@ class OneToOneExclusionPolicy(
         secretRoundStartsAt: LocalDateTime?,
     ): Set<Long> {
         val alreadyMatched = oneToOneMatchStateReader.readAll(quizSetId, participantIds)
-            .filterValues { secretRoundStartsAt == null || !it.canJoinSecretRound(secretRoundStartsAt) }
+            .filterValues { !it.canMatchInRound(secretRoundStartsAt) }
             .keys
         val inactive = memberRepository.findAllById(participantIds)
             .filter { !it.isActive() }
