@@ -1,5 +1,7 @@
 package com.ditto.api.match
 
+import com.ditto.domain.match.entity.CandidateOrigin
+import com.ditto.domain.system.OperationWeek
 import java.time.LocalDateTime
 
 /** 그 셋에서 1:1 로 성사된 회원이 성사 방에 아직 있는지. 성사가 없는 회원은 상태가 없다. */
@@ -19,3 +21,7 @@ sealed interface OneToOneMatchState {
             roundStartsAt != null && endedAt < roundStartsAt
     }
 }
+
+/** [week]의 [origin] 라운드에서 생긴 후보와 성사될 수 있는지. 성사가 없는 회원(null)은 늘 된다. */
+fun OneToOneMatchState?.canMatchCandidateFrom(origin: CandidateOrigin, week: OperationWeek): Boolean =
+    this == null || canMatchInRound(SecretMatchingSchedule.roundStartsAtOf(origin, week))

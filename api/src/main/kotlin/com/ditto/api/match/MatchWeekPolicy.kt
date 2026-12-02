@@ -35,11 +35,12 @@ class MatchWeekPolicy(
      *
      * 화면에서 지난 주 후보를 감추는 것만으로는 부족하다 — 다른 탭·기기나 직접 호출로 지난 사이클
      * 그룹이 오늘 성사돼 채팅방이 열릴 수 있다. 쓰기 경로에서 막는다.
+     * 같은 요청에서 주차가 필요하면 시각을 다시 읽지 말고 돌려준 셋의 주차를 쓴다.
      */
-    fun validateCurrentWeek(quizSetId: Long) {
-        if (!isCurrentWeek(findQuizSetOrThrow(quizSetId))) {
-            throw WarnException(ErrorCode.NOT_MATCHING_PERIOD)
-        }
+    fun requireCurrentWeekQuizSet(quizSetId: Long): QuizSet {
+        val quizSet = findQuizSetOrThrow(quizSetId)
+        if (!isCurrentWeek(quizSet)) throw WarnException(ErrorCode.NOT_MATCHING_PERIOD)
+        return quizSet
     }
 
     /**

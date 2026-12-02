@@ -2,7 +2,7 @@ package com.ditto.api.match.service
 
 import com.ditto.api.match.MatchWeekPolicy
 import com.ditto.api.match.OneToOneMatchState
-import com.ditto.api.match.SecretMatchingSchedule
+import com.ditto.api.match.canMatchCandidateFrom
 import com.ditto.api.match.dto.Candidate
 import com.ditto.api.match.dto.MatchCandidateResponse
 import com.ditto.api.match.matching.MatchScore
@@ -67,10 +67,10 @@ class MatchCandidateService(
         if (matchStates.values.none { it is OneToOneMatchState.RoomEnded }) return matchCandidates
 
         return matchCandidates.filterNot { candidate ->
-            val roundStartsAt = SecretMatchingSchedule.roundStartsAtOf(candidate.candidateOrigin, quizSet.operationWeek)
             listOf(memberId, candidate.otherMemberId).any { id ->
                 val state = matchStates[id]
-                state is OneToOneMatchState.RoomEnded && !state.canMatchInRound(roundStartsAt)
+                state is OneToOneMatchState.RoomEnded &&
+                    !state.canMatchCandidateFrom(candidate.candidateOrigin, quizSet.operationWeek)
             }
         }
     }

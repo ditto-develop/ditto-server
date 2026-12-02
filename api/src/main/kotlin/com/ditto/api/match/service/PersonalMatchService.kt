@@ -2,22 +2,22 @@ package com.ditto.api.match.service
 
 import com.ditto.api.chat.service.ChatService
 import com.ditto.api.match.MatchWeekPolicy
-import com.ditto.api.match.OneToOneMatchState
-import com.ditto.api.match.SecretMatchingSchedule
+import com.ditto.api.match.canMatchCandidateFrom
 import com.ditto.api.match.dto.PersonalMatchListResponse
 import com.ditto.api.match.dto.PersonalMatchRequest
 import com.ditto.api.match.dto.PersonalMatchResponse
 import com.ditto.common.exception.ErrorCode
 import com.ditto.common.exception.ErrorException
 import com.ditto.common.exception.WarnException
+import com.ditto.domain.match.entity.CandidateOrigin
 import com.ditto.domain.match.entity.PersonalMatch
 import com.ditto.domain.match.entity.PersonalMatchStatus
 import com.ditto.domain.match.repository.MatchCandidateRepository
 import com.ditto.domain.match.repository.PersonalMatchRepository
 import com.ditto.domain.member.repository.MemberRepository
+import com.ditto.domain.quiz.entity.QuizSet
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
-import java.time.LocalDateTime
 
 @Service
 @Transactional(readOnly = true)
@@ -54,8 +54,8 @@ class PersonalMatchService(
             throw WarnException(ErrorCode.CANNOT_REQUEST_SELF)
         }
         lockMembersInIdOrder(requesterId, receiverId)
-        matchWeekPolicy.validateCurrentWeek(quizSetId)
-        validateNeitherMatched(selfId = requesterId, counterpartId = receiverId, quizSetId = quizSetId)
+        val quizSet = matchWeekPolicy.requireCurrentWeekQuizSet(quizSetId)
+        validateNeitherMatched(selfId = requesterId, counterpartId = receiverId, quizSet = quizSet)
         // 후보를 다시 만들면 성사된 회원은 후보에서 빠져서, 성사 검사보다 먼저 하면 ALREADY_MATCHED 대신 NOT_MATCH_CANDIDATE 가 난다.
         validateCandidatePair(requesterId = requesterId, receiverId = receiverId, quizSetId = quizSetId)
 
@@ -90,8 +90,8 @@ class PersonalMatchService(
             throw ErrorException(ErrorCode.INTERNAL_ERROR, "잠근 회원이 매칭과 다릅니다: matchId=$matchId")
         }
         validateReceiver(match, memberId)
-        matchWeekPolicy.validateCurrentWeek(match.quizSetId)
-        validateNeitherMatched(selfId = memberId, counterpartId = match.requesterId, quizSetId = match.quizSetId)
+        val quizSet = matchWeekPolicy.requireCurrentWeekQuizSet(match.quizSetId)
+        validateNeitherMatched(selfId = memberId, counterpartId = match.requesterId, quizSet = quizSet)
         match.accept()
         cancelOtherPendingRequests(match)
         chatService.createPersonalRoom(match.id, match.memberId1, match.memberId2)
@@ -103,7 +103,7 @@ class PersonalMatchService(
     fun rejectMatch(memberId: Long, matchId: Long): PersonalMatchResponse {
         val match = findMatchOrThrow(matchId)
         validateReceiver(match, memberId)
-        matchWeekPolicy.validateCurrentWeek(match.quizSetId)
+        matchWeekPolicy.requireCurrentWeekQuizSet(match.quizSetId)
         match.reject()
         return PersonalMatchResponse.from(match)
     }
@@ -126,30 +126,25 @@ class PersonalMatchService(
      * 열려 있는 1:1 방은 한 사람에 하나다. 성사 방이 끝난 사람은 끝난 뒤에 시작한 시크릿 라운드의 후보하고만
      * 다시 성사된다. 이미 받아 둔 후보로 방을 갈아타지 못하게 하려는 것이다.
      */
-    private fun validateNeitherMatched(selfId: Long, counterpartId: Long, quizSetId: Long) {
-        val matchStates = oneToOneMatchStateReader.readAll(quizSetId, setOf(selfId, counterpartId))
+    private fun validateNeitherMatched(selfId: Long, counterpartId: Long, quizSet: QuizSet) {
+        val matchStates = oneToOneMatchStateReader.readAll(quizSet.id, setOf(selfId, counterpartId))
         if (matchStates.isEmpty()) return
 
-        val pairRoundStartsAt = findPairSecretRoundStartsAt(selfId, counterpartId, quizSetId)
-        if (!matchStates[selfId].canMatchInRoundStartingAt(pairRoundStartsAt)) {
+        val pairOrigin = findPairCandidateOrigin(selfId, counterpartId, quizSet.id)
+        if (!matchStates[selfId].canMatchCandidateFrom(pairOrigin, quizSet.operationWeek)) {
             throw WarnException(ErrorCode.ALREADY_MATCHED)
         }
-        if (!matchStates[counterpartId].canMatchInRoundStartingAt(pairRoundStartsAt)) {
+        if (!matchStates[counterpartId].canMatchCandidateFrom(pairOrigin, quizSet.operationWeek)) {
             throw WarnException(ErrorCode.COUNTERPART_ALREADY_MATCHED)
         }
     }
 
-    // 정규 후보이거나 후보가 아니면 null 이다. 직전에 이번 주 셋인지 검사해서 이번 주 라운드 시각으로 본다.
-    private fun findPairSecretRoundStartsAt(selfId: Long, counterpartId: Long, quizSetId: Long): LocalDateTime? {
-        val candidateOrigin = matchCandidateRepository.findByOwnerMemberIdAndQuizSetId(selfId, quizSetId)
+    // 후보가 아니면 정규 후보처럼 막는다. 후보 쌍 검사가 성사 검사 뒤라서다.
+    private fun findPairCandidateOrigin(selfId: Long, counterpartId: Long, quizSetId: Long): CandidateOrigin =
+        matchCandidateRepository.findByOwnerMemberIdAndQuizSetId(selfId, quizSetId)
             .firstOrNull { it.otherMemberId == counterpartId }
             ?.candidateOrigin
-            ?: return null
-        return SecretMatchingSchedule.roundStartsAtOf(candidateOrigin, matchWeekPolicy.currentWeek())
-    }
-
-    private fun OneToOneMatchState?.canMatchInRoundStartingAt(roundStartsAt: LocalDateTime?): Boolean =
-        this == null || canMatchInRound(roundStartsAt)
+            ?: CandidateOrigin.REGULAR
 
     private fun validateCandidatePair(requesterId: Long, receiverId: Long, quizSetId: Long) {
         if (!matchCandidateRepository.existsPairByQuizSetId(requesterId, receiverId, quizSetId)) {

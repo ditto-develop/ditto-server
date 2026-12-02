@@ -89,10 +89,8 @@ data class SecretMatchingCard(
         private fun ended() = SecretMatchingCard(SecretMatchingState.ENDED, null)
 
         // 성사 방이 끝난 사람은 끝나기 전 라운드의 후보와 다시 성사될 수 없어서 그 후보는 세지 않는다.
-        private fun SecretMatchingFacts.hasSecretCandidatesToMatch(): Boolean = secretCandidateOrigins.any { origin ->
-            val roundStartsAt = SecretMatchingSchedule.roundStartsAtOf(origin, week)
-            oneToOneMatchState?.canMatchInRound(roundStartsAt) ?: true
-        }
+        private fun SecretMatchingFacts.hasSecretCandidatesToMatch(): Boolean =
+            secretCandidateOrigins.any { oneToOneMatchState.canMatchCandidateFrom(it, week) }
 
         // 늦게 완주했으면 완주 뒤 첫 라운드가 자기 라운드다. 라운드 풀의 isCompletedBefore 와 같은 기준이다.
         private fun SecretMatchingFacts.ownRoundAtIfWaiting(progress: QuizProgress): LocalDateTime? {
