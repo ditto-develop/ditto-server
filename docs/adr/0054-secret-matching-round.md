@@ -1,6 +1,6 @@
 # ADR 0054 — 시크릿 매칭 라운드는 같은 퀴즈셋에 후보를 더하고, 실제 시각 cron 과 셋 잠금으로 돈다
 
-- 상태: Accepted (2026-11-15)
+- 상태: Accepted (2026-11-15). 성사 방이 끝난 사람의 풀 포함은 [0059](0059-secret-round-after-chat-room-ended.md)
 - 근거: 기획 IMP-2 시크릿 매칭 v0.1(D-3·D-4·SM-06), 이슈 #381
 
 ## Context

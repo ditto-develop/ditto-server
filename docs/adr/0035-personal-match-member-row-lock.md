@@ -1,6 +1,6 @@
 # ADR 0035 — 1:1 신청·수락을 회원 행 잠금으로 줄 세운다 (수락은 facade로 두 단계)
 
-- 상태: Accepted
+- 상태: Accepted. "성사 하나"는 [0059](0059-secret-round-after-chat-room-ended.md)에서 "끝나지 않은 성사 방 하나"로 바뀜
 - 근거: Issue #235 (2026-10-02 QA — 1:1 성사자가 다른 신청 푸시를 계속 받음, 성사자가 다른 신청을 수락하면 방이 둘 생김)
 
 ## Context

@@ -54,6 +54,7 @@
 - [0056 — 그룹 초대에 응답하지 않으면 마감에 참여로 본다](0056-group-invitation-default-join.md)
 - [0057 — 1:1 대화방은 수락하는 즉시 연다(목요일 포함)](0057-one-to-one-chat-opens-on-acceptance.md)
 - [0058 — 재매칭 대화방은 월~수에 연다](0058-rematch-chat-opens-on-weekdays.md)
+- [0059 — 성사 방이 끝난 사람은 그 뒤 시크릿 라운드에 다시 넣는다](0059-secret-round-after-chat-room-ended.md)
 
 ## 언제 ADR을 쓰는가
 
