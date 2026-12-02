@@ -12,6 +12,7 @@ import com.ditto.api.config.auth.MemberPrincipal
 import com.ditto.api.notification.notifier.RematchNotifier
 import com.ditto.api.notification.notifier.ReviewRequestNotifier
 import com.ditto.api.review.service.EndedChatReviewOpener
+import com.ditto.api.system.ServerTimeProvider
 import com.ditto.common.logging.Loggable
 import com.ditto.common.response.ApiResponse
 import jakarta.validation.Valid
@@ -35,6 +36,7 @@ class ChatController(
     private val endedChatReviewOpener: EndedChatReviewOpener,
     private val reviewRequestNotifier: ReviewRequestNotifier,
     private val rematchNotifier: RematchNotifier,
+    private val serverTimeProvider: ServerTimeProvider,
 ) {
 
     @GetMapping("/api/v1/chat/rooms")
@@ -76,6 +78,8 @@ class ChatController(
      * 평가 열기가 실패해도 이 요청은 성공으로 답한다 — 종료는 이미 확정됐고, 놓친 평가는
      * 스케줄러의 누락 복구가 줍는다(계획서 ⑤-1의 at-least-once 계약).
      * 재매칭 방은 평가를 열지 않으므로 이 호출이 곧바로 아무 일도 하지 않는다.
+     *
+     * 종료·나가기 시각은 서버 시각이다. 시크릿 매칭이 종료 시각을 라운드 시각과 비교해서다.
      */
     @Loggable
     @PostMapping("/api/v1/chat/rooms/{roomId}/end")
@@ -83,7 +87,7 @@ class ChatController(
         @AuthenticationPrincipal principal: MemberPrincipal,
         @PathVariable roomId: Long,
     ): ApiResponse<Unit> {
-        chatRoomEndService.endByUser(roomId, principal.memberId, LocalDateTime.now())
+        chatRoomEndService.endByUser(roomId, principal.memberId, serverTimeProvider.now())
             ?.let {
                 messagingTemplate.convertAndSend(ChatStompDestinations.roomTopic(roomId), it)
                 endedChatReviewOpener.openFor(listOf(roomId))
@@ -103,7 +107,7 @@ class ChatController(
         @AuthenticationPrincipal principal: MemberPrincipal,
         @PathVariable roomId: Long,
     ): ApiResponse<Unit> {
-        val now = LocalDateTime.now()
+        val now = serverTimeProvider.now()
         val result = chatRoomEndService.leave(roomId, principal.memberId, now)
         result.systemMessages.forEach {
             messagingTemplate.convertAndSend(ChatStompDestinations.roomTopic(roomId), it)
