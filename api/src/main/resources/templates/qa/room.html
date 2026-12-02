@@ -43,7 +43,7 @@
                     </form>
                 </div>
                 <div class="alert error" th:if="${room.ended}">
-                    종료된 방입니다(<th:block th:replace="~{qa/parts :: endReason(${room.endReason})}"></th:block>).
+                    종료된 방입니다(<th:block th:replace="~{qa/parts :: endReason(${room.endReason})}"></th:block><th:block th:if="${room.endedAt != null}" th:text="|, ${@qaTime.of(room.endedAt)}|"></th:block>).
                     <th:block th:text="|전송은 막히고 조회·읽음만 됩니다(코드 ${room.endedErrorCode}).|">전송은 막히고 조회·읽음만 됩니다.</th:block>
                     <a th:unless="${reviews.isEmpty()}" href="#qa-reviews">아래 '더미 평가'에서 평가를 냅니다 ↓</a></div>
             </div>

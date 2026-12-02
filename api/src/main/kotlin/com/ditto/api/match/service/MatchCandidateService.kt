@@ -17,8 +17,11 @@ import com.ditto.domain.member.entity.Member
 import com.ditto.domain.member.repository.MemberRepository
 import com.ditto.domain.quiz.entity.MatchingType
 import com.ditto.domain.quiz.entity.QuizSet
+import io.github.oshai.kotlinlogging.KotlinLogging
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
+
+private val log = KotlinLogging.logger {}
 
 @Service
 @Transactional(readOnly = true)
@@ -66,13 +69,20 @@ class MatchCandidateService(
         val matchStates = oneToOneMatchStateReader.readAll(quizSet.id, memberIds)
         if (matchStates.values.none { it is OneToOneMatchState.RoomEnded }) return matchCandidates
 
-        return matchCandidates.filterNot { candidate ->
+        val (unmatchable, matchable) = matchCandidates.partition { candidate ->
             listOf(memberId, candidate.otherMemberId).any { id ->
                 val state = matchStates[id]
                 state is OneToOneMatchState.RoomEnded &&
                     !state.canMatchCandidateFrom(candidate.candidateOrigin, quizSet.operationWeek)
             }
         }
+        // 어드민과 QA 콘솔은 후보 행을 그대로 보여 줘서 앱 목록과 다른 이유를 남긴다.
+        if (unmatchable.isNotEmpty()) {
+            log.info {
+                "1:1 후보 목록에서 뺌: memberId=$memberId 뺀 후보=${unmatchable.map { it.otherMemberId to it.candidateOrigin }}"
+            }
+        }
+        return matchable
     }
 
     private fun toCandidates(matchCandidates: List<MatchCandidate>): List<Candidate> {

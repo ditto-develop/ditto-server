@@ -16,8 +16,11 @@ import com.ditto.domain.match.repository.MatchCandidateRepository
 import com.ditto.domain.match.repository.PersonalMatchRepository
 import com.ditto.domain.member.repository.MemberRepository
 import com.ditto.domain.quiz.entity.QuizSet
+import io.github.oshai.kotlinlogging.KotlinLogging
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
+
+private val log = KotlinLogging.logger {}
 
 @Service
 @Transactional(readOnly = true)
@@ -131,12 +134,17 @@ class PersonalMatchService(
         if (matchStates.isEmpty()) return
 
         val pairOrigin = findPairCandidateOrigin(selfId, counterpartId, quizSet.id)
-        if (!matchStates[selfId].canMatchCandidateFrom(pairOrigin, quizSet.operationWeek)) {
-            throw WarnException(ErrorCode.ALREADY_MATCHED)
+        val selfCanMatch = matchStates[selfId].canMatchCandidateFrom(pairOrigin, quizSet.operationWeek)
+        val counterpartCanMatch = matchStates[counterpartId].canMatchCandidateFrom(pairOrigin, quizSet.operationWeek)
+        if (selfCanMatch && counterpartCanMatch) return
+
+        // 방에 있어서인지, 방은 끝났는데 후보의 라운드가 맞지 않아서인지 응답 코드만으로는 알 수 없어 남긴다.
+        log.info {
+            "1:1 성사 검사 거절: selfId=$selfId counterpartId=$counterpartId origin=$pairOrigin " +
+                "self=${matchStates[selfId]} counterpart=${matchStates[counterpartId]}"
         }
-        if (!matchStates[counterpartId].canMatchCandidateFrom(pairOrigin, quizSet.operationWeek)) {
-            throw WarnException(ErrorCode.COUNTERPART_ALREADY_MATCHED)
-        }
+        if (!selfCanMatch) throw WarnException(ErrorCode.ALREADY_MATCHED)
+        throw WarnException(ErrorCode.COUNTERPART_ALREADY_MATCHED)
     }
 
     // 후보가 아니면 정규 후보처럼 막는다. 후보 쌍 검사가 성사 검사 뒤라서다.

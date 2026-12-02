@@ -1,10 +1,14 @@
 package com.ditto.api.match.exclusion
 
+import com.ditto.api.match.OneToOneMatchState
 import com.ditto.api.match.service.OneToOneMatchStateReader
 import com.ditto.domain.member.repository.MemberRepository
 import com.ditto.domain.quiz.entity.MatchingType
+import io.github.oshai.kotlinlogging.KotlinLogging
 import org.springframework.stereotype.Component
 import java.time.LocalDateTime
+
+private val log = KotlinLogging.logger {}
 
 /**
  * 1:1 매칭 제외 정책.
@@ -27,14 +31,29 @@ class OneToOneExclusionPolicy(
         participantIds: Set<Long>,
         secretRoundStartsAt: LocalDateTime?,
     ): Set<Long> {
-        val cannotMatchInRound = oneToOneMatchStateReader.readAll(quizSetId, participantIds)
-            .filterValues { !it.canMatchInRound(secretRoundStartsAt) }
-            .keys
+        val matchStates = oneToOneMatchStateReader.readAll(quizSetId, participantIds)
+        if (secretRoundStartsAt != null) logMatchedMembersInSecretRound(quizSetId, matchStates, secretRoundStartsAt)
+        val cannotMatchInRound = matchStates.filterValues { !it.canMatchInRound(secretRoundStartsAt) }.keys
         val inactive = memberRepository.findAllById(participantIds)
             .filter { !it.isActive() }
             .map { it.id }
             .toSet()
 
         return cannotMatchInRound + inactive
+    }
+
+    // 라운드 로그에는 풀 인원만 남아서 성사됐던 사람이 왜 들어가고 빠졌는지 따로 남긴다.
+    private fun logMatchedMembersInSecretRound(
+        quizSetId: Long,
+        matchStates: Map<Long, OneToOneMatchState>,
+        secretRoundStartsAt: LocalDateTime,
+    ) {
+        if (matchStates.isEmpty()) return
+        val (rejoined, excluded) = matchStates.entries.partition { it.value.canMatchInRound(secretRoundStartsAt) }
+        val (inRoom, endedAfterRound) = excluded.partition { it.value is OneToOneMatchState.InRoom }
+        log.info {
+            "시크릿 라운드 성사 회원: quizSetId=$quizSetId 다시넣음=${rejoined.map { it.key }} " +
+                "방에있어뺌=${inRoom.map { it.key }} 라운드뒤종료로뺌=${endedAfterRound.map { it.key }}"
+        }
     }
 }
