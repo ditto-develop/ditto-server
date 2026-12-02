@@ -126,7 +126,7 @@ class PersonalMatchService(
     }
 
     /**
-     * 열려 있는 1:1 방은 한 사람에 하나다. 성사 방이 끝난 사람은 끝난 뒤에 시작한 시크릿 라운드의 후보하고만
+     * 끝나지 않은 1:1 성사 방은 한 사람에 하나다. 성사 방이 끝난 사람은 끝난 뒤에 시작한 시크릿 라운드의 후보하고만
      * 다시 성사된다. 이미 받아 둔 후보로 방을 갈아타지 못하게 하려는 것이다.
      */
     private fun validateNeitherMatched(selfId: Long, counterpartId: Long, quizSet: QuizSet) {

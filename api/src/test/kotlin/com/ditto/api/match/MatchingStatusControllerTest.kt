@@ -94,7 +94,7 @@ class MatchingStatusControllerTest : ControllerUnitTest() {
                             .description(
                                 "퀴즈셋에 대한 나의 매칭 현황을 조회합니다.\n\n" +
                                     "- **sentRequests / receivedRequests**: 내가 보낸/받은 1:1 매칭 요청 목록\n" +
-                                    "- **hasAcceptedMatch / acceptedMatchUserId**: 진행 중인 1:1 성사 여부와 상대 ID. " +
+                                    "- **hasAcceptedMatch / acceptedMatchUserId**: 끝나지 않은 1:1 성사 방이 있는지와 그 상대 ID. " +
                                     "시크릿 매칭이 켜져 있으면 성사 방이 끝났을 때 false 로 돌아갑니다\n" +
                                     "- **groupDeclined / groupJoined / groupJoinPending**: 그룹 매칭 거절 / 활성 방 참여 / 인원 대기 상태",
                             )
@@ -120,7 +120,7 @@ class MatchingStatusControllerTest : ControllerUnitTest() {
                                 fieldWithPath("data.receivedRequests[].status").description("상태"),
                                 fieldWithPath("data.receivedRequests[].createdAt").description("요청 생성일시"),
                                 fieldWithPath("data.receivedRequests[].respondedAt").description("응답 일시 (없으면 null)").optional(),
-                                fieldWithPath("data.hasAcceptedMatch").description("성사 방이 끝나지 않은 1:1 매칭 보유 여부"),
+                                fieldWithPath("data.hasAcceptedMatch").description("끝나지 않은 1:1 성사 방이 있는지"),
                                 fieldWithPath("data.acceptedMatchUserId").description("그 매칭의 상대 회원 ID (없으면 null)").optional(),
                                 fieldWithPath("data.groupDeclined").description("그룹 매칭 거절 여부"),
                                 fieldWithPath("data.groupJoined").description("활성화된(3명 이상) 그룹 방 참여 여부"),

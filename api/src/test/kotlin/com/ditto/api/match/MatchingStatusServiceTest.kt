@@ -229,7 +229,7 @@ class MatchingStatusServiceTest(
             result.acceptedMatchUserId shouldBe 3L
         }
 
-        "시크릿 매칭이 꺼져 있으면 지금처럼 hasAcceptedMatch=true 다" {
+        "시크릿 매칭이 꺼져 있으면 방이 끝나도 hasAcceptedMatch=true 다" {
             saveAcceptedMatchWithRoom(partnerId = 2L, endedAt = roomOpenedAt.plusHours(1))
 
             val result = matchingStatusService.getMatchingStatus(memberId, quizSetId)

@@ -543,10 +543,26 @@ class MatchmakingServiceTest(
                     listOf(setOf(rejecter, pendingReceiver), setOf(rejected, pendingReceiver))
             }
 
-            "라운드 전에 성사 방이 끝났으면 다시 들고, 라운드 시각부터 끝났거나 방에 남아 있으면 빠진다" {
+            val thursday = monday.plusDays(3).atTime(10, 0)
+
+            fun saveAcceptedMatchWithRoom(quizSetId: Long, memberId: Long, partnerId: Long, endedAt: LocalDateTime?) {
+                matchCandidateRepository.saveAll(
+                    listOf(
+                        MatchCandidateFixture.create(ownerMemberId = memberId, otherMemberId = partnerId, quizSetId = quizSetId),
+                        MatchCandidateFixture.create(ownerMemberId = partnerId, otherMemberId = memberId, quizSetId = quizSetId),
+                    ),
+                )
+                val match = personalMatchRepository.save(
+                    PersonalMatchFixture.create(memberId, partnerId, quizSetId, PersonalMatchStatus.ACCEPTED),
+                )
+                val room = ChatRoomFixture.personal(sourceId = match.id, now = thursday)
+                endedAt?.let { room.endByUser(it) }
+                chatRoomRepository.save(room)
+            }
+
+            "라운드 전에 성사 방이 끝났으면 풀에 다시 들어가고, 라운드 정각 이후에 끝났거나 아직 방에 있으면 빠진다" {
                 featureFlagAdminService.set(FeatureFlagKey.SECRET_MATCHING, enabled = true, adminMemberId = 1L)
                 val (quizSetId, quizId1, quizId2) = saveWeekQuizSetWithTwoQuizzes()
-                val thursday = monday.plusDays(3).atTime(10, 0)
                 val leftBeforeRound = saveMember("라운드전나감")
                 val leftBeforeRoundPartner = saveMember("라운드전나감상대")
                 val leftAtRound = saveMember("라운드정각나감")
@@ -558,23 +574,9 @@ class MatchmakingServiceTest(
                     leftBeforeRound, leftBeforeRoundPartner, leftAtRound, leftAtRoundPartner,
                     stillInRoom, stillInRoomPartner, unmatched,
                 ).forEach { saveCompleted(quizSetId, quizId1, quizId2, it) }
-                fun saveAcceptedMatchWithRoom(memberId: Long, partnerId: Long, endedAt: LocalDateTime?) {
-                    matchCandidateRepository.saveAll(
-                        listOf(
-                            MatchCandidateFixture.create(ownerMemberId = memberId, otherMemberId = partnerId, quizSetId = quizSetId),
-                            MatchCandidateFixture.create(ownerMemberId = partnerId, otherMemberId = memberId, quizSetId = quizSetId),
-                        ),
-                    )
-                    val match = personalMatchRepository.save(
-                        PersonalMatchFixture.create(memberId, partnerId, quizSetId, PersonalMatchStatus.ACCEPTED),
-                    )
-                    val room = ChatRoomFixture.personal(sourceId = match.id, now = thursday)
-                    endedAt?.let { room.endByUser(it) }
-                    chatRoomRepository.save(room)
-                }
-                saveAcceptedMatchWithRoom(leftBeforeRound, leftBeforeRoundPartner, firstRoundStartsAt.minusSeconds(1))
-                saveAcceptedMatchWithRoom(leftAtRound, leftAtRoundPartner, firstRoundStartsAt)
-                saveAcceptedMatchWithRoom(stillInRoom, stillInRoomPartner, endedAt = null)
+                saveAcceptedMatchWithRoom(quizSetId, leftBeforeRound, leftBeforeRoundPartner, firstRoundStartsAt.minusSeconds(1))
+                saveAcceptedMatchWithRoom(quizSetId, leftAtRound, leftAtRoundPartner, firstRoundStartsAt)
+                saveAcceptedMatchWithRoom(quizSetId, stillInRoom, stillInRoomPartner, endedAt = null)
 
                 val result = matchmakingService.generateSecretRoundCandidates(quizSetId, CandidateOrigin.SECRET_FIRST)
 
@@ -592,7 +594,6 @@ class MatchmakingServiceTest(
                 val match = personalMatchRepository.save(
                     PersonalMatchFixture.create(left, partner, quizSetId, PersonalMatchStatus.ACCEPTED),
                 )
-                val thursday = monday.plusDays(3).atTime(10, 0)
                 chatRoomRepository.save(
                     ChatRoomFixture.personal(sourceId = match.id, now = thursday).apply { endByUser(thursday) },
                 )

@@ -238,7 +238,7 @@ class PersonalMatchServiceTest(
     }
 
     "성사 방이 끝난 회원" - {
-        // 이번 주 목요일, 금 20:00(1차 라운드)과 토 20:00(2차 라운드) 사이.
+        // fridayAfterFirstRound 는 1차(금 20:00)와 2차(토 20:00) 라운드 사이다.
         val thisMonday = OperationWeek.containing(LocalDate.now()).startedOn
         val thursday = thisMonday.plusDays(3).atTime(10, 0)
         val fridayAfterFirstRound = thisMonday.plusDays(4).atTime(21, 0)
@@ -270,24 +270,27 @@ class PersonalMatchServiceTest(
             result.status shouldBe PersonalMatchStatus.PENDING
         }
 
-        "정규 후보나 끝나기 전에 시작한 라운드의 후보에게는 신청할 수 없다" {
+        "정규 후보와 끝나기 전 라운드의 후보에게는 신청할 수 없고 끝난 뒤 라운드의 후보에게는 할 수 있다" {
             enableSecretMatching()
             val quizSetId = thisWeekQuizSetId()
+            val regularCandidateId = 3L
+            val firstRoundCandidateId = 4L
+            val secondRoundCandidateId = 5L
             saveAcceptedMatchWithRoom(requesterId = 1L, receiverId = 2L, quizSetId = quizSetId, endedAt = fridayAfterFirstRound)
-            saveCandidatePair(1L, 3L, quizSetId, CandidateOrigin.REGULAR)
-            saveCandidatePair(1L, 4L, quizSetId, CandidateOrigin.SECRET_FIRST)
-            saveCandidatePair(1L, 5L, quizSetId, CandidateOrigin.SECRET_SECOND)
+            saveCandidatePair(1L, regularCandidateId, quizSetId, CandidateOrigin.REGULAR)
+            saveCandidatePair(1L, firstRoundCandidateId, quizSetId, CandidateOrigin.SECRET_FIRST)
+            saveCandidatePair(1L, secondRoundCandidateId, quizSetId, CandidateOrigin.SECRET_SECOND)
 
-            listOf(3L, 4L).forEach { receiverId ->
+            listOf(regularCandidateId, firstRoundCandidateId).forEach { receiverId ->
                 shouldThrow<WarnException> {
                     personalMatchService.requestMatch(1L, PersonalMatchRequest(receiverId = receiverId, quizSetId = quizSetId))
                 }.errorCode shouldBe ErrorCode.ALREADY_MATCHED
             }
-            personalMatchService.requestMatch(1L, PersonalMatchRequest(receiverId = 5L, quizSetId = quizSetId))
+            personalMatchService.requestMatch(1L, PersonalMatchRequest(receiverId = secondRoundCandidateId, quizSetId = quizSetId))
                 .status shouldBe PersonalMatchStatus.PENDING
         }
 
-        "상대의 방이 끝났으면 상대에게도 같은 규칙으로 COUNTERPART_ALREADY_MATCHED 다" {
+        "상대의 성사 방이 끝났어도 정규 후보 사이면 COUNTERPART_ALREADY_MATCHED 다" {
             enableSecretMatching()
             val quizSetId = thisWeekQuizSetId()
             saveAcceptedMatchWithRoom(requesterId = 2L, receiverId = 3L, quizSetId = quizSetId, endedAt = thursday)

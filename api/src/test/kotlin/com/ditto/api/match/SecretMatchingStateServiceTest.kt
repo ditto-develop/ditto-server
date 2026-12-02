@@ -164,7 +164,7 @@ class SecretMatchingStateServiceTest(
             stateAt(firstRound.plusMinutes(1)).state shouldBe SecretMatchingState.SECRET_RESULT
         }
 
-        "1:1 성사 방이 끝났으면 성사 전처럼 카드를 판단한다" - {
+        "1:1 성사 방이 끝난 회원" - {
             fun saveAcceptedMatchWithRoom(quizSetId: Long, endedAt: LocalDateTime) {
                 val match = personalMatchRepository.save(
                     PersonalMatchFixture.create(
@@ -265,7 +265,7 @@ class SecretMatchingStateServiceTest(
                 return chatRoomRepository.save(ChatRoomFixture.group(sourceId = formedGroup.id, now = friday))
             }
 
-            "성사된 그룹에 수락했으면 NONE 이다" {
+            "성사된 그룹 방에 있으면 NONE 이다" {
                 enableSecretMatching()
                 saveWeekQuizSet()
                 val room = saveFormedGroupRoom()

@@ -1,6 +1,6 @@
 # ADR 0055 — 그룹 완주자의 1:1 응시 시점은 그 주 그룹 상태로 정한다
 
-- 상태: Accepted (2026-11-19). 마감 뒤 `NOT_RESPONDED`는 [0056](0056-group-invitation-default-join.md)으로, `JOINED_GROUP`의 방을 나간 경우는 [0059](0059-secret-round-after-chat-room-ended.md)로 바뀜
+- 상태: Accepted (2026-11-19). 마감 뒤 `NOT_RESPONDED`는 [0056](0056-group-invitation-default-join.md)으로, `JOINED_GROUP`에서 방을 나왔거나 방이 해체된 경우는 [0059](0059-secret-round-after-chat-room-ended.md)로 바뀜
 - 근거: 기획 IMP-2 시크릿 매칭 v0.2 변경 이력(D-2), 이슈 #393
 
 ## Context

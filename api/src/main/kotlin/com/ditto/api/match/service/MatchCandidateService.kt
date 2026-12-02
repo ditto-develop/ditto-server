@@ -59,7 +59,7 @@ class MatchCandidateService(
     }
 
     // 성사 방이 끝난 사람은 끝난 뒤 시작한 시크릿 라운드의 후보하고만 성사되므로 나머지 후보를 뺀다.
-    // 방에 있는 사람 때문에는 빼지 않는다. 성사 화면이 이 목록에서 상대를 찾는다.
+    // 방에 있는 사람이 끼면 그대로 둔다. 성사 화면이 이 목록에서 상대를 찾는다.
     private fun excludeUnmatchableAfterRoomEnded(
         memberId: Long,
         quizSet: QuizSet,
