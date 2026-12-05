@@ -68,6 +68,8 @@ class AuthService(
         // 회원 범위 정리를 행 단위 삭제보다 먼저 한다. 반대면 행을 잡은 채 회원 범위를 잠그게 돼,
         // 같은 회원의 다른 토큰 refresh·로그아웃과 동시에 돌 때 서로 교착할 수 있다.
         refreshTokenRepository.deleteExpiredByMemberId(member.id, now)
+        refreshTokenRepository.findWithLockById(existedRefreshToken.id)
+            ?: throw WarnException(ErrorCode.REFRESH_TOKEN_NOT_FOUND)
         refreshTokenRepository.deleteSupersededBy(existedRefreshToken)
 
         val newAccessToken = jwtTokenProvider.generateAccessToken(member.id, member.role)

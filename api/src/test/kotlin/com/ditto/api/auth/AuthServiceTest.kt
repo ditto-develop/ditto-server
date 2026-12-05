@@ -2,6 +2,7 @@ package com.ditto.api.auth
 
 import com.ditto.api.auth.service.AuthService
 import com.ditto.api.config.auth.JwtTokenProvider
+import com.ditto.api.system.ServerTimeProvider
 import com.ditto.api.support.IntegrationTest
 import com.ditto.common.exception.ErrorCode
 import com.ditto.common.exception.WarnException
@@ -13,6 +14,7 @@ import com.ditto.domain.refreshtoken.repository.RefreshTokenRepository
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
+import org.springframework.transaction.support.TransactionTemplate
 import java.time.LocalDateTime
 import javax.sql.DataSource
 
@@ -21,6 +23,8 @@ class AuthServiceTest(
     private val jwtTokenProvider: JwtTokenProvider,
     private val memberRepository: MemberRepository,
     private val refreshTokenRepository: RefreshTokenRepository,
+    private val serverTimeProvider: ServerTimeProvider,
+    private val transactionTemplate: TransactionTemplate,
     dataSource: DataSource,
 ) : IntegrationTest(
     dataSource,
@@ -108,6 +112,24 @@ class AuthServiceTest(
                     authService.refresh(lost.refreshToken)
                 }
                 exception.errorCode shouldBe ErrorCode.REFRESH_TOKEN_NOT_FOUND
+            }
+
+            "갱신 도중 로그아웃으로 토큰이 지워지면 새 토큰을 발급하지 않는다" {
+                val member = memberRepository.save(Member(nickname = "테스트유저", email = "test@kakao.com"))
+                val refreshToken = authService.createRefreshToken(member.id).token
+                val logoutWhileLocking = object : RefreshTokenRepository by refreshTokenRepository {
+                    override fun deleteExpiredByMemberId(memberId: Long, now: LocalDateTime) {
+                        refreshTokenRepository.deleteAllByMemberId(memberId)
+                    }
+                }
+                val service = AuthService(jwtTokenProvider, logoutWhileLocking, memberRepository, serverTimeProvider)
+
+                val exception = shouldThrow<WarnException> {
+                    transactionTemplate.execute { service.refresh(refreshToken) }
+                }
+
+                exception.errorCode shouldBe ErrorCode.REFRESH_TOKEN_NOT_FOUND
+                refreshTokenRepository.findAll().map { it.token } shouldBe listOf(refreshToken)
             }
 
             "제재로 갱신이 거부되면 이전 리프레시 토큰을 지우지 않는다" {
