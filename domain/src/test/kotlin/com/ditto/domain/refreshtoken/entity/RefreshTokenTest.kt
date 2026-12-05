@@ -1,5 +1,6 @@
 package com.ditto.domain.refreshtoken.entity
 
+import com.ditto.domain.refreshtoken.RefreshTokenFixture
 import io.kotest.core.spec.style.FreeSpec
 import io.kotest.matchers.shouldBe
 import java.time.LocalDateTime
@@ -50,6 +51,37 @@ class RefreshTokenTest : FreeSpec(
                 )
 
                 refreshToken.isExpired(expiresAt) shouldBe false
+            }
+        }
+
+        "RefreshToken 회전" - {
+            "같은 회원의 새 토큰을 만들고 회전 전 토큰 ID를 남긴다" {
+                val previous = RefreshTokenFixture.create(memberId = 1L, token = "previous-token", id = 7L)
+
+                val rotated = previous.rotate(token = "new-token", expiresAt = LocalDateTime.of(2026, 4, 12, 0, 0))
+
+                rotated.memberId shouldBe 1L
+                rotated.token shouldBe "new-token"
+                rotated.expiresAt shouldBe LocalDateTime.of(2026, 4, 12, 0, 0)
+                rotated.previousTokenId shouldBe 7L
+            }
+
+            "회전해도 회전 전 토큰의 만료 시각은 그대로다" {
+                val previous = RefreshTokenFixture.create(expiresAt = LocalDateTime.of(2026, 4, 12, 0, 0), id = 7L)
+
+                previous.rotate(token = "new-token", expiresAt = LocalDateTime.of(2026, 4, 20, 0, 0))
+
+                previous.expiresAt shouldBe LocalDateTime.of(2026, 4, 12, 0, 0)
+            }
+
+            "로그인으로 발급한 토큰은 회전 전 토큰이 없다" {
+                val refreshToken = RefreshToken.create(
+                    memberId = 1L,
+                    token = "login-token",
+                    expiresAt = LocalDateTime.of(2026, 4, 12, 0, 0),
+                )
+
+                refreshToken.previousTokenId shouldBe null
             }
         }
 

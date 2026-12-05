@@ -20,6 +20,7 @@ import java.time.LocalDateTime
     ],
     indexes = [
         Index(name = "refresh_token_index_1", columnList = "member_id"),
+        Index(name = "refresh_token_index_2", columnList = "previous_token_id"),
     ],
 )
 class RefreshToken private constructor(
@@ -36,6 +37,10 @@ class RefreshToken private constructor(
     @Column(nullable = false, length = 36)
     val token: String,
 
+    @Comment("회전 전 토큰 ID (로그인 발급이면 NULL)")
+    @Column(name = "previous_token_id")
+    val previousTokenId: Long? = null,
+
     expiresAt: LocalDateTime,
 ) : BaseEntity() {
 
@@ -45,6 +50,14 @@ class RefreshToken private constructor(
         protected set
 
     fun isExpired(now: LocalDateTime = LocalDateTime.now()): Boolean = expiresAt < now
+
+    // 이 토큰은 새 토큰이 처음 쓰일 때까지 살아 있다. 회전 응답을 못 받은 기기가 다시 올 수 있어서다.
+    fun rotate(token: String, expiresAt: LocalDateTime): RefreshToken = RefreshToken(
+        memberId = memberId,
+        token = token,
+        previousTokenId = id,
+        expiresAt = expiresAt,
+    )
 
     /** 만료 시각을 [until]로 앞당긴다. 이미 그보다 이르면 그대로 둔다. */
     fun shortenExpiry(until: LocalDateTime) {
