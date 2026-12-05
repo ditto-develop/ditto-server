@@ -29,7 +29,7 @@
 - [0031 — 재매칭 의사를 상대에게 공개한다 (상호 선택 비공개 → 신청/수락)](0031-rematch-request-visible-to-counterpart.md)
 - [0032 — 닉네임을 확인 시점에 10분 예약하고, 프로필 수정 변경을 2회/14일로 묶는다](0032-nickname-reservation-and-change-limit.md)
 - [0033 — 그룹 매칭을 겹치지 않는 분할로 바꾼다](0033-group-matching-disjoint-partition.md)
-- [0034 — refresh 토큰 회전에 30초 유예를 둔다](0034-refresh-token-rotation-grace.md)
+- [0034 — refresh 토큰 회전에 30초 유예를 둔다](0034-refresh-token-rotation-grace.md) (→ 0060으로 대체)
 - [0035 — 1:1 신청·수락을 회원 행 잠금으로 줄 세운다](0035-personal-match-member-row-lock.md)
 - [0036 — 그룹 초대 응답 마감을 금요일 00:00으로 맞추고 미응답을 자동 거절한다](0036-group-response-deadline-friday.md)
 - [0037 — 그룹 평가·재매칭 명단에 나간 사람을 포함한다](0037-group-review-roster-includes-leavers.md)
@@ -55,6 +55,7 @@
 - [0057 — 1:1 대화방은 수락하는 즉시 연다(목요일 포함)](0057-one-to-one-chat-opens-on-acceptance.md)
 - [0058 — 재매칭 대화방은 월~수에 연다](0058-rematch-chat-opens-on-weekdays.md)
 - [0059 — 성사 방이 끝난 사람은 그 뒤 시크릿 라운드에 다시 넣는다](0059-secret-round-after-chat-room-ended.md)
+- [0060 — refresh 회전 전 토큰은 새 토큰이 처음 쓰일 때까지 받아 준다](0060-refresh-token-rotation-until-successor-used.md)
 
 ## 언제 ADR을 쓰는가
 
