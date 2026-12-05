@@ -73,8 +73,9 @@ class RefreshTokenRepositoryTest(
             refreshTokenRepository.save(previous.rotate(newToken = "lost", newExpiresAt = expiresAt))
             val used = refreshTokenRepository.save(previous.rotate(newToken = "used", newExpiresAt = expiresAt))
 
-            refreshTokenRepository.deleteSupersededBy(used)
+            val deletedCount = refreshTokenRepository.deleteSupersededBy(used)
 
+            deletedCount shouldBe 2L
             refreshTokenRepository.findAll().map { it.token } shouldBe listOf("used")
         }
 
@@ -104,8 +105,9 @@ class RefreshTokenRepositoryTest(
             val loginToken = refreshTokenRepository.save(RefreshTokenFixture.create(token = "login"))
             refreshTokenRepository.save(RefreshTokenFixture.create(token = "another-login"))
 
-            refreshTokenRepository.deleteSupersededBy(loginToken)
+            val deletedCount = refreshTokenRepository.deleteSupersededBy(loginToken)
 
+            deletedCount shouldBe 0L
             refreshTokenRepository.findAll().map { it.token }.sorted() shouldBe listOf("another-login", "login")
         }
     }

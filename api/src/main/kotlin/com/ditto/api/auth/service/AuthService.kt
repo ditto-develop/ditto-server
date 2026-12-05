@@ -9,6 +9,7 @@ import com.ditto.common.exception.WarnException
 import com.ditto.domain.member.repository.MemberRepository
 import com.ditto.domain.refreshtoken.entity.RefreshToken
 import com.ditto.domain.refreshtoken.repository.RefreshTokenRepository
+import io.github.oshai.kotlinlogging.KotlinLogging
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.time.LocalDateTime
@@ -69,10 +70,16 @@ class AuthService(
         refreshTokenRepository.deleteExpiredByMemberId(member.id, now)
         refreshTokenRepository.findWithLockById(existedRefreshToken.id)
             ?: throw WarnException(ErrorCode.REFRESH_TOKEN_NOT_FOUND)
-        refreshTokenRepository.deleteSupersededBy(existedRefreshToken)
+        val supersededCount = refreshTokenRepository.deleteSupersededBy(existedRefreshToken)
 
         val newAccessToken = jwtTokenProvider.generateAccessToken(member.id, member.role)
         val newRefreshToken = createRotatedRefreshToken(existedRefreshToken)
+        // 토큰 값은 남기지 않는다. 같은 usedTokenId 가 두 번 이상 보이면 회전 응답을 놓친 기기가 다시 온 것이다.
+        logger.info {
+            "refresh 회전: memberId=${member.id} usedTokenId=${existedRefreshToken.id} " +
+                "previousTokenId=${existedRefreshToken.previousTokenId} newTokenId=${newRefreshToken.id} " +
+                "supersededCount=$supersededCount"
+        }
 
         return TokenRefreshResult(
             accessToken = newAccessToken,
@@ -86,4 +93,8 @@ class AuthService(
             newExpiresAt = jwtTokenProvider.createRefreshTokenExpiresAt(),
         ),
     )
+
+    companion object {
+        private val logger = KotlinLogging.logger {}
+    }
 }

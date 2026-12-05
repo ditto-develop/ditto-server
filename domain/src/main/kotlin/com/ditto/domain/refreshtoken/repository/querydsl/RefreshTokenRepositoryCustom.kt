@@ -8,5 +8,5 @@ interface RefreshTokenRepositoryCustom {
 
     fun deleteExpiredByMemberId(memberId: Long, now: LocalDateTime)
 
-    fun deleteSupersededBy(usedToken: RefreshToken)
+    fun deleteSupersededBy(usedToken: RefreshToken): Long
 }
