@@ -29,7 +29,7 @@
 - **App Store 심사용 데모 로그인이 있다.** `POST /api/v1/users/review-login`(API Key 전용 체인)은 ID·비밀번호가 맞으면 고정 소셜 계정(`APPLE` / `app-store-review`)으로 로그인시키고, 이후는 네이티브 로그인과 같은 경로·응답이다. 비밀번호는 BCrypt 해시(`REVIEW_LOGIN_PASSWORD_HASH`)로만 설정하며(레포 공개), `REVIEW_LOGIN_ID`·해시 중 하나라도 비면 꺼진다. 실패는 모두 `INVALID_REVIEW_LOGIN`(1005). [ADR 0041](../adr/0041-app-store-review-login.md)
 - **출시 알림 신청은 API Key 전용 체인(@Order(4))이다.** `POST /api/v1/launch-notification-requests`는 로그인하지 않은 웹 방문자가 부른다. API Key가 웹 번들에 있어 사실상 공개라서 IP당 분당 5회 한도(`LaunchNotificationRateLimiter`, `TOO_MANY_REQUESTS` 0005)가 남은 방어다. IP는 ALB가 `X-Forwarded-For` 끝에 붙인 값(`ClientIp`). [launchnotification](launchnotification.md)
 - 제재 로그인 콜백 계약(FE): 제재 회원 로그인 시 토큰 없이 `?sanctioned=true&sanctionCode=MEMBER_SUSPENDED|MEMBER_BANNED&suspendedUntil=<ISO-8601, 정지만>`으로 리다이렉트. (`OAuthService.getSanctionCallbackUrl`)
-- **refresh 토큰 회전에 30초 유예가 있다.** 쓴 토큰은 바로 지우지 않고 만료를 지금+30초로 앞당긴다 — 갱신 중 페이지 이동으로 새 쿠키를 잃거나 두 문서가 같은 쿠키로 동시에 갱신해도 세션이 끊기지 않게. 규칙은 `docs/domains/refreshtoken.md`. [ADR 0034](../adr/0034-refresh-token-rotation-grace.md)
+- **refresh 회전 전 토큰은 새 토큰이 처음 쓰일 때까지 살아 있다.** 회전 응답을 기기가 받지 못해도(갱신 중 페이지 이동 등) 회전 전 쿠키로 다시 갱신할 수 있게, 언제까지 받아 줄지를 시간이 아니라 새 토큰이 쓰였는지로 정한다. 규칙은 `docs/domains/refreshtoken.md`. [ADR 0060](../adr/0060-refresh-token-rotation-until-successor-used.md)
 - **리프레시 토큰이 없으면 `WarnException`(REFRESH_TOKEN_NOT_FOUND, 2001)이다** — 서버 잘못이 아니라 로그아웃·쿠키 삭제·이미 회전된 토큰으로 정상 도달하는 경로다. `ErrorException`이면 스택트레이스가 ERROR로 남아 진짜 장애처럼 보인다. 만료(`REFRESH_TOKEN_EXPIRED`, 2002)도 같은 등급이다.
 - **`UserDetailsServiceAutoConfiguration`은 제외한다**(`DittoApplication`). 인증 주체는 JWT 필터와 어드민 세션이 직접 만들고 `UserDetailsService`를 쓰는 경로가 없는데, 켜 두면 부팅마다 인메모리 계정과 생성 비밀번호가 프로덕션 로그에 찍힌다.
 - 어드민 인가는 `@PreAuthorize`가 아니라 `JwtAuthenticationFilter`의 경로 prefix 검사: `/api/v1/admin` 경로는 `member.isAdmin()` 아니면 `403 FORBIDDEN`. [ADR 0006](../adr/0006-admin-authz-filter-path-check.md)
@@ -54,9 +54,10 @@
 - [0009](../adr/0009-websocket-stomp-auth.md) WebSocket(STOMP) 인증 — 핸드셰이크 개방 + 프레임 레벨 인증·구독 인가
 - [0019](../adr/0019-native-social-login-token-exchange.md) 네이티브 소셜 로그인 토큰 교환 — 리다이렉트 유지 + 앱 전용 창구 추가
 - [0021](../adr/0021-kakao-general-app-profile-input.md) 카카오 일반 앱 전제 — 프로필 정보는 온보딩 입력
-- [0034](../adr/0034-refresh-token-rotation-grace.md) refresh 토큰 회전 30초 유예
+- [0034](../adr/0034-refresh-token-rotation-grace.md) refresh 토큰 회전 30초 유예 (→ 0060으로 대체)
 - [0041](../adr/0041-app-store-review-login.md) App Store 심사용 데모 로그인 — 고정 소셜 계정 하나, BCrypt 해시 설정
 - [0042](../adr/0042-apple-server-notifications-and-token-revoke.md) 애플 서버 간 알림을 탈퇴로 반영, 앱 탈퇴 때 애플 토큰 폐기
+- [0060](../adr/0060-refresh-token-rotation-until-successor-used.md) refresh 회전 전 토큰은 새 토큰이 처음 쓰일 때까지 받아 준다
 
 ## 핵심 파일
 - 체인 정의: `api/src/main/kotlin/com/ditto/api/config/SecurityConfig.kt` (Order 1~6, 각 체인 KDoc)
