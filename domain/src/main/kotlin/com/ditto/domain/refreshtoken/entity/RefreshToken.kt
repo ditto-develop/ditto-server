@@ -59,11 +59,6 @@ class RefreshToken private constructor(
         expiresAt = expiresAt,
     )
 
-    /** 만료 시각을 [until]로 앞당긴다. 이미 그보다 이르면 그대로 둔다. */
-    fun shortenExpiry(until: LocalDateTime) {
-        expiresAt = minOf(expiresAt, until)
-    }
-
     companion object {
         fun create(
             memberId: Long,

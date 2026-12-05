@@ -11,8 +11,6 @@ import com.ditto.domain.refreshtoken.RefreshTokenFixture
 import com.ditto.domain.refreshtoken.entity.RefreshToken
 import com.ditto.domain.refreshtoken.repository.RefreshTokenRepository
 import io.kotest.assertions.throwables.shouldThrow
-import io.kotest.matchers.date.shouldBeAfter
-import io.kotest.matchers.date.shouldBeBefore
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
 import java.time.LocalDateTime
@@ -63,7 +61,7 @@ class AuthServiceTest(
                 exception.errorCode shouldBe ErrorCode.REFRESH_TOKEN_EXPIRED
             }
 
-            "갱신 직후에는 이전 리프레시 토큰으로 한 번 더 갱신할 수 있다" {
+            "새 토큰이 쓰이기 전에는 이전 리프레시 토큰으로 다시 갱신할 수 있다" {
                 val member = memberRepository.save(Member(nickname = "테스트유저", email = "test@kakao.com"))
                 val oldToken = authService.createRefreshToken(member.id).token
 
@@ -75,32 +73,54 @@ class AuthServiceTest(
                 refreshTokenRepository.findByToken(first.refreshToken) shouldNotBe null
             }
 
-            "갱신하면 이전 리프레시 토큰은 30초 뒤에 만료된다" {
+            "갱신해도 이전 리프레시 토큰의 만료 시각은 그대로고 새 토큰에 이전 토큰을 남긴다" {
                 val member = memberRepository.save(Member(nickname = "테스트유저", email = "test@kakao.com"))
-                val oldToken = authService.createRefreshToken(member.id).token
-                val before = LocalDateTime.now()
+                val oldToken = authService.createRefreshToken(member.id)
 
-                authService.refresh(oldToken)
+                val result = authService.refresh(oldToken.token)
 
-                val expiresAt = refreshTokenRepository.findByToken(oldToken)?.expiresAt
-                    ?: error("유예 중인 토큰이 남아 있어야 한다")
-                expiresAt shouldBeAfter before.plusSeconds(29)
-                expiresAt shouldBeBefore LocalDateTime.now().plusSeconds(31)
+                refreshTokenRepository.findByToken(oldToken.token)?.expiresAt shouldBe oldToken.expiresAt
+                refreshTokenRepository.findByToken(result.refreshToken)?.previousTokenId shouldBe oldToken.id
             }
 
-            "유예 시간이 지난 이전 리프레시 토큰은 사용할 수 없다" {
+            "새 토큰으로 갱신하면 이전 리프레시 토큰은 사용할 수 없다" {
                 val member = memberRepository.save(Member(nickname = "테스트유저", email = "test@kakao.com"))
                 val oldToken = authService.createRefreshToken(member.id).token
-                authService.refresh(oldToken)
-                val rotated = refreshTokenRepository.findByToken(oldToken)
-                    ?: error("유예 중인 토큰이 남아 있어야 한다")
-                rotated.shortenExpiry(LocalDateTime.now().minusSeconds(1))
-                refreshTokenRepository.save(rotated)
+                val rotated = authService.refresh(oldToken)
+
+                authService.refresh(rotated.refreshToken)
 
                 val exception = shouldThrow<WarnException> {
                     authService.refresh(oldToken)
                 }
-                exception.errorCode shouldBe ErrorCode.REFRESH_TOKEN_EXPIRED
+                exception.errorCode shouldBe ErrorCode.REFRESH_TOKEN_NOT_FOUND
+            }
+
+            "이전 토큰으로 다시 발급한 새 토큰 중 하나가 쓰이면 나머지 새 토큰은 사용할 수 없다" {
+                val member = memberRepository.save(Member(nickname = "테스트유저", email = "test@kakao.com"))
+                val oldToken = authService.createRefreshToken(member.id).token
+                val lost = authService.refresh(oldToken)
+                val received = authService.refresh(oldToken)
+
+                authService.refresh(received.refreshToken)
+
+                val exception = shouldThrow<WarnException> {
+                    authService.refresh(lost.refreshToken)
+                }
+                exception.errorCode shouldBe ErrorCode.REFRESH_TOKEN_NOT_FOUND
+            }
+
+            "제재로 갱신이 거부되면 이전 리프레시 토큰을 지우지 않는다" {
+                val member = memberRepository.save(Member(nickname = "테스트유저", email = "test@kakao.com"))
+                val oldToken = authService.createRefreshToken(member.id).token
+                val rotated = authService.refresh(oldToken)
+                memberRepository.save(member.apply { activate(); ban() })
+
+                shouldThrow<WarnException> {
+                    authService.refresh(rotated.refreshToken)
+                }
+
+                refreshTokenRepository.findByToken(oldToken) shouldNotBe null
             }
 
             "갱신하면 그 회원의 만료된 리프레시 토큰을 지운다" {
@@ -191,7 +211,7 @@ class AuthServiceTest(
                 refreshTokenRepository.findByToken(token3.token) shouldBe null
             }
 
-            "갱신 직후 로그아웃하면 유예 중인 이전 토큰도 사용할 수 없다" {
+            "갱신 직후 로그아웃하면 이전 토큰도 사용할 수 없다" {
                 val member = memberRepository.save(Member(nickname = "테스트유저"))
                 val oldToken = authService.createRefreshToken(member.id).token
                 authService.refresh(oldToken)
