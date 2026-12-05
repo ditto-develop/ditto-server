@@ -77,7 +77,7 @@ class AuthServiceTest(
                 refreshTokenRepository.findByToken(first.refreshToken) shouldNotBe null
             }
 
-            "갱신해도 이전 리프레시 토큰의 만료 시각은 그대로고 새 토큰에 이전 토큰을 남긴다" {
+            "갱신하면 새 토큰에 이전 토큰 ID를 남기고 이전 토큰 만료는 그대로 둔다" {
                 val member = memberRepository.save(Member(nickname = "테스트유저", email = "test@kakao.com"))
                 val oldToken = authService.createRefreshToken(member.id)
 
@@ -100,7 +100,7 @@ class AuthServiceTest(
                 exception.errorCode shouldBe ErrorCode.REFRESH_TOKEN_NOT_FOUND
             }
 
-            "이전 토큰으로 다시 발급한 새 토큰 중 하나가 쓰이면 나머지 새 토큰은 사용할 수 없다" {
+            "응답을 못 받은 형제 토큰은 다른 형제 토큰이 쓰이면 사용할 수 없다" {
                 val member = memberRepository.save(Member(nickname = "테스트유저", email = "test@kakao.com"))
                 val oldToken = authService.createRefreshToken(member.id).token
                 val lost = authService.refresh(oldToken)

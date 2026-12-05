@@ -58,7 +58,10 @@ class RefreshTokenTest : FreeSpec(
             "같은 회원의 새 토큰을 만들고 회전 전 토큰 ID를 남긴다" {
                 val previous = RefreshTokenFixture.create(memberId = 1L, token = "previous-token", id = 7L)
 
-                val rotated = previous.rotate(token = "new-token", expiresAt = LocalDateTime.of(2026, 4, 12, 0, 0))
+                val rotated = previous.rotate(
+                    newToken = "new-token",
+                    newExpiresAt = LocalDateTime.of(2026, 4, 12, 0, 0),
+                )
 
                 rotated.memberId shouldBe 1L
                 rotated.token shouldBe "new-token"
@@ -69,7 +72,7 @@ class RefreshTokenTest : FreeSpec(
             "회전해도 회전 전 토큰의 만료 시각은 그대로다" {
                 val previous = RefreshTokenFixture.create(expiresAt = LocalDateTime.of(2026, 4, 12, 0, 0), id = 7L)
 
-                previous.rotate(token = "new-token", expiresAt = LocalDateTime.of(2026, 4, 20, 0, 0))
+                previous.rotate(newToken = "new-token", newExpiresAt = LocalDateTime.of(2026, 4, 20, 0, 0))
 
                 previous.expiresAt shouldBe LocalDateTime.of(2026, 4, 12, 0, 0)
             }
@@ -84,6 +87,5 @@ class RefreshTokenTest : FreeSpec(
                 refreshToken.previousTokenId shouldBe null
             }
         }
-
     },
 )

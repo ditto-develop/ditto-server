@@ -65,15 +65,14 @@ class AuthService(
             throw WarnException(ErrorCode.MEMBER_SUSPENDED)
         }
 
-        // 회원 범위 정리를 행 단위 삭제보다 먼저 한다. 반대면 행을 잡은 채 회원 범위를 잠그게 돼,
-        // 같은 회원의 다른 토큰 refresh·로그아웃과 동시에 돌 때 서로 교착할 수 있다.
+        // 만료 토큰 정리(회원 범위 잠금)를 토큰 행 잠금보다 먼저 한다. 반대면 같은 회원의 다른 refresh·로그아웃과 교착할 수 있다.
         refreshTokenRepository.deleteExpiredByMemberId(member.id, now)
         refreshTokenRepository.findWithLockById(existedRefreshToken.id)
             ?: throw WarnException(ErrorCode.REFRESH_TOKEN_NOT_FOUND)
         refreshTokenRepository.deleteSupersededBy(existedRefreshToken)
 
         val newAccessToken = jwtTokenProvider.generateAccessToken(member.id, member.role)
-        val newRefreshToken = rotate(existedRefreshToken)
+        val newRefreshToken = createRotatedRefreshToken(existedRefreshToken)
 
         return TokenRefreshResult(
             accessToken = newAccessToken,
@@ -81,10 +80,10 @@ class AuthService(
         )
     }
 
-    private fun rotate(previous: RefreshToken): RefreshToken = refreshTokenRepository.save(
+    private fun createRotatedRefreshToken(previous: RefreshToken): RefreshToken = refreshTokenRepository.save(
         previous.rotate(
-            token = jwtTokenProvider.generateRefreshToken(),
-            expiresAt = jwtTokenProvider.createRefreshTokenExpiresAt(),
+            newToken = jwtTokenProvider.generateRefreshToken(),
+            newExpiresAt = jwtTokenProvider.createRefreshTokenExpiresAt(),
         ),
     )
 }

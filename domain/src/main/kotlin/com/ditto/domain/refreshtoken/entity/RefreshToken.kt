@@ -51,12 +51,12 @@ class RefreshToken private constructor(
 
     fun isExpired(now: LocalDateTime = LocalDateTime.now()): Boolean = expiresAt < now
 
-    // 이 토큰은 새 토큰이 처음 쓰일 때까지 살아 있다. 회전 응답을 못 받은 기기가 다시 올 수 있어서다.
-    fun rotate(token: String, expiresAt: LocalDateTime): RefreshToken = RefreshToken(
+    // 회전해도 이 토큰은 지우지 않는다. 회전 응답을 못 받은 기기가 다시 올 수 있어서, 새 토큰이 처음 쓰일 때 지운다.
+    fun rotate(newToken: String, newExpiresAt: LocalDateTime): RefreshToken = RefreshToken(
         memberId = memberId,
-        token = token,
+        token = newToken,
         previousTokenId = id,
-        expiresAt = expiresAt,
+        expiresAt = newExpiresAt,
     )
 
     companion object {

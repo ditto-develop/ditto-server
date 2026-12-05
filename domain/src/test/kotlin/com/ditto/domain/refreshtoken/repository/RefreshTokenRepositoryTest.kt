@@ -70,8 +70,8 @@ class RefreshTokenRepositoryTest(
 
         "회전 전 토큰과 형제 토큰을 지우고 쓰인 토큰은 남긴다" {
             val previous = refreshTokenRepository.save(RefreshTokenFixture.create(token = "previous"))
-            refreshTokenRepository.save(previous.rotate(token = "lost", expiresAt = expiresAt))
-            val used = refreshTokenRepository.save(previous.rotate(token = "used", expiresAt = expiresAt))
+            refreshTokenRepository.save(previous.rotate(newToken = "lost", newExpiresAt = expiresAt))
+            val used = refreshTokenRepository.save(previous.rotate(newToken = "used", newExpiresAt = expiresAt))
 
             refreshTokenRepository.deleteSupersededBy(used)
 
@@ -80,8 +80,8 @@ class RefreshTokenRepositoryTest(
 
         "쓰인 토큰에서 회전한 새 토큰은 남긴다" {
             val previous = refreshTokenRepository.save(RefreshTokenFixture.create(token = "previous"))
-            val used = refreshTokenRepository.save(previous.rotate(token = "used", expiresAt = expiresAt))
-            refreshTokenRepository.save(used.rotate(token = "next", expiresAt = expiresAt))
+            val used = refreshTokenRepository.save(previous.rotate(newToken = "used", newExpiresAt = expiresAt))
+            refreshTokenRepository.save(used.rotate(newToken = "next", newExpiresAt = expiresAt))
 
             refreshTokenRepository.deleteSupersededBy(used)
 
@@ -91,12 +91,13 @@ class RefreshTokenRepositoryTest(
         "다른 회전 전 토큰에서 나온 토큰은 지우지 않는다" {
             val previous = refreshTokenRepository.save(RefreshTokenFixture.create(token = "previous"))
             val otherPrevious = refreshTokenRepository.save(RefreshTokenFixture.create(token = "other-previous"))
-            val used = refreshTokenRepository.save(previous.rotate(token = "used", expiresAt = expiresAt))
-            refreshTokenRepository.save(otherPrevious.rotate(token = "other-rotated", expiresAt = expiresAt))
+            val used = refreshTokenRepository.save(previous.rotate(newToken = "used", newExpiresAt = expiresAt))
+            refreshTokenRepository.save(otherPrevious.rotate(newToken = "other-rotated", newExpiresAt = expiresAt))
 
             refreshTokenRepository.deleteSupersededBy(used)
 
-            refreshTokenRepository.findAll().map { it.token }.sorted() shouldBe listOf("other-previous", "other-rotated", "used")
+            refreshTokenRepository.findAll().map { it.token }.sorted() shouldBe
+                listOf("other-previous", "other-rotated", "used")
         }
 
         "로그인으로 발급한 토큰이면 아무것도 지우지 않는다" {
