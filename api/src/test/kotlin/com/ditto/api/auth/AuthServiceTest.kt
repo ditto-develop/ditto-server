@@ -80,10 +80,12 @@ class AuthServiceTest(
             "갱신하면 새 토큰에 이전 토큰 ID를 남기고 이전 토큰 만료는 그대로 둔다" {
                 val member = memberRepository.save(Member(nickname = "테스트유저", email = "test@kakao.com"))
                 val oldToken = authService.createRefreshToken(member.id)
+                // 메모리 값은 나노초까지 있어 DB에 저장된 값과 비교한다.
+                val savedExpiresAt = refreshTokenRepository.findByToken(oldToken.token)?.expiresAt
 
                 val result = authService.refresh(oldToken.token)
 
-                refreshTokenRepository.findByToken(oldToken.token)?.expiresAt shouldBe oldToken.expiresAt
+                refreshTokenRepository.findByToken(oldToken.token)?.expiresAt shouldBe savedExpiresAt
                 refreshTokenRepository.findByToken(result.refreshToken)?.previousTokenId shouldBe oldToken.id
             }
 
