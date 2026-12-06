@@ -8,7 +8,7 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 
 class QuizSubmissionWindowTest : FreeSpec({
-    // 2026-11-16(월) 시작 주. 응답 마감은 수 23:59:59, 늦은 응시 마감은 토 20:00.
+    // 2026-11-16(월) 시작 주. 응답 마감은 수 23:59:59, 마지막 시크릿 라운드는 토 20:00(뒤로는 기록에만 남는 응시).
     val monday = LocalDate.of(2026, 11, 16)
     val responseDeadline = monday.plusDays(2).atTime(23, 59, 59)
     val saturdayRound = monday.plusDays(5).atTime(20, 0)

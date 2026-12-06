@@ -48,7 +48,7 @@
 - [0050 — 태스크 정의는 커밋 이미지를 가리키고, OOM 이 나면 JVM 을 바로 끝낸다](0050-ecs-image-pinning-and-oom-exit.md)
 - [0051 — 서버 기능 플래그는 DB 한 행 + 인스턴스별 1분 캐시로 두고 어드민 화면에서 바꾼다](0051-server-feature-flags.md)
 - [0052 — 1:1·재매칭 방에서는 상대의 문항별 답을 보여 준다 (ADR 0020 갱신)](0052-pair-room-answer-compare.md)
-- [0053 — 시크릿 매칭을 위해 마감 뒤 1:1 응시를 토 20:00까지 받는다](0053-late-one-to-one-submission-for-secret-matching.md)
+- [0053 — 시크릿 매칭을 위해 마감 뒤 1:1 응시를 토 20:00까지 받는다](0053-late-one-to-one-submission-for-secret-matching.md) (일부 → 0061)
 - [0054 — 시크릿 매칭 라운드는 같은 퀴즈셋에 후보를 더하고, 실제 시각 cron 과 셋 잠금으로 돈다](0054-secret-matching-round.md)
 - [0055 — 그룹 완주자의 1:1 응시 시점은 그 주 그룹 상태로 정한다](0055-group-finisher-one-to-one-by-group-response.md)
 - [0056 — 그룹 초대에 응답하지 않으면 마감에 참여로 본다](0056-group-invitation-default-join.md)

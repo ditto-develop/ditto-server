@@ -80,7 +80,7 @@ class SecretMatchingStateControllerTest : ControllerUnitTest() {
                                 fieldWithPath("data.quizSetId").description("이번 주 1:1 퀴즈셋 ID. 기능이 꺼져 있거나 셋이 없으면 null").optional(),
                                 fieldWithPath("data.weekStartedOn").description("판단 기준 운영 주 시작일(월요일)"),
                                 fieldWithPath("data.canTakeQuiz").description(
-                                    "지금 이번 주 1:1 퀴즈를 풀 수 있는지. ELIGIBLE, 그리고 1:1 을 안 푼 채 맞은 ENDED 에서 true. " +
+                                    "시크릿 카드에서 이번 주 1:1 퀴즈 버튼을 띄울지. ELIGIBLE, 그리고 1:1 을 안 푼 채 맞은 ENDED 에서 true. 응답 기간(NONE)엔 false. " +
                                         "false 면 퀴즈 버튼을 감춘다",
                                 ),
                                 fieldWithPath("error").description("에러 정보 (성공 시 null)"),

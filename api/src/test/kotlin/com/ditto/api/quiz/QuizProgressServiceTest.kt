@@ -540,7 +540,7 @@ class QuizProgressServiceTest(
     }
 
     "시크릿 매칭 늦은 응시" - {
-        // 2026-11-16(월) 시작 주. 응답 마감 수 23:59:59, 늦은 응시 마감 토 20:00. 플래그는 켜지 않으면 꺼져 있다.
+        // 2026-11-16(월) 시작 주. 응답 마감 수 23:59:59, 마지막 시크릿 라운드 토 20:00(뒤 완주는 기록에만). 플래그는 켜지 않으면 꺼져 있다.
         val monday = LocalDate.of(2026, 11, 16)
         val responseDeadline = monday.plusDays(2).atTime(23, 59, 59)
         val thursday = monday.plusDays(3).atTime(10, 0)

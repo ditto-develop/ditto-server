@@ -27,7 +27,7 @@ enum class QuizSubmissionWindow {
             if (!lateSubmissionEnabled || quizSet.matchingType != MatchingType.ONE_TO_ONE) return OUTSIDE
 
             val week = quizSet.operationWeek
-            if (now < SecretMatchingSchedule.lateSubmissionClosesAt(week)) return LATE
+            if (now < SecretMatchingSchedule.lastRoundStartsAt(week)) return LATE
             if (now in week.dateTimeRange) return RECORD_ONLY
             return OUTSIDE
         }

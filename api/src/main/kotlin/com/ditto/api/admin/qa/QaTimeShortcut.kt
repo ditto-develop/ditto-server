@@ -49,8 +49,8 @@ enum class QaTimeShortcut(
         SecretMatchingSchedule.roundStartsAt(CandidateOrigin.SECRET_FIRST, week).plusMinutes(JUST_AFTER_MINUTES)
     }),
 
-    LATE_SUBMISSION_CLOSING("늦은 응시 마감 직전", "마감 뒤 제출은 기록에만 남는다, 이때 만든 더미는 2차 대상", { week, _ ->
-        SecretMatchingSchedule.lateSubmissionClosesAt(week).minusMinutes(JUST_BEFORE_MINUTES)
+    LATE_SUBMISSION_CLOSING("시크릿 2차 직전", "이때 완주하면 2차 대상, 20:00 뒤 완주는 기록에만 남음", { week, _ ->
+        SecretMatchingSchedule.lastRoundStartsAt(week).minusMinutes(JUST_BEFORE_MINUTES)
     }),
 
     SECRET_SECOND_ROUND_STARTED("시크릿 2차 직후", MANUAL_ROUND_RUN_NOTE, { week, _ ->

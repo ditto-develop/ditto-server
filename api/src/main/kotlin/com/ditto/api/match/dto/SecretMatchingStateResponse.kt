@@ -12,7 +12,7 @@ data class SecretMatchingStateResponse(
     /** 이번 주 1:1 퀴즈셋. 목~토에는 current-week 목록이 비어 있어 퀴즈로 바로 들어갈 때 쓴다 */
     val quizSetId: Long?,
     val weekStartedOn: LocalDate,
-    /** 지금 이번 주 1:1 퀴즈를 풀 수 있는가. ELIGIBLE, 그리고 안 푼 채 맞은 ENDED(기록에만 남는다)에서 참 */
+    /** 시크릿 카드에서 이번 주 1:1 퀴즈 버튼을 띄울지. ELIGIBLE, 안 푼 채 맞은 ENDED(기록에만 남는다)에서 참. 응답 기간엔 늘 거짓 */
     val canTakeQuiz: Boolean,
 ) {
     companion object {
