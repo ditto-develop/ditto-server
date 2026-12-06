@@ -39,6 +39,7 @@ class SecretMatchingStateControllerTest : ControllerUnitTest() {
             nextRoundAt = LocalDateTime.of(2026, 11, 20, 20, 0),
             quizSetId = 812L,
             weekStartedOn = LocalDate.of(2026, 11, 16),
+            canTakeQuiz = true,
         )
 
         mockMvc.perform(get("/api/v1/matching/secret-state"))
@@ -46,6 +47,7 @@ class SecretMatchingStateControllerTest : ControllerUnitTest() {
             .andExpect(jsonPath("$.success").value(true))
             .andExpect(jsonPath("$.data.state").value("ELIGIBLE"))
             .andExpect(jsonPath("$.data.quizSetId").value(812))
+            .andExpect(jsonPath("$.data.canTakeQuiz").value(true))
             .andDo(
                 document(
                     "secret-matching-state",
@@ -65,7 +67,8 @@ class SecretMatchingStateControllerTest : ControllerUnitTest() {
                                     "- **WAITING**: 늦게 완주해 nextRoundAt 라운드를 기다림 (SM-02)\n" +
                                     "- **AUTO_ENTERED**: 완주했고 아직 성사가 없어 nextRoundAt 라운드에 자동 참여 (SM-03)\n" +
                                     "- **ELIGIBLE**: 1:1 퀴즈를 풀면 시크릿 매칭에 참여 (SM-01). quizSetId 로 퀴즈에 바로 들어간다\n" +
-                                    "- **ENDED**: 토 20:00 라운드까지 끝남 (SM-04). 목요일 정규 후보가 남아 있어도 ENDED\n\n" +
+                                    "- **ENDED**: 토 20:00 라운드까지 끝남 (SM-04). 목요일 정규 후보가 남아 있어도 ENDED. " +
+                                    "1:1 을 안 풀었으면 canTakeQuiz 가 true 이고, 이때 푼 답은 매칭되지 않고 퀴즈 기록에만 남는다\n\n" +
                                     "라운드 cron 은 실제 시각에만 돈다. 시각 오버라이드로 옮겼으면 어드민 [시크릿 매칭 지금 돌리기]를 눌러야 후보가 생긴다.",
                             )
                             .responseFields(
@@ -76,6 +79,10 @@ class SecretMatchingStateControllerTest : ControllerUnitTest() {
                                 ).optional(),
                                 fieldWithPath("data.quizSetId").description("이번 주 1:1 퀴즈셋 ID. 기능이 꺼져 있거나 셋이 없으면 null").optional(),
                                 fieldWithPath("data.weekStartedOn").description("판단 기준 운영 주 시작일(월요일)"),
+                                fieldWithPath("data.canTakeQuiz").description(
+                                    "시크릿 카드에서 이번 주 1:1 퀴즈 버튼을 띄울지. ELIGIBLE, 그리고 1:1 을 안 푼 채 맞은 ENDED 에서 true. 응답 기간(NONE)엔 false. " +
+                                        "false 면 퀴즈 버튼을 감춘다",
+                                ),
                                 fieldWithPath("error").description("에러 정보 (성공 시 null)"),
                             )
                             .build(),

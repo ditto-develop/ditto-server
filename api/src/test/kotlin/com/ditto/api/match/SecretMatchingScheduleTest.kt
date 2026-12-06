@@ -17,7 +17,7 @@ class SecretMatchingScheduleTest : FreeSpec({
     }
 
     "늦은 응시는 2차 라운드 시각에 마감된다" {
-        SecretMatchingSchedule.lateSubmissionClosesAt(week) shouldBe LocalDateTime.of(2026, 11, 21, 20, 0)
+        SecretMatchingSchedule.lastRoundStartsAt(week) shouldBe LocalDateTime.of(2026, 11, 21, 20, 0)
     }
 
     "지금 돌릴 라운드는 시각이 지난 가장 늦은 라운드다" {

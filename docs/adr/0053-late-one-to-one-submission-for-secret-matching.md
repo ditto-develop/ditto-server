@@ -1,6 +1,6 @@
 # ADR 0053 — 시크릿 매칭을 위해 마감 뒤 1:1 응시를 토 20:00까지 받는다
 
-- 상태: Accepted (2026-11-15)
+- 상태: Accepted (2026-11-15), 토 20:00 뒤 거절은 [0061](0061-record-only-one-to-one-quiz-after-last-secret-round.md)로 대체
 - 근거: 기획 IMP-2 시크릿 매칭 v0.1(D-1·D-2), 이슈 #379
 
 ## Context

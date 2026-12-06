@@ -8,7 +8,7 @@ import java.time.LocalTime
 import java.time.temporal.TemporalAdjusters
 
 /**
- * 시크릿 매칭 라운드 시각. 라운드 풀·늦은 응시 마감은 이 시각으로 판단한다.
+ * 시크릿 매칭 라운드 시각. 라운드 풀과 기록용 응시 시작(마지막 라운드 시각)은 이 시각으로 판단한다.
  * cron(`MatchingScheduler.generateSecretRound`)은 이 시각에 맞춰 따로 적혀 있어 바꿀 때 함께 고친다.
  */
 object SecretMatchingSchedule {
@@ -50,6 +50,7 @@ object SecretMatchingSchedule {
             .filter { it > time }
             .minOrNull()
 
-    fun lateSubmissionClosesAt(week: OperationWeek): LocalDateTime =
+    /** 그 주 마지막(2차) 라운드 시각. 이 시각부터 1:1 완주는 라운드에 들지 않고 기록에만 남는다(ADR 0061). */
+    fun lastRoundStartsAt(week: OperationWeek): LocalDateTime =
         roundStartsAt(CandidateOrigin.SECRET_SECOND, week)
 }

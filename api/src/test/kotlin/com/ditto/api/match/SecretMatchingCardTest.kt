@@ -97,9 +97,9 @@ class SecretMatchingCardTest : FreeSpec({
 
     "1:1 을 완주하지 않은 회원" - {
         "목요일부터 토 20:00 전까지 ELIGIBLE 이고 다음 라운드 시각을 준다" {
-            cardOf(facts(thursday)) shouldBe SecretMatchingCard(SecretMatchingState.ELIGIBLE, firstRound)
+            cardOf(facts(thursday)) shouldBe SecretMatchingCard(SecretMatchingState.ELIGIBLE, firstRound, canTakeQuiz = true)
             cardOf(facts(firstRound, oneToOneProgress = inProgress())) shouldBe
-                SecretMatchingCard(SecretMatchingState.ELIGIBLE, secondRound)
+                SecretMatchingCard(SecretMatchingState.ELIGIBLE, secondRound, canTakeQuiz = true)
         }
 
         "후보 그룹을 받지 못했거나 거절한 그룹 완주자는 목요일부터 ELIGIBLE 이다" {
@@ -110,7 +110,7 @@ class SecretMatchingCardTest : FreeSpec({
 
         "성사된 그룹 방을 나왔거나 방이 해체된 그룹 완주자는 ELIGIBLE 이다" {
             cardOf(facts(friday, groupMatchingStatus = GroupMatchingStatus.LEFT_GROUP)) shouldBe
-                SecretMatchingCard(SecretMatchingState.ELIGIBLE, firstRound)
+                SecretMatchingCard(SecretMatchingState.ELIGIBLE, firstRound, canTakeQuiz = true)
         }
 
         "목요일에 기다리던 그룹 완주자도 그룹 응답 마감부터 ELIGIBLE 이다" {
@@ -124,8 +124,14 @@ class SecretMatchingCardTest : FreeSpec({
             }
         }
 
-        "토 20:00 부터 ENDED 다" {
-            cardOf(facts(secondRound)) shouldBe SecretMatchingCard(SecretMatchingState.ENDED, null)
+        "토 20:00 부터 ENDED 이고, 기록에만 남는 퀴즈를 풀 수 있다" {
+            cardOf(facts(secondRound)) shouldBe SecretMatchingCard(SecretMatchingState.ENDED, null, canTakeQuiz = true)
+            cardOf(facts(secondRound, oneToOneProgress = inProgress())).canTakeQuiz shouldBe true
+        }
+
+        "토 20:00 뒤에도 그룹 응답을 기다리는 그룹 완주자는 퀴즈를 풀 수 없어 NONE 이다" {
+            cardOf(facts(secondRound, groupMatchingStatus = GroupMatchingStatus.NOT_RESPONDED)) shouldBe
+                SecretMatchingCard.none()
         }
     }
 
@@ -161,10 +167,16 @@ class SecretMatchingCardTest : FreeSpec({
                 SecretMatchingState.AUTO_ENTERED
         }
 
-        "토 20:00 부터는 목요일 후보가 남아 있어도 ENDED 다" {
+        "토 20:00 부터는 목요일 후보가 남아 있어도 ENDED 이고, 이미 풀었으니 퀴즈를 열지 않는다" {
             val progress = progressCompletedAt(responseDeadline.minusHours(1))
             cardOf(facts(secondRound, oneToOneProgress = progress)) shouldBe
-                SecretMatchingCard(SecretMatchingState.ENDED, null)
+                SecretMatchingCard(SecretMatchingState.ENDED, null, canTakeQuiz = false)
+        }
+
+        "토 20:00 뒤에 완주했으면 ENDED 이고 퀴즈를 다시 열지 않는다" {
+            val progress = progressCompletedAt(secondRound.plusHours(2))
+            cardOf(facts(secondRound.plusHours(3), oneToOneProgress = progress)) shouldBe
+                SecretMatchingCard(SecretMatchingState.ENDED, null, canTakeQuiz = false)
         }
     }
 

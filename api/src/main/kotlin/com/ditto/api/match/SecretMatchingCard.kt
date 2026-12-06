@@ -24,7 +24,7 @@ enum class SecretMatchingState {
     /** SM-06 으로 보낸다 */
     SECRET_RESULT,
 
-    /** SM-04 */
+    /** SM-04. 1:1 을 안 풀었으면 [SecretMatchingCard.canTakeQuiz] 로 기록용 퀴즈를 연다(ADR 0061) */
     ENDED,
 }
 
@@ -43,10 +43,17 @@ data class SecretMatchingFacts(
     val secretCandidateOrigins: Set<CandidateOrigin>,
 )
 
-/** 홈 시크릿 매칭 카드와 FE 가 "금/토요일" 문구를 고를 다음 라운드 시각. */
+/**
+ * 홈 시크릿 매칭 카드와 FE 가 "금/토요일" 문구를 고를 다음 라운드 시각.
+ *
+ * [canTakeQuiz] 는 이 카드에서 이번 주 1:1 퀴즈 버튼을 띄울지다. ELIGIBLE 이거나, 안 푼 채 ENDED 가 됐을 때만 참이다
+ * (응답 기간에는 카드가 NONE 이라 늘 거짓이다).
+ * ENDED 뒤에 푼 답은 남은 라운드가 없어 매칭되지 않고 퀴즈 기록에만 남는다(ADR 0061).
+ */
 data class SecretMatchingCard(
     val state: SecretMatchingState,
     val nextRoundAt: LocalDateTime?,
+    val canTakeQuiz: Boolean = false,
 ) {
     companion object {
         // 조건이 겹치므로 위에서부터 빠져나가는 순서가 곧 규칙이다.
@@ -81,11 +88,13 @@ data class SecretMatchingCard(
 
         private fun unfinishedCard(facts: SecretMatchingFacts): SecretMatchingCard {
             if (!facts.canTakeOneToOne()) return none()
-            if (facts.isBeforeLastRound()) return facts.cardWithNextRound(SecretMatchingState.ELIGIBLE)
-            return ended()
+            if (facts.isBeforeLastRound()) {
+                return facts.cardWithNextRound(SecretMatchingState.ELIGIBLE).copy(canTakeQuiz = true)
+            }
+            return ended(canTakeQuiz = true)
         }
 
-        private fun ended() = SecretMatchingCard(SecretMatchingState.ENDED, null)
+        private fun ended(canTakeQuiz: Boolean = false) = SecretMatchingCard(SecretMatchingState.ENDED, null, canTakeQuiz)
 
         // 성사 방이 끝난 사람은 끝나기 전 라운드의 후보와 다시 성사될 수 없어서 그 후보는 세지 않는다.
         private fun SecretMatchingFacts.hasSecretCandidatesToMatch(): Boolean =
@@ -103,7 +112,7 @@ data class SecretMatchingCard(
             groupMatchingStatus?.canTakeOneToOne(week, now) ?: true
 
         private fun SecretMatchingFacts.isBeforeLastRound(): Boolean =
-            now < SecretMatchingSchedule.lateSubmissionClosesAt(week)
+            now < SecretMatchingSchedule.lastRoundStartsAt(week)
 
         private fun SecretMatchingFacts.cardWithNextRound(state: SecretMatchingState) =
             SecretMatchingCard(state, SecretMatchingSchedule.nextRoundAfter(week, now))
