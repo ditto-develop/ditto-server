@@ -31,6 +31,7 @@ import com.ditto.domain.review.entity.ReviewAnswerContent
 import com.ditto.domain.review.repository.MemberReviewRepository
 import com.ditto.domain.review.repository.ReviewAnswerRepository
 import io.kotest.assertions.throwables.shouldThrow
+import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.shouldBe
 import java.time.LocalDateTime
 import javax.sql.DataSource
@@ -252,7 +253,7 @@ class PeerProfileServiceTest(
             result.totalCount shouldBe 3
             result.averageScore shouldBe 4.0
             result.noShowCount shouldBe 1
-            result.ratings.size shouldBe 3
+            result.ratings.map { it.comment } shouldContainExactlyInAnyOrder listOf("대화가 즐거웠어요", "시간 약속을 잘 지켜요")
         }
 
         "성사 전 후보는 평균 점수와 건수까지만 본다 — 코멘트·노쇼는 가린다" {

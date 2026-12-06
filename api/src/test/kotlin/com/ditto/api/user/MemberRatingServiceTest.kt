@@ -50,6 +50,17 @@ class MemberRatingServiceTest(
         }
     }
 
+    fun receiveRating(reviewedMemberId: Long, rating: Int, comment: String?, answeredAt: LocalDateTime) {
+        val review = memberReviewRepository.save(
+            MemberReviewFixture.create(authorMemberId = saveMemberId(), chatRoomId = saveRoomId()),
+        )
+        val answer = reviewAnswerRepository.save(
+            ReviewAnswerFixture.pending(memberReviewId = review.id, reviewedMemberId = reviewedMemberId),
+        )
+        answer.answer(ReviewAnswerContent.of(MeetingStatus.MET, rating, comment), answeredAt)
+        reviewAnswerRepository.save(answer)
+    }
+
     "평균 별점 반올림" - {
         "3.666…은 3.7로 올린다" {
             val memberId = saveMemberId()
@@ -78,6 +89,19 @@ class MemberRatingServiceTest(
 
             memberRatingService.findPublicAverageScore(memberId) shouldBe 3.7
         }
+    }
+
+    "코멘트는 코멘트가 있는 평가만 최신순으로 최대 3개 내려준다" {
+        val memberId = saveMemberId()
+        val base = LocalDateTime.of(2026, 12, 1, 12, 0)
+        listOf("첫째", null, "둘째", "  ", "셋째", "넷째").forEachIndexed { day, comment ->
+            receiveRating(memberId, rating = 4, comment = comment, answeredAt = base.plusDays(day.toLong()))
+        }
+
+        val ratings = memberRatingService.getRatings(memberId)
+
+        ratings.totalCount shouldBe 6
+        ratings.ratings.map { it.comment } shouldBe listOf("넷째", "셋째", "둘째")
     }
 
     "아직 열린 방에서 나간 사람이 먼저 쓴 평가는 방이 끝날 때까지 세지 않는다" {

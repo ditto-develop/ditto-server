@@ -40,13 +40,13 @@ class MemberRatingService(
             totalCount = totalCount,
             publicThreshold = PUBLIC_THRESHOLD,
             noShowCount = received.count { it.meetingStatus == MeetingStatus.NO_SHOW }.toLong(),
-            ratings = received.map { answer ->
-                MyRatingItem(
-                    comment = answer.comment,
-                    // 확정 평가만 조회했으므로 answeredAt은 항상 존재한다.
-                    createdAt = answer.answeredAt!!,
-                )
-            },
+            // 화면은 코멘트를 최신순 최대 3개만 보여 준다. 나머지 코멘트는 내려보내지 않는다(조회가 최신순이다).
+            ratings = received
+                .mapNotNull { answer ->
+                    // 확정 평가만 조회했으므로 answeredAt은 항상 존재한다. 공백 코멘트는 저장 때 null 로 정규화된다.
+                    answer.comment?.let { MyRatingItem(comment = it, createdAt = answer.answeredAt!!) }
+                }
+                .take(VISIBLE_COMMENT_COUNT),
         )
     }
 
@@ -74,5 +74,8 @@ class MemberRatingService(
     companion object {
         /** 받은 평가 공개 기준 — 3건 미만이면 "평가가 충분하지 않아요"를 노출한다. */
         const val PUBLIC_THRESHOLD = 3
+
+        /** 받은 평가 카드에 보이는 코멘트 수 — 최신순 */
+        const val VISIBLE_COMMENT_COUNT = 3
     }
 }

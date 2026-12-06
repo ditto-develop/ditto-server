@@ -13,7 +13,7 @@ import java.time.LocalDateTime
  * 단언하는 셈이라, 비공개와 실제 0건을 구분할 수 있게 null 로 비운다.
  *
  * 평균 별점은 서버에서 소수 1자리로 반올림해 내린다.
- * 별 아이콘 개수(.5 이상 올림)·코멘트 3개 노출·`(전체 − 3)` 표기는 FE가 처리한다.
+ * [ratings]는 코멘트가 있는 평가만 최신순 최대 3건이다. 별 아이콘 개수(.5 이상 올림)·`(전체 − 3)` 표기는 FE가 처리한다.
  */
 data class MyRatingsResponse(
     val averageScore: Double,
@@ -24,6 +24,6 @@ data class MyRatingsResponse(
 )
 
 data class MyRatingItem(
-    val comment: String?,
+    val comment: String,
     val createdAt: LocalDateTime,
 )
