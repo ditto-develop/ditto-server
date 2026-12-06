@@ -24,6 +24,6 @@ data class MyRatingsResponse(
 )
 
 data class MyRatingItem(
-    val comment: String?,
+    val comment: String,
     val createdAt: LocalDateTime,
 )

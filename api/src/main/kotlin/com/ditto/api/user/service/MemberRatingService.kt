@@ -42,15 +42,11 @@ class MemberRatingService(
             noShowCount = received.count { it.meetingStatus == MeetingStatus.NO_SHOW }.toLong(),
             // 화면은 코멘트를 최신순 최대 3개만 보여 준다. 나머지 코멘트는 내려보내지 않는다(조회가 최신순이다).
             ratings = received
-                .filter { !it.comment.isNullOrBlank() }
-                .take(VISIBLE_COMMENT_COUNT)
-                .map { answer ->
-                    MyRatingItem(
-                        comment = answer.comment,
-                        // 확정 평가만 조회했으므로 answeredAt은 항상 존재한다.
-                        createdAt = answer.answeredAt!!,
-                    )
-                },
+                .mapNotNull { answer ->
+                    // 확정 평가만 조회했으므로 answeredAt은 항상 존재한다. 공백 코멘트는 저장 때 null 로 정규화된다.
+                    answer.comment?.let { MyRatingItem(comment = it, createdAt = answer.answeredAt!!) }
+                }
+                .take(VISIBLE_COMMENT_COUNT),
         )
     }
 

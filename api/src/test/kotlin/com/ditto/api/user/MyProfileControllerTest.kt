@@ -393,7 +393,7 @@ class MyProfileControllerTest : RestDocsTest() {
                                 fieldWithPath("data.publicThreshold").description("공개 기준 건수 (3)"),
                                 fieldWithPath("data.noShowCount").description("노쇼 평가를 받은 횟수 (비공개 시 0)"),
                                 fieldWithPath("data.ratings").description("코멘트가 있는 평가 최신순 최대 3건 (비공개 시 빈 배열)"),
-                                fieldWithPath("data.ratings[].comment").description("한줄 코멘트").optional(),
+                                fieldWithPath("data.ratings[].comment").description("한줄 코멘트"),
                                 fieldWithPath("data.ratings[].createdAt").description("평가 확정 일시"),
                                 fieldWithPath("error").description("에러 정보 (성공 시 null)"),
                             )
