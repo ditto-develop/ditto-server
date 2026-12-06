@@ -198,8 +198,7 @@ class QuizProgressService(
 
     private fun validateSubmissionWindow(quizSet: QuizSet, now: LocalDateTime) {
         when (QuizSubmissionWindow.of(quizSet, now, lateSubmissionEnabled = true)) {
-            QuizSubmissionWindow.LATE -> return
-            QuizSubmissionWindow.LATE_CLOSED -> throw WarnException(ErrorCode.QUIZ_SECRET_MATCHING_CLOSED)
+            QuizSubmissionWindow.LATE, QuizSubmissionWindow.RECORD_ONLY -> return
             // 기간 밖이면 기존과 같은 오류 코드가 나가도록 기존 검사를 그대로 탄다.
             QuizSubmissionWindow.REGULAR, QuizSubmissionWindow.OUTSIDE -> {
                 validateAvailableDay(now)
@@ -211,8 +210,7 @@ class QuizProgressService(
     private fun validateViewableQuizSet(quizSet: QuizSet, now: LocalDateTime) {
         val lateSubmissionEnabled = featureFlags.isEnabled(FeatureFlagKey.SECRET_MATCHING)
         when (QuizSubmissionWindow.of(quizSet, now, lateSubmissionEnabled)) {
-            QuizSubmissionWindow.LATE -> return
-            QuizSubmissionWindow.LATE_CLOSED -> throw WarnException(ErrorCode.QUIZ_SECRET_MATCHING_CLOSED)
+            QuizSubmissionWindow.LATE, QuizSubmissionWindow.RECORD_ONLY -> return
             QuizSubmissionWindow.REGULAR, QuizSubmissionWindow.OUTSIDE -> validateActiveQuizSet(quizSet, now)
         }
     }

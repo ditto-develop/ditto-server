@@ -56,6 +56,7 @@
 - [0058 — 재매칭 대화방은 월~수에 연다](0058-rematch-chat-opens-on-weekdays.md)
 - [0059 — 성사 방이 끝난 사람은 그 뒤 시크릿 라운드에 다시 넣는다](0059-secret-round-after-chat-room-ended.md)
 - [0060 — refresh 회전 전 토큰은 새 토큰이 처음 쓰일 때까지 받아 준다](0060-refresh-token-rotation-until-successor-used.md)
+- [0061 — 마지막 시크릿 라운드 뒤에도 1:1 퀴즈를 받아 기록에만 남긴다](0061-record-only-one-to-one-quiz-after-last-secret-round.md)
 
 ## 언제 ADR을 쓰는가
 

@@ -36,9 +36,9 @@ class QuizSubmissionWindowTest : FreeSpec({
             windowAt(saturdayRound.minusSeconds(1)) shouldBe QuizSubmissionWindow.LATE
         }
 
-        "토 20:00 부터 일요일 끝까지 늦은 응시가 마감된다" {
-            windowAt(saturdayRound) shouldBe QuizSubmissionWindow.LATE_CLOSED
-            windowAt(monday.plusDays(6).atTime(23, 59, 59)) shouldBe QuizSubmissionWindow.LATE_CLOSED
+        "토 20:00 부터 일요일 끝까지는 기록에만 남는 응시다" {
+            windowAt(saturdayRound) shouldBe QuizSubmissionWindow.RECORD_ONLY
+            windowAt(monday.plusDays(6).atTime(23, 59, 59)) shouldBe QuizSubmissionWindow.RECORD_ONLY
         }
 
         "다음 주 월요일과 시작 전은 응시 기간이 아니다" {

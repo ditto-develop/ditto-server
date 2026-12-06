@@ -586,19 +586,29 @@ class QuizProgressServiceTest(
             progress.isCompletedOnTime(responseDeadline) shouldBe false
         }
 
-        "토 20:00 부터는 4007 로 거절하고 그 답은 저장하지 않는다. 그 전에 낸 답은 남는다" {
+        "토 20:00 부터 일요일까지도 1:1 을 이어 풀어 완주할 수 있고, 늦은 완주로 남는다" {
             enableSecretMatching()
             val memberId = setupMember()
             val (quizSetId, quizzes) = setupWeekQuizSet(MatchingType.ONE_TO_ONE, quizCount = 2)
+            val sundayNight = monday.plusDays(6).atTime(23, 59, 59)
             submitAt(memberId, quizzes[0], saturdayRound.minusMinutes(10))
 
-            val exception = shouldThrow<WarnException> { submitAt(memberId, quizzes[1], saturdayRound) }
+            submitAt(memberId, quizzes[1], sundayNight)
 
-            exception.errorCode shouldBe ErrorCode.QUIZ_SECRET_MATCHING_CLOSED
-            quizAnswerRepository.findByMemberIdAndQuizId(memberId, quizzes[1].quizId) shouldBe null
-            quizAnswerRepository.findByMemberIdAndQuizId(memberId, quizzes[0].quizId) shouldNotBe null
-            quizProgressRepository.findByMemberIdAndQuizSetId(memberId, quizSetId)!!.status shouldBe
-                QuizProgressStatus.IN_PROGRESS
+            val progress = quizProgressRepository.findByMemberIdAndQuizSetId(memberId, quizSetId)!!
+            progress.status shouldBe QuizProgressStatus.COMPLETED
+            progress.completedAt shouldBe sundayNight
+            progress.isCompletedLate(responseDeadline) shouldBe true
+        }
+
+        "다음 주 월요일부터는 지난 주 1:1 셋에 답을 내지 못한다" {
+            enableSecretMatching()
+            val memberId = setupMember()
+            val (_, quizzes) = setupWeekQuizSet(MatchingType.ONE_TO_ONE)
+
+            val exception = shouldThrow<ErrorException> { submitAt(memberId, quizzes[0], monday.plusWeeks(1).atTime(10, 0)) }
+
+            exception.errorCode shouldBe ErrorCode.QUIZ_NOT_IN_ACTIVE_SET
         }
 
         "꺼져 있으면 목요일 제출은 지금처럼 참여 불가 요일이다" {
@@ -629,16 +639,12 @@ class QuizProgressServiceTest(
             quizProgressService.getQuizSetWithProgress(memberId, quizSetId, thursday).totalCount shouldBe 1
         }
 
-        "켜져 있어도 토 20:00 부터는 문항 조회를 4007 로 거절한다" {
+        "켜져 있으면 토 20:00 부터 일요일까지도 1:1 셋 문항이 조회된다" {
             enableSecretMatching()
             val memberId = setupMember()
             val (quizSetId, _) = setupWeekQuizSet(MatchingType.ONE_TO_ONE)
 
-            val exception = shouldThrow<WarnException> {
-                quizProgressService.getQuizSetWithProgress(memberId, quizSetId, saturdayRound)
-            }
-
-            exception.errorCode shouldBe ErrorCode.QUIZ_SECRET_MATCHING_CLOSED
+            quizProgressService.getQuizSetWithProgress(memberId, quizSetId, saturdayRound).totalCount shouldBe 1
         }
 
         "꺼져 있으면 목요일 문항 조회는 지금처럼 활성 셋이 아니다" {
