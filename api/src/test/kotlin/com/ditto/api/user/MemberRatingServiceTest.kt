@@ -37,7 +37,12 @@ class MemberRatingServiceTest(
         return chatRoomRepository.save(room).id
     }
 
-    fun receiveRatings(reviewedMemberId: Long, vararg ratings: Int, chatRoomId: Long = saveRoomId()) {
+    fun receiveRatings(
+        reviewedMemberId: Long,
+        vararg ratings: Int,
+        chatRoomId: Long = saveRoomId(),
+        meetingStatus: MeetingStatus = MeetingStatus.MET,
+    ) {
         ratings.forEach { rating ->
             val review = memberReviewRepository.save(
                 MemberReviewFixture.create(authorMemberId = saveMemberId(), chatRoomId = chatRoomId),
@@ -45,7 +50,7 @@ class MemberRatingServiceTest(
             val answer = reviewAnswerRepository.save(
                 ReviewAnswerFixture.pending(memberReviewId = review.id, reviewedMemberId = reviewedMemberId),
             )
-            answer.answer(ReviewAnswerContent.of(MeetingStatus.MET, rating, null), LocalDateTime.now())
+            answer.answer(ReviewAnswerContent.of(meetingStatus, rating, null), LocalDateTime.now())
             reviewAnswerRepository.save(answer)
         }
     }
@@ -102,6 +107,14 @@ class MemberRatingServiceTest(
 
         ratings.totalCount shouldBe 6
         ratings.ratings.map { it.comment } shouldBe listOf("넷째", "셋째", "둘째")
+    }
+
+    "답장이 없었어요는 노쇼로 세지 않는다" {
+        val memberId = saveMemberId()
+        receiveRatings(memberId, 3, 3, meetingStatus = MeetingStatus.NO_REPLY)
+        receiveRatings(memberId, 3, meetingStatus = MeetingStatus.NO_SHOW)
+
+        memberRatingService.getRatings(memberId).noShowCount shouldBe 1
     }
 
     "아직 열린 방에서 나간 사람이 먼저 쓴 평가는 방이 끝날 때까지 세지 않는다" {
