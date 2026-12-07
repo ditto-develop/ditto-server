@@ -50,7 +50,7 @@ class ReviewAnswer private constructor(
     val reviewedMemberId: Long,
 ) : BaseEntity() {
 
-    @Comment("오프라인 만남 성사 여부 (미응답이면 NULL)")
+    @Comment("평가 1번 문항(많이 친해졌나요?) 답 (미응답이면 NULL)")
     @Enumerated(EnumType.STRING)
     @Column(name = "meeting_status", length = 30)
     var meetingStatus: MeetingStatus? = null

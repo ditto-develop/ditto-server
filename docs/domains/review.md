@@ -6,7 +6,7 @@
 ## 용어
 
 - `MemberReview`(진행 단위 — 한 회원 × 한 채팅 종료 건), `ReviewAnswer`(그 안의 평가 대상 한 명에 대한 응답).
-- `ReviewProgressStatus`(진행 상태 — `NOT_STARTED`/`IN_PROGRESS`/`COMPLETED`), `MeetingStatus`(오프라인 만남 성사 여부 enum — `Gender`처럼 enum 이름을 그대로 주고받는다).
+- `ReviewProgressStatus`(진행 상태 — `NOT_STARTED`/`IN_PROGRESS`/`COMPLETED`), `MeetingStatus`(평가 1번 문항 "많이 친해졌나요?"의 답 enum. 이름은 오프라인 만남 문항 시절 그대로이고, API 필드 `meetingStatus`·DB 컬럼 `meeting_status`와 맞춰 바꾸지 않는다. `Gender`처럼 enum 이름을 그대로 주고받는다).
 - `EndedChatRoom`(채팅 종료 트랙이 넘기는 입력 계약 — `api/review/dto/`).
 - `EndedChatReviewOpener`(끝난 채팅으로 평가를 여는 어댑터 — `api/review/service/`).
 - `RematchPairCreator`(그룹 종료 시 참여자 쌍을 만드는 협력자 — 같은 패키지).
@@ -45,7 +45,7 @@
 - 미완료 목록 정렬은 `availableAt` 오래된 순이며, 같은 주의 채팅들이 같은 시각에 닫혀 값이 겹칠 수 있어 `id`로 순서를 고정한다.
 - "미완료"는 `COMPLETED가 아님`이며, 이 판정은 조회 쿼리(`findPendingByAuthorOldestFirst`·리마인드용 `findPendingAvailableBetween`)에만 둔다 — 서비스나 호출부에서 상태를 나열하지 않는다.
 - **평가에는 마감이 없다.** 월요일의 평가 리마인드(`REVIEW_REMINDER`, [notification](notification.md))는 최근 7일 안에 열린 미완료 평가에 한 번 독촉할 뿐이고 제출은 계속 열려 있다.
-- `MeetingStatus.NO_SHOW`는 노쇼 **신호**로만 보존한다 — 이 값 하나로 제재를 집행하지 않고, 운영자가 확정한 사건만 누적 대상이 된다.
+- 오프라인 만남을 유도하지 않기로 해서(#413) 평가 화면은 `MET`·`CONTACT_EXCHANGED`·`CHAT_ONLY`·`NO_REPLY`만 보낸다. `APPOINTMENT_MADE`·`NO_SHOW`는 쌓인 응답이 있어 enum에 남기고, 서버도 계속 받는다. `NO_SHOW`는 노쇼 신호일 뿐이고 이 값 하나로 제재하지 않는다. 운영자가 확정한 사건만 누적 대상이다. `NO_REPLY`는 노쇼가 아니라 `noShowCount`에 넣지 않으므로, 새 평가 화면에서는 `noShowCount`가 늘지 않는다. 그래서 FE는 프로필 노쇼 표시를 숨긴다(ditto-fe#52). 어드민 통계·QA 화면에는 옛 두 값이 "(옛 문항)"으로 보인다.
 
 ## 채팅 종료 연동
 

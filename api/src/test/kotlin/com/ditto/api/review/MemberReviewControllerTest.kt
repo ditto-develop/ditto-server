@@ -125,7 +125,10 @@ class MemberReviewControllerTest : ControllerUnitTest() {
                                 fieldWithPath("data[].targets[].profileImageUrl")
                                     .description("대상 프로필 이미지").optional(),
                                 fieldWithPath("data[].targets[].meetingStatus")
-                                    .description("내가 고른 만남 상태 (MET, APPOINTMENT_MADE, CHAT_ONLY, NO_SHOW). 미제출이면 null")
+                                    .description(
+                                        "내가 고른 1번 문항 답 (MET, CONTACT_EXCHANGED, CHAT_ONLY, NO_REPLY). " +
+                                            "예전 응답이면 APPOINTMENT_MADE, NO_SHOW도 온다. 미제출이면 null",
+                                    )
                                     .optional(),
                                 fieldWithPath("data[].targets[].rating")
                                     .description("내가 준 별점 1~5. 미제출이면 null").optional(),
@@ -151,7 +154,7 @@ class MemberReviewControllerTest : ControllerUnitTest() {
     @DisplayName("대상 한 명에 대한 평가를 제출한다")
     fun submitAnswer() {
         val request = ReviewAnswerSubmitRequest(
-            meetingStatus = MeetingStatus.CHAT_ONLY,
+            meetingStatus = MeetingStatus.NO_REPLY,
             rating = 4,
             comment = "친절하고 재밌어요",
             wantsOneToOneRematch = true,
@@ -199,7 +202,7 @@ class MemberReviewControllerTest : ControllerUnitTest() {
                             )
                             .requestFields(
                                 fieldWithPath("meetingStatus")
-                                    .description("만남 상태 (MET, APPOINTMENT_MADE, CHAT_ONLY, NO_SHOW)"),
+                                    .description("1번 문항 답 (MET, CONTACT_EXCHANGED, CHAT_ONLY, NO_REPLY)"),
                                 fieldWithPath("rating").description("별점 1~5 정수"),
                                 fieldWithPath("comment")
                                     .description("한줄 코멘트. 최대 50자, 공백만 보내면 미입력 처리").optional(),
