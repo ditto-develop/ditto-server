@@ -249,7 +249,7 @@
                                         <form class="qa-review-form" method="post" data-qa-async th:unless="${target.answered}"
                                               th:id="|qa-review-form-${review.reviewId}-${target.member.id}|"
                                               th:action="@{/admin/qa/dummies/{dummyId}/rooms/{roomId}/reviews/{reviewId}/targets/{targetId}(dummyId=${review.author.id},roomId=${room.roomId},reviewId=${review.reviewId},targetId=${target.member.id})}">
-                                            <select name="meetingStatus" aria-label="만남 상태">
+                                            <select name="meetingStatus" aria-label="친해진 정도">
                                                 <option th:each="meetingStatus : ${meetingStatuses}" th:value="${meetingStatus.name()}"
                                                         th:text="${meetingStatus.description}">만났어요</option>
                                             </select>

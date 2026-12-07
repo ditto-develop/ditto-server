@@ -661,7 +661,7 @@
 
     const renderMemberReviewAnswers = (reviewAnswerCounts, meetingStatusLabels, ratingScores) => {
         const answerTitle = `응답 ${countText(StatsCalc.sumCounts(reviewAnswerCounts), '건')}`;
-        byId('memberReviewMeetingStatusTitle').textContent = `만남 상태 · ${answerTitle}`;
+        byId('memberReviewMeetingStatusTitle').textContent = `친해진 정도 · ${answerTitle}`;
         byId('memberReviewRatingTitle').textContent = `별점 · ${answerTitle}`;
         const shareOptions = { className: 'share-row wide-label-row', unit: '건' };
         fillShares(

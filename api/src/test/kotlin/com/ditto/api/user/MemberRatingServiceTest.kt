@@ -109,7 +109,7 @@ class MemberRatingServiceTest(
         ratings.ratings.map { it.comment } shouldBe listOf("넷째", "셋째", "둘째")
     }
 
-    "답장이 없었어요는 노쇼로 세지 않는다" {
+    "답장 없음은 노쇼 횟수에 넣지 않는다" {
         val memberId = saveMemberId()
         receiveRatings(memberId, 3, 3, meetingStatus = MeetingStatus.NO_REPLY)
         receiveRatings(memberId, 3, meetingStatus = MeetingStatus.NO_SHOW)

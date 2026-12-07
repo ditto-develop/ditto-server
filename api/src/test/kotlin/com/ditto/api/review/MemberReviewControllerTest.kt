@@ -126,8 +126,8 @@ class MemberReviewControllerTest : ControllerUnitTest() {
                                     .description("대상 프로필 이미지").optional(),
                                 fieldWithPath("data[].targets[].meetingStatus")
                                     .description(
-                                        "내가 고른 만남 상태 (MET, CONTACT_EXCHANGED, CHAT_ONLY, NO_REPLY. " +
-                                            "예전 응답은 APPOINTMENT_MADE, NO_SHOW). 미제출이면 null",
+                                        "내가 고른 1번 문항 답 (MET, CONTACT_EXCHANGED, CHAT_ONLY, NO_REPLY). " +
+                                            "예전 응답이면 APPOINTMENT_MADE, NO_SHOW도 온다. 미제출이면 null",
                                     )
                                     .optional(),
                                 fieldWithPath("data[].targets[].rating")
@@ -202,7 +202,7 @@ class MemberReviewControllerTest : ControllerUnitTest() {
                             )
                             .requestFields(
                                 fieldWithPath("meetingStatus")
-                                    .description("만남 상태 (MET, CONTACT_EXCHANGED, CHAT_ONLY, NO_REPLY)"),
+                                    .description("1번 문항 답 (MET, CONTACT_EXCHANGED, CHAT_ONLY, NO_REPLY)"),
                                 fieldWithPath("rating").description("별점 1~5 정수"),
                                 fieldWithPath("comment")
                                     .description("한줄 코멘트. 최대 50자, 공백만 보내면 미입력 처리").optional(),
