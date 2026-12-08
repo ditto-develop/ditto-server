@@ -3,7 +3,6 @@ package com.ditto.api.match.service
 import com.ditto.api.match.SecretMatchingCard
 import com.ditto.api.match.SecretMatchingFacts
 import com.ditto.api.match.dto.SecretMatchingStateResponse
-import com.ditto.api.system.featureflag.FeatureFlags
 import com.ditto.domain.match.entity.CandidateOrigin
 import com.ditto.domain.match.repository.MatchCandidateRepository
 import com.ditto.domain.quiz.entity.MatchingType
@@ -12,7 +11,6 @@ import com.ditto.domain.quiz.repository.QuizProgressRepository
 import com.ditto.domain.quiz.repository.QuizSetRepository
 import com.ditto.domain.sanction.repository.SanctionRepository
 import com.ditto.domain.system.OperationWeek
-import com.ditto.domain.system.entity.FeatureFlagKey
 import io.github.oshai.kotlinlogging.KotlinLogging
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -23,7 +21,6 @@ private val log = KotlinLogging.logger {}
 @Service
 @Transactional(readOnly = true)
 class SecretMatchingStateService(
-    private val featureFlags: FeatureFlags,
     private val quizSetRepository: QuizSetRepository,
     private val quizProgressRepository: QuizProgressRepository,
     private val oneToOneMatchStateReader: OneToOneMatchStateReader,
@@ -34,7 +31,6 @@ class SecretMatchingStateService(
 
     fun getSecretMatchingState(memberId: Long, now: LocalDateTime): SecretMatchingStateResponse {
         val week = OperationWeek.containing(now.toLocalDate())
-        if (!featureFlags.isEnabled(FeatureFlagKey.SECRET_MATCHING)) return SecretMatchingStateResponse.none(week)
         val quizSet = findActiveOneToOneQuizSet(week) ?: return SecretMatchingStateResponse.none(week)
 
         val facts = collectFacts(memberId, now, week, quizSet)

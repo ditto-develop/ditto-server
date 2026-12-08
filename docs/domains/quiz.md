@@ -26,7 +26,7 @@
   - 매칭 여부 검사와 삭제 사이에 잠금이 없다. 목 00:01 매칭 배치가 커밋하기 직전에 지우면 지워진 셋으로 후보가 남을 수 있지만, 배치가 도는 짧은 순간에 어드민이 지워야만 생겨 감수한다.
   - QA 도구 스위치(`ADMIN_QA_TOOLS_ENABLED`)가 켜져 있으면 어드민이 셋의 매칭 기록을 지우고 다시 매칭하거나(매칭 기록 초기화), 셋까지 지울 수 있다(강제 삭제). 답·진행도 셋 전체(매칭 기록 포함)나, 매칭 전 셋이면 회원 한 명 단위로 지울 수 있다(답·진행 초기화). 두 초기화 모두 이번 운영 주 셋만 된다. 실회원끼리 열린 방·평가도 지워진다. 배경: [ADR 0039](../adr/0039-admin-qa-tools-env-switch.md).
 - **한 주에는 1:1·그룹 중 한 유형만 푼다.** 같은 주 다른 활성 셋을 완주했으면 답 제출을 `QUIZ_OTHER_TYPE_ALREADY_COMPLETED`로 거부한다. 풀다 말았으면 막지 않고, 이 유형에 답하는 순간 풀던 유형의 답·진행을 지운다. 회원이 유형을 바꾸려고 reset 을 찾아야 한다는 걸 알기 어려워서다. 따라서 응답 기간(월~수)의 진행 기록은 하나뿐이라 `quiz-progress/current`는 둘 이상이면 오류로 본다(아래 예외는 목요일부터라 여기 걸리지 않는다). 이 검사가 없던 10/26 주에 둘 다 완주한 회원이 생겼다(#356).
-  - **예외(시크릿 매칭, `SECRET_MATCHING` 플래그)**: 그룹을 완주했어도 응답 마감 뒤에는 그 주 그룹 상태에 따라 1:1 을 풀 수 있고 그룹 답은 남는다. 그래서 목요일부터는 한 회원이 같은 주에 두 유형을 완주할 수 있다([ADR 0053](../adr/0053-late-one-to-one-submission-for-secret-matching.md), [ADR 0055](../adr/0055-group-finisher-one-to-one-by-group-response.md)). 판단은 `GroupMatchingStatus.canTakeOneToOne` 한 곳이다.
+  - **예외(시크릿 매칭)**: 그룹을 완주했어도 응답 마감 뒤에는 그 주 그룹 상태에 따라 1:1 을 풀 수 있고 그룹 답은 남는다. 그래서 목요일부터는 한 회원이 같은 주에 두 유형을 완주할 수 있다([ADR 0053](../adr/0053-late-one-to-one-submission-for-secret-matching.md), [ADR 0055](../adr/0055-group-finisher-one-to-one-by-group-response.md)). 판단은 `GroupMatchingStatus.canTakeOneToOne` 한 곳이다.
     - 셋에 후보 그룹은 있는데 내 그룹이 없거나(`NOT_INVITED`), 초대를 모두 거절했으면(`DECLINED`) 바로 풀 수 있다.
     - 셋에 후보 그룹이 하나도 없거나(`NO_CANDIDATE_GROUPS`, 배치 전 또는 셋 전체 0그룹), 수락하고 성사를 기다리면(`WAITING_FOR_GROUP`) 그룹 응답 마감(금 00:00)부터 풀 수 있다.
     - 아직 응답 전이면(`NOT_RESPONDED`) 마감 뒤에도 풀 수 없다. 금 00:00 뒤 1분 안에 참여로 바뀌어 그룹이 성사되면 `JOINED_GROUP`, 인원이 모자라면 `WAITING_FOR_GROUP`이 된다. 그룹 방이 이미 끝났으면 거절(`DECLINED`)로 바뀌어 바로 풀 수 있다([ADR 0056](../adr/0056-group-invitation-default-join.md)).
@@ -36,7 +36,7 @@
   - 다른 유형은 제출한 셋과 같은 주차(`weekStartedOn`)의 활성 셋에서 찾는다. 응답 기간으로 찾으면 늦은 응시(목~토)에는 다른 유형을 못 찾는다.
   - 실수로 다른 유형에 답해도 풀던 답이 지워진다. 확인은 FE 몫이다.
   - 활성 셋만 보므로 응답 기간 중에 셋을 껐다 켜면 빠져나갈 수 있다. 그런 운영이 드물어 막지 않는다. 두 셋 첫 답을 동시에 보내는 경합도 잠금 없이 감수한다.
-- **늦은 응시(시크릿 매칭, `SECRET_MATCHING` 플래그)**: 이번 주 활성 1:1 셋은 응답 마감 뒤부터 그 주 일요일까지 답 제출(`POST /quiz-progress/answers`)과 문항 조회(`GET /quiz-progress/quiz-sets/{id}`)를 받는다. 토 20:00 전 완주는 시크릿 라운드에 들고, 그 뒤 완주는 매칭 없이 퀴즈 기록에만 남는다. 배경·순서는 ADR 0053·0061. 플래그가 켜졌을 때 운영(월~수 요일 설정) 기준 응답:
+- **늦은 응시(시크릿 매칭)**: 이번 주 활성 1:1 셋은 응답 마감 뒤부터 그 주 일요일까지 답 제출(`POST /quiz-progress/answers`)과 문항 조회(`GET /quiz-progress/quiz-sets/{id}`)를 받는다. 토 20:00 전 완주는 시크릿 라운드에 들고, 그 뒤 완주는 매칭 없이 퀴즈 기록에만 남는다. 배경·순서는 ADR 0053·0061. 운영(월~수 요일 설정) 기준 응답:
 
   | 시각 | 1:1 셋 | 그룹 셋 |
   |---|---|---|
@@ -44,7 +44,7 @@
   | 목 00:00 ~ 토 19:59:59 | 받음 | 제출 4004, 조회 4001 |
   | 토 20:00 ~ 일 23:59:59 | 받음, 매칭 없이 기록에만 남음 | 제출 4004, 조회 4001 |
 
-  - 로컬 재현: `ADMIN_QA_TOOLS_ENABLED=true ./gradlew :api:bootRun --args='--ditto.quiz.available-days=MONDAY,TUESDAY,WEDNESDAY'`로 띄우고 `/admin/feature-flags`에서 켠 뒤 어드민 시각 오버라이드로 경계(수 23:59:59, 목 00:00, 금 00:00, 금 19:59, 금 20:00, 토 19:59, 토 20:00)를 옮긴다. 요일 설정을 빼고 띄우면 로컬은 요일 검사를 하지 않아 그룹 셋이 4004 대신 4001 이 된다.
+  - 로컬 재현: `ADMIN_QA_TOOLS_ENABLED=true ./gradlew :api:bootRun --args='--ditto.quiz.available-days=MONDAY,TUESDAY,WEDNESDAY'`로 띄우고 어드민 시각 오버라이드로 경계(수 23:59:59, 목 00:00, 금 00:00, 금 19:59, 금 20:00, 토 19:59, 토 20:00)를 옮긴다. 요일 설정을 빼고 띄우면 로컬은 요일 검사를 하지 않아 그룹 셋이 4004 대신 4001 이 된다.
   - 늦게 완주한 회원은 완주 시각이 라운드 시각 전이면 그 시크릿 매칭 라운드 풀에 든다(`docs/domains/match.md`). 2차 라운드(토 20:00) 뒤 완주는 들어갈 라운드가 없다(`SecretMatchingSchedule`).
   - 목~일에는 `quiz-sets/current-week`가 빈 목록, `quiz-progress/current`가 시작 전이다. 늦은 구간의 셋 ID 는 시크릿 매칭 홈 상태 API(`GET /api/v1/matching/secret-state`의 `quizSetId`)로 준다.
 - `GET /api/v1/quiz-progress/current`는 활성 퀴즈셋이 없어도 오류를 내지 않고 `NOT_STARTED`·`participantCount=0`을 준다. 응답 기간이 월~수로 고정되면서 목~일은 항상 이 상태이고, 이번 주 퀴즈셋을 아직 만들지 않은 월~수도 같다 — 정상 운영을 5xx(ERROR 로그)로 다루지 않는다. FE 홈은 `period=QUIZ`일 때만 이 API를 부르며, 실패든 빈 응답이든 같은 화면(미완료·참여자 0)을 그린다.

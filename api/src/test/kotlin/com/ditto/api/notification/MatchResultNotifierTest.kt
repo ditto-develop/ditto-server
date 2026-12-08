@@ -2,8 +2,6 @@ package com.ditto.api.notification
 
 import com.ditto.api.notification.notifier.MatchResultNotifier
 import com.ditto.api.support.IntegrationTest
-import com.ditto.api.system.featureflag.FeatureFlagAdminService
-import com.ditto.api.system.featureflag.FeatureFlags
 import com.ditto.domain.match.MatchCandidateFixture
 import com.ditto.domain.match.entity.CandidateOrigin
 import com.ditto.domain.quiz.entity.MatchingType
@@ -17,7 +15,6 @@ import com.ditto.domain.quiz.QuizProgressFixture
 import com.ditto.domain.quiz.QuizSetFixture
 import com.ditto.domain.quiz.repository.QuizProgressRepository
 import com.ditto.domain.quiz.repository.QuizSetRepository
-import com.ditto.domain.system.entity.FeatureFlagKey
 import io.kotest.matchers.shouldBe
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -28,7 +25,7 @@ private const val MEMBER_A = 1L
 private const val MEMBER_B = 2L
 private const val MEMBER_C = 3L
 
-// 시크릿 매칭 플래그가 꺼진 테스트라 시각은 문구에 영향이 없다.
+// 기본 픽스처 셋(4/6 주)은 NOW 의 지난주 셋이라 노매칭 문구에 시크릿 매칭 안내가 붙지 않는다.
 private val NOW = LocalDateTime.of(2026, 4, 16, 0, 1)
 
 class MatchResultNotifierTest(
@@ -38,13 +35,8 @@ class MatchResultNotifierTest(
     private val quizProgressRepository: QuizProgressRepository,
     private val memberRepository: MemberRepository,
     private val notificationRepository: NotificationRepository,
-    private val featureFlags: FeatureFlags,
-    private val featureFlagAdminService: FeatureFlagAdminService,
     dataSource: DataSource,
 ) : IntegrationTest(dataSource, {
-
-    beforeTest { featureFlags.evict() }
-    afterTest { featureFlags.evict() }
 
     fun saveCandidatePair(quizSetId: Long = QUIZ_SET) {
         // 후보는 (A→B), (B→A) 두 방향 행으로 저장된다.
@@ -162,7 +154,7 @@ class MatchResultNotifierTest(
         }
     }
 
-    "시크릿 매칭이 켜져 있을 때 노매칭 문구" - {
+    "시크릿 매칭 노매칭 문구" - {
         // 2026-11-16(월) 시작 주의 목요일 정규 배치 직후
         val monday = LocalDate.of(2026, 11, 16)
         val thursday = LocalDateTime.of(2026, 11, 19, 0, 1)
@@ -181,8 +173,6 @@ class MatchResultNotifierTest(
             matchResultNotifier.notifyFor(listOf(quizSetId), thursday)
             return notificationRepository.findAll().single { it.type == NotificationType.NO_MATCH }.body.orEmpty()
         }
-
-        beforeEach { featureFlagAdminService.set(FeatureFlagKey.SECRET_MATCHING, enabled = true, adminMemberId = 1L) }
 
         "그 주 1:1 셋의 노매칭은 금요일 라운드를 안내한다" {
             val oneToOne = weekQuizSet(MatchingType.ONE_TO_ONE)

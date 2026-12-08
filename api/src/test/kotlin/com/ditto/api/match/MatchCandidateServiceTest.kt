@@ -2,8 +2,6 @@ package com.ditto.api.match
 
 import com.ditto.api.match.service.MatchCandidateService
 import com.ditto.api.support.IntegrationTest
-import com.ditto.api.system.featureflag.FeatureFlagAdminService
-import com.ditto.api.system.featureflag.FeatureFlags
 import com.ditto.common.exception.ErrorCode
 import com.ditto.common.exception.ErrorException
 import com.ditto.common.exception.WarnException
@@ -30,7 +28,6 @@ import com.ditto.domain.quiz.entity.MatchingType
 import com.ditto.domain.quiz.entity.QuizSet
 import com.ditto.domain.quiz.repository.QuizProgressRepository
 import com.ditto.domain.quiz.repository.QuizSetRepository
-import com.ditto.domain.system.entity.FeatureFlagKey
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.shouldBe
@@ -46,13 +43,8 @@ class MatchCandidateServiceTest(
     private val introNoteRepository: IntroNoteRepository,
     private val personalMatchRepository: PersonalMatchRepository,
     private val chatRoomRepository: ChatRoomRepository,
-    private val featureFlags: FeatureFlags,
-    private val featureFlagAdminService: FeatureFlagAdminService,
     dataSource: DataSource,
 ) : IntegrationTest(dataSource, {
-
-    beforeTest { featureFlags.evict() }
-    afterTest { featureFlags.evict() }
 
     fun saveMember(
         nickname: String,
@@ -251,9 +243,6 @@ class MatchCandidateServiceTest(
 
     "성사 방이 끝난 회원" - {
 
-        fun enableSecretMatching() =
-            featureFlagAdminService.set(FeatureFlagKey.SECRET_MATCHING, enabled = true, adminMemberId = 1L)
-
         // 이번 주 목요일에 성사된 방을 만든다. endedAt 이 null 이면 방이 열려 있다.
         fun saveAcceptedMatchWithRoom(memberId: Long, partnerId: Long, quizSet: QuizSet, endedAt: LocalDateTime?) {
             val match = personalMatchRepository.save(
@@ -274,7 +263,6 @@ class MatchCandidateServiceTest(
             quizSet.operationWeek.startedOn.plusDays(4).atTime(21, 0)
 
         "끝난 뒤 시작한 시크릿 라운드의 후보만 보여 준다" {
-            enableSecretMatching()
             val owner = saveMember("주인")
             val quizSet = completeOneToOneQuizSet(owner.id)
             val partner = saveMember("전상대")
@@ -293,7 +281,6 @@ class MatchCandidateServiceTest(
         }
 
         "후보 쪽 성사 방이 끝났으면 같은 기준으로 빼고 방에 있는 후보는 그대로 둔다" {
-            enableSecretMatching()
             val owner = saveMember("주인")
             val quizSet = completeOneToOneQuizSet(owner.id)
             val secondRoundCandidate = saveMember("토요일후보")
@@ -312,7 +299,6 @@ class MatchCandidateServiceTest(
         }
 
         "방에 있으면 성사 상대를 포함해 다 보여 준다" {
-            enableSecretMatching()
             val owner = saveMember("주인")
             val quizSet = completeOneToOneQuizSet(owner.id)
             val partner = saveMember("상대")
@@ -320,20 +306,6 @@ class MatchCandidateServiceTest(
             saveCandidate(quizSet.id, owner.id, partner.id, score = 90.0)
             saveCandidate(quizSet.id, owner.id, regular.id, score = 80.0)
             saveAcceptedMatchWithRoom(owner.id, partner.id, quizSet, endedAt = null)
-
-            val candidates = matchCandidateService.getMatchCandidates(owner.id).candidates
-
-            candidates.map { it.userId } shouldBe listOf(partner.id, regular.id)
-        }
-
-        "시크릿 매칭 플래그가 꺼져 있으면 방이 끝나도 다 보여 준다" {
-            val owner = saveMember("주인")
-            val quizSet = completeOneToOneQuizSet(owner.id)
-            val partner = saveMember("전상대")
-            val regular = saveMember("정규")
-            saveCandidate(quizSet.id, owner.id, partner.id, score = 90.0)
-            saveCandidate(quizSet.id, owner.id, regular.id, score = 80.0)
-            saveAcceptedMatchWithRoom(owner.id, partner.id, quizSet, endedAt = fridayAfterFirstRound(quizSet))
 
             val candidates = matchCandidateService.getMatchCandidates(owner.id).candidates
 

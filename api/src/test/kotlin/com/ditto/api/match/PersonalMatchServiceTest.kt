@@ -5,8 +5,6 @@ import com.ditto.api.match.dto.PersonalMatchResponse
 import com.ditto.api.match.service.PersonalMatchFacade
 import com.ditto.api.match.service.PersonalMatchService
 import com.ditto.api.support.IntegrationTest
-import com.ditto.api.system.featureflag.FeatureFlagAdminService
-import com.ditto.api.system.featureflag.FeatureFlags
 import com.ditto.common.exception.ErrorCode
 import com.ditto.common.exception.ErrorException
 import com.ditto.common.exception.WarnException
@@ -24,7 +22,6 @@ import com.ditto.domain.member.repository.MemberRepository
 import com.ditto.domain.quiz.QuizSetFixture
 import com.ditto.domain.quiz.repository.QuizSetRepository
 import com.ditto.domain.system.OperationWeek
-import com.ditto.domain.system.entity.FeatureFlagKey
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
@@ -45,13 +42,8 @@ class PersonalMatchServiceTest(
     private val chatRoomRepository: ChatRoomRepository,
     private val quizSetRepository: QuizSetRepository,
     private val memberRepository: MemberRepository,
-    private val featureFlags: FeatureFlags,
-    private val featureFlagAdminService: FeatureFlagAdminService,
     dataSource: DataSource,
 ) : IntegrationTest(dataSource, {
-
-    beforeTest { featureFlags.evict() }
-    afterTest { featureFlags.evict() }
 
     // 요청·수락·거절은 이번 주 퀴즈셋만 받는다(MatchWeekPolicy). 조회 경로는 주차를 보지 않는다.
     fun thisWeekQuizSetId(): Long = quizSetRepository.save(QuizSetFixture.currentWeek()).id
@@ -243,9 +235,6 @@ class PersonalMatchServiceTest(
         val thursday = thisMonday.plusDays(3).atTime(10, 0)
         val fridayAfterFirstRound = thisMonday.plusDays(4).atTime(21, 0)
 
-        fun enableSecretMatching() =
-            featureFlagAdminService.set(FeatureFlagKey.SECRET_MATCHING, enabled = true, adminMemberId = 1L)
-
         fun saveCandidatePair(memberId: Long, otherMemberId: Long, quizSetId: Long, origin: CandidateOrigin) =
             matchCandidateRepository.saveAll(
                 listOf(
@@ -260,7 +249,6 @@ class PersonalMatchServiceTest(
         }
 
         "끝난 뒤 시작한 시크릿 라운드의 후보에게는 신청할 수 있다" {
-            enableSecretMatching()
             val quizSetId = thisWeekQuizSetId()
             saveAcceptedMatchWithRoom(requesterId = 1L, receiverId = 2L, quizSetId = quizSetId, endedAt = thursday)
             saveCandidatePair(1L, 3L, quizSetId, CandidateOrigin.SECRET_FIRST)
@@ -271,7 +259,6 @@ class PersonalMatchServiceTest(
         }
 
         "정규 후보와 끝나기 전 라운드의 후보에게는 신청할 수 없고 끝난 뒤 라운드의 후보에게는 할 수 있다" {
-            enableSecretMatching()
             val quizSetId = thisWeekQuizSetId()
             val regularCandidateId = 3L
             val firstRoundCandidateId = 4L
@@ -291,7 +278,6 @@ class PersonalMatchServiceTest(
         }
 
         "상대의 성사 방이 끝났어도 정규 후보 사이면 COUNTERPART_ALREADY_MATCHED 다" {
-            enableSecretMatching()
             val quizSetId = thisWeekQuizSetId()
             saveAcceptedMatchWithRoom(requesterId = 2L, receiverId = 3L, quizSetId = quizSetId, endedAt = thursday)
             saveCandidatePair(1L, 2L, quizSetId, CandidateOrigin.REGULAR)
@@ -302,7 +288,6 @@ class PersonalMatchServiceTest(
         }
 
         "시크릿 후보의 신청을 수락하면 다시 성사되고 새 채팅방이 생긴다" {
-            enableSecretMatching()
             val quizSetId = thisWeekQuizSetId()
             saveAcceptedMatchWithRoom(requesterId = 1L, receiverId = 2L, quizSetId = quizSetId, endedAt = thursday)
             saveCandidatePair(1L, 3L, quizSetId, CandidateOrigin.SECRET_FIRST)
@@ -314,16 +299,6 @@ class PersonalMatchServiceTest(
 
             personalMatchRepository.findById(request.id).get().status shouldBe PersonalMatchStatus.ACCEPTED
             chatRoomRepository.findBySourceTypeAndSourceId(ChatRoomType.PERSONAL, request.id) shouldNotBe null
-        }
-
-        "시크릿 매칭 플래그가 꺼져 있으면 시크릿 후보에게도 신청할 수 없다" {
-            val quizSetId = thisWeekQuizSetId()
-            saveAcceptedMatchWithRoom(requesterId = 1L, receiverId = 2L, quizSetId = quizSetId, endedAt = thursday)
-            saveCandidatePair(1L, 3L, quizSetId, CandidateOrigin.SECRET_FIRST)
-
-            shouldThrow<WarnException> {
-                personalMatchService.requestMatch(1L, PersonalMatchRequest(receiverId = 3L, quizSetId = quizSetId))
-            }.errorCode shouldBe ErrorCode.ALREADY_MATCHED
         }
     }
 

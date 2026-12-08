@@ -28,7 +28,7 @@ enum class SecretMatchingState {
     ENDED,
 }
 
-/** 플래그가 켜져 있고 이번 주 활성 1:1 셋이 있을 때 카드를 정하는 데 필요한 사실. 모두 [now] 기준 [week] 것이다. */
+/** 이번 주 활성 1:1 셋이 있을 때 카드를 정하는 데 필요한 사실. 모두 [now] 기준 [week] 것이다. */
 data class SecretMatchingFacts(
     val now: LocalDateTime,
     val week: OperationWeek,

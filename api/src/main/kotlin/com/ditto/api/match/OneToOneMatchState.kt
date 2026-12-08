@@ -12,7 +12,6 @@ sealed interface OneToOneMatchState {
 
     /**
      * 끝나지 않은 성사 방이 있다. [partnerId]는 그 방의 상대다.
-     * 시크릿 매칭 플래그가 꺼져 있으면 방이 끝났는지 보지 않아서 방이 끝나도 이 상태다.
      */
     data class InRoom(val partnerId: Long) : OneToOneMatchState {
         override fun canMatchInRound(secretRoundStartsAt: LocalDateTime?): Boolean = false

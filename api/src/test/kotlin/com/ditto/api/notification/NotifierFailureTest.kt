@@ -16,7 +16,6 @@ import com.ditto.api.notification.notifier.ReviewRequestNotifier
 import com.ditto.api.notification.notifier.SecretMatchReminderNotifier
 import com.ditto.api.notification.notifier.SecretMatchReminderResult
 import com.ditto.api.notification.service.NotificationAppender
-import com.ditto.api.system.featureflag.FeatureFlags
 import com.ditto.domain.chat.ChatRoomFixture
 import com.ditto.domain.chat.ChatRoomMemberFixture
 import com.ditto.domain.chat.entity.ChatMessageType
@@ -34,7 +33,6 @@ import com.ditto.domain.rematch.repository.RematchRepository
 import com.ditto.domain.review.repository.MemberReviewRepository
 import com.ditto.domain.sanction.repository.SanctionRepository
 import com.ditto.domain.system.OperationWeek
-import com.ditto.domain.system.entity.FeatureFlagKey
 import io.kotest.matchers.shouldBe
 import io.mockk.every
 import io.mockk.mockk
@@ -89,10 +87,8 @@ class NotifierFailureTest {
         quizSetRepository,
         mockk<UpcomingSecretRoundFinder>(),
     )
-    private val featureFlags = mockk<FeatureFlags>()
     private val upcomingSecretRoundFinder = mockk<UpcomingSecretRoundFinder>()
     private val secretMatchReminderNotifier = SecretMatchReminderNotifier(
-        featureFlags,
         upcomingSecretRoundFinder,
         quizSetRepository,
         quizProgressRepository,
@@ -185,7 +181,6 @@ class NotifierFailureTest {
     @Test
     @DisplayName("시크릿 매칭 안내 — 퀴즈셋 조회가 실패하면 예외 대신 실패 상태를 돌려준다")
     fun secretMatchReminderAbsorbsQuizSetQueryFailure() {
-        every { featureFlags.isEnabled(FeatureFlagKey.SECRET_MATCHING) } returns true
         every {
             upcomingSecretRoundFinder.nextRoundToAnnounce(OperationWeek(LocalDate.of(2026, 11, 16)), any())
         } returns LocalDateTime.of(2026, 11, 20, 20, 0)

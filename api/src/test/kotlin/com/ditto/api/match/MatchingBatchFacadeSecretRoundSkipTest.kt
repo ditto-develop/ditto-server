@@ -4,11 +4,9 @@ import com.ditto.api.match.service.MatchingBatchFacade
 import com.ditto.api.match.service.MatchmakingService
 import com.ditto.api.match.service.SecretRoundResult
 import com.ditto.api.sanction.service.SanctionExpiryService
-import com.ditto.api.system.featureflag.FeatureFlags
 import com.ditto.domain.match.entity.CandidateOrigin
 import com.ditto.domain.quiz.QuizSetFixture
 import com.ditto.domain.quiz.repository.QuizSetRepository
-import com.ditto.domain.system.entity.FeatureFlagKey
 import io.kotest.core.spec.style.FreeSpec
 import io.kotest.matchers.shouldBe
 import io.mockk.every
@@ -38,8 +36,7 @@ class MatchingBatchFacadeSecretRoundSkipTest : FreeSpec({
             every { generateSecretRoundCandidates(11L, CandidateOrigin.SECRET_FIRST) } returns
                 SecretRoundResult(11L, CandidateOrigin.SECRET_FIRST, false, 2, 2, setOf(1L, 2L))
         }
-        val featureFlags = mockk<FeatureFlags> { every { isEnabled(FeatureFlagKey.SECRET_MATCHING) } returns true }
-        val facade = MatchingBatchFacade(quizSetRepository, matchmakingService, mockk<SanctionExpiryService>(relaxed = true), featureFlags)
+        val facade = MatchingBatchFacade(quizSetRepository, matchmakingService, mockk<SanctionExpiryService>(relaxed = true))
 
         val result = facade.runSecretRound(fridayRun)
 

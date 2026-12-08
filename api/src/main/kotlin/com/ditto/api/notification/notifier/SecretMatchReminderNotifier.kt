@@ -4,7 +4,6 @@ import com.ditto.api.match.UpcomingSecretRoundFinder
 import com.ditto.api.notification.message.NotificationMessages
 import com.ditto.api.notification.service.NotificationAppender
 import com.ditto.api.support.runCatchingExceptions
-import com.ditto.api.system.featureflag.FeatureFlags
 import com.ditto.domain.member.entity.MemberStatus
 import com.ditto.domain.member.repository.MemberRepository
 import com.ditto.domain.quiz.entity.MatchingType
@@ -14,7 +13,6 @@ import com.ditto.domain.quiz.repository.QuizProgressRepository
 import com.ditto.domain.quiz.repository.QuizSetRepository
 import com.ditto.domain.sanction.repository.SanctionRepository
 import com.ditto.domain.system.OperationWeek
-import com.ditto.domain.system.entity.FeatureFlagKey
 import io.github.oshai.kotlinlogging.KotlinLogging
 import org.springframework.stereotype.Component
 import java.time.LocalDateTime
@@ -28,7 +26,6 @@ import java.time.LocalDateTime
  */
 @Component
 class SecretMatchReminderNotifier(
-    private val featureFlags: FeatureFlags,
     private val upcomingSecretRoundFinder: UpcomingSecretRoundFinder,
     private val quizSetRepository: QuizSetRepository,
     private val quizProgressRepository: QuizProgressRepository,
@@ -44,9 +41,7 @@ class SecretMatchReminderNotifier(
             .getOrDefault(SecretMatchReminderResult.FAILED)
             .also { logger.info { "시크릿 매칭 안내 알림: now=$now status=${it.status} sent=${it.sentCount} roundAt=${it.roundAt}" } }
 
-    // 플래그는 finder 도 보지만 어드민에 꺼짐을 따로 알리려고 먼저 본다.
     private fun appendReminders(now: LocalDateTime): SecretMatchReminderResult {
-        if (!featureFlags.isEnabled(FeatureFlagKey.SECRET_MATCHING)) return SecretMatchReminderResult.FLAG_OFF
         val week = OperationWeek.containing(now.toLocalDate())
         val roundAt = upcomingSecretRoundFinder.nextRoundToAnnounce(week, now)
             ?: return SecretMatchReminderResult.NOT_ANNOUNCEABLE
@@ -86,8 +81,6 @@ data class SecretMatchReminderResult(
     val roundAt: LocalDateTime?,
 ) {
     enum class Status {
-        FLAG_OFF,
-
         /** 이번 주 활성 1:1 셋 없음, 남은 라운드 없음(토 20:00 이후) */
         NOT_ANNOUNCEABLE,
 
@@ -101,7 +94,6 @@ data class SecretMatchReminderResult(
     }
 
     companion object {
-        val FLAG_OFF = SecretMatchReminderResult(Status.FLAG_OFF, 0, null)
         val NOT_ANNOUNCEABLE = SecretMatchReminderResult(Status.NOT_ANNOUNCEABLE, 0, null)
         val RESPONSE_PERIOD = SecretMatchReminderResult(Status.RESPONSE_PERIOD, 0, null)
         val FAILED = SecretMatchReminderResult(Status.FAILED, 0, null)

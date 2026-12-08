@@ -702,19 +702,20 @@ class AdminWebTest {
     }
 
     @Test
-    @DisplayName("시크릿 매칭 지금 돌리기는 플래그가 꺼져 있으면 돌리지 않았다고 안내한다")
-    fun runSecretRoundWithFlagOff() {
+    @DisplayName("시크릿 매칭 지금 돌리기는 돌릴 것이 없으면 안내만 하고 매칭 화면으로 돌아간다")
+    fun runSecretRoundWithNothingToRun() {
+        // 실제 시각에 따라 라운드 없음 또는 셋 없음 안내가 나온다. 둘 다 notice 다.
         mockMvc.perform(post("/admin/matching/run-secret-round").with(authentication(admin())).with(csrf()))
             .andExpect(redirectedUrl("/admin/matching"))
-            .andExpect(flash().attribute("notice", "시크릿 매칭 기능 플래그가 꺼져 있어 돌리지 않았습니다."))
+            .andExpect(flash().attributeExists("notice"))
     }
 
     @Test
-    @DisplayName("시크릿 매칭 안내 알림 보내기는 기능이 꺼져 있으면 보내지 않았다고 알린다")
-    fun sendSecretReminderWithFlagOff() {
+    @DisplayName("시크릿 매칭 안내 알림 보내기는 이번 주 1:1 퀴즈셋이 없으면 보내지 않았다고 알린다")
+    fun sendSecretReminderWithoutQuizSet() {
         mockMvc.perform(post("/admin/matching/send-secret-reminder").with(authentication(admin())).with(csrf()))
             .andExpect(redirectedUrl("/admin/matching"))
-            .andExpect(flash().attribute("notice", "시크릿 매칭 기능 플래그가 꺼져 있어 보내지 않았습니다."))
+            .andExpect(flash().attribute("notice", containsString("이번 주 1:1 퀴즈셋이 없거나 남은 시크릿 매칭 라운드가 없어 보내지 않았습니다.")))
     }
 
     @Test

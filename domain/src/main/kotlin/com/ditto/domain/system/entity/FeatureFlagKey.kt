@@ -8,5 +8,6 @@ package com.ditto.domain.system.entity
  * 공개를 마쳐 지운 키와 그 응답은 `FeatureFlags.RETIRED_ALWAYS_ON` 에 남긴다.
  */
 enum class FeatureFlagKey(val description: String) {
-    SECRET_MATCHING("시크릿 매칭: 마감 뒤 1:1 응시와 그룹 완주자 1:1 (IMP-2)"),
+    // 값이 하나도 없으면 Hibernate 가 flag_key 를 빈 enum 타입으로 만들려다 테스트 스키마가 깨져서 둔다.
+    UNUSED("쓰지 않는 자리 채움 값입니다. 켜고 꺼도 바뀌는 것이 없습니다."),
 }
