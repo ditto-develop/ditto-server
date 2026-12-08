@@ -7,7 +7,6 @@ import com.ditto.api.quiz.dto.QuizProgressResponse
 import com.ditto.api.quiz.dto.QuizSetWithProgressResponse
 import com.ditto.api.quiz.dto.QuizWithAnswerResponse
 import com.ditto.api.quiz.dto.SubmitAnswerRequest
-import com.ditto.api.system.featureflag.FeatureFlags
 import com.ditto.common.exception.ErrorCode
 import com.ditto.common.exception.ErrorException
 import com.ditto.common.exception.WarnException
@@ -24,7 +23,6 @@ import com.ditto.domain.quiz.repository.QuizProgressRepository
 import com.ditto.domain.quiz.repository.QuizRepository
 import com.ditto.domain.quiz.repository.QuizSetRepository
 import com.ditto.domain.sanction.repository.SanctionRepository
-import com.ditto.domain.system.entity.FeatureFlagKey
 import io.github.oshai.kotlinlogging.KotlinLogging
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -42,7 +40,6 @@ class QuizProgressService(
     private val quizProperties: QuizProperties,
     private val sanctionRepository: SanctionRepository,
     private val groupMatchingStatusReader: GroupMatchingStatusReader,
-    private val featureFlags: FeatureFlags,
 ) {
     @Transactional
     fun submitAnswer(
@@ -50,7 +47,7 @@ class QuizProgressService(
         request: SubmitAnswerRequest,
         now: LocalDateTime,
     ) {
-        val submission = AnswerSubmission(memberId, now, featureFlags.isEnabled(FeatureFlagKey.SECRET_MATCHING))
+        val submission = AnswerSubmission(memberId, now)
         val (quiz, quizSet) = requireSubmittableQuiz(submission, request.quizId)
 
         validateChoice(request.quizId, request.choiceId)
@@ -177,18 +174,8 @@ class QuizProgressService(
         quizProgressRepository.deleteByMemberIdAndQuizSetIds(memberId, quizSetIds)
     }
 
-    // 플래그가 꺼져 있으면 기존 검사 순서(요일 → 제재 → 문항 → 기간)를 그대로 지킨다.
     private fun requireSubmittableQuiz(submission: AnswerSubmission, quizId: Long): Pair<Quiz, QuizSet> {
         val (memberId, now) = submission
-        if (!submission.secretMatchingEnabled) {
-            validateAvailableDay(now)
-            validateNotQuizBlocked(memberId, now)
-            val quiz = findQuiz(quizId)
-            val quizSet = findQuizSet(quiz.quizSetId)
-            validateActiveQuizSet(quizSet, now)
-            return quiz to quizSet
-        }
-
         val quiz = findQuiz(quizId)
         val quizSet = findQuizSet(quiz.quizSetId)
         validateSubmissionWindow(quizSet, now)
@@ -197,7 +184,7 @@ class QuizProgressService(
     }
 
     private fun validateSubmissionWindow(quizSet: QuizSet, now: LocalDateTime) {
-        when (QuizSubmissionWindow.of(quizSet, now, lateSubmissionEnabled = true)) {
+        when (QuizSubmissionWindow.of(quizSet, now)) {
             QuizSubmissionWindow.LATE, QuizSubmissionWindow.RECORD_ONLY -> return
             // 기간 밖이면 기존과 같은 오류 코드가 나가도록 기존 검사를 그대로 탄다.
             QuizSubmissionWindow.REGULAR, QuizSubmissionWindow.OUTSIDE -> {
@@ -208,8 +195,7 @@ class QuizProgressService(
     }
 
     private fun validateViewableQuizSet(quizSet: QuizSet, now: LocalDateTime) {
-        val lateSubmissionEnabled = featureFlags.isEnabled(FeatureFlagKey.SECRET_MATCHING)
-        when (QuizSubmissionWindow.of(quizSet, now, lateSubmissionEnabled)) {
+        when (QuizSubmissionWindow.of(quizSet, now)) {
             QuizSubmissionWindow.LATE, QuizSubmissionWindow.RECORD_ONLY -> return
             QuizSubmissionWindow.REGULAR, QuizSubmissionWindow.OUTSIDE -> validateActiveQuizSet(quizSet, now)
         }
@@ -286,7 +272,7 @@ class QuizProgressService(
         log.info {
             "다른 유형 완주자 제출 ${if (canTakeOneToOne) "허용" else "거절"}: memberId=$memberId " +
                 "quizSetId=${quizSet.id} type=${quizSet.matchingType} week=${quizSet.weekStartedOn} " +
-                "secretMatching=${submission.secretMatchingEnabled} groupStatus=$groupStatus"
+                "groupStatus=$groupStatus"
         }
         if (!canTakeOneToOne) {
             throw WarnException(ErrorCode.QUIZ_OTHER_TYPE_ALREADY_COMPLETED)
@@ -299,9 +285,7 @@ class QuizProgressService(
         quizSet: QuizSet,
         groupQuizSetId: Long,
     ): GroupMatchingStatus? {
-        val isLateOneToOne = submission.secretMatchingEnabled &&
-            quizSet.matchingType == MatchingType.ONE_TO_ONE &&
-            submission.now > quizSet.endDate
+        val isLateOneToOne = quizSet.matchingType == MatchingType.ONE_TO_ONE && submission.now > quizSet.endDate
         if (!isLateOneToOne) return null
         return groupMatchingStatusReader.read(submission.memberId, groupQuizSetId)
     }
@@ -372,5 +356,4 @@ class QuizProgressService(
 private data class AnswerSubmission(
     val memberId: Long,
     val now: LocalDateTime,
-    val secretMatchingEnabled: Boolean,
 )

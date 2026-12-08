@@ -21,10 +21,10 @@ class QuizSubmissionWindowTest : FreeSpec({
             isActive = isActive,
         )
 
-    fun windowAt(now: LocalDateTime, matchingType: MatchingType = MatchingType.ONE_TO_ONE, enabled: Boolean = true) =
-        QuizSubmissionWindow.of(quizSet(matchingType), now, lateSubmissionEnabled = enabled)
+    fun windowAt(now: LocalDateTime, matchingType: MatchingType = MatchingType.ONE_TO_ONE) =
+        QuizSubmissionWindow.of(quizSet(matchingType), now)
 
-    "1:1 셋, 늦은 응시 켜짐" - {
+    "1:1 셋" - {
         "응답 마감 시각까지는 정규 기간이다" {
             windowAt(monday.atStartOfDay()) shouldBe QuizSubmissionWindow.REGULAR
             windowAt(responseDeadline) shouldBe QuizSubmissionWindow.REGULAR
@@ -48,11 +48,6 @@ class QuizSubmissionWindowTest : FreeSpec({
     }
 
     "늦은 응시가 없는 경우" - {
-        "늦은 응시가 꺼져 있으면 마감 뒤는 응시 기간이 아니다" {
-            windowAt(monday.plusDays(3).atStartOfDay(), enabled = false) shouldBe QuizSubmissionWindow.OUTSIDE
-            windowAt(saturdayRound, enabled = false) shouldBe QuizSubmissionWindow.OUTSIDE
-        }
-
         "그룹 셋은 마감 뒤에 늦은 응시를 받지 않는다" {
             windowAt(monday.plusDays(3).atStartOfDay(), MatchingType.GROUP) shouldBe QuizSubmissionWindow.OUTSIDE
         }
@@ -60,11 +55,7 @@ class QuizSubmissionWindowTest : FreeSpec({
 
     "비활성 셋" - {
         "비활성 셋은 응답 기간에도 응시 기간이 아니다" {
-            QuizSubmissionWindow.of(
-                quizSet(isActive = false),
-                monday.atStartOfDay(),
-                lateSubmissionEnabled = true,
-            ) shouldBe QuizSubmissionWindow.OUTSIDE
+            QuizSubmissionWindow.of(quizSet(isActive = false), monday.atStartOfDay()) shouldBe QuizSubmissionWindow.OUTSIDE
         }
     }
 })

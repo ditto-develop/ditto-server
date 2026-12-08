@@ -2,8 +2,6 @@ package com.ditto.api.quiz
 
 import com.ditto.api.quiz.dto.SubmitAnswerRequest
 import com.ditto.api.quiz.service.QuizProgressService
-import com.ditto.api.system.featureflag.FeatureFlagAdminService
-import com.ditto.api.system.featureflag.FeatureFlags
 import com.ditto.api.support.IntegrationTest
 import com.ditto.common.exception.ErrorCode
 import com.ditto.common.exception.ErrorException
@@ -32,7 +30,6 @@ import com.ditto.common.exception.WarnException
 import com.ditto.domain.sanction.SanctionFixture
 import com.ditto.domain.sanction.entity.SanctionLevel
 import com.ditto.domain.sanction.repository.SanctionRepository
-import com.ditto.domain.system.entity.FeatureFlagKey
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
@@ -51,17 +48,12 @@ class QuizProgressServiceTest(
     private val quizProgressRepository: QuizProgressRepository,
     private val memberRepository: MemberRepository,
     private val sanctionRepository: SanctionRepository,
-    private val featureFlags: FeatureFlags,
-    private val featureFlagAdminService: FeatureFlagAdminService,
     private val groupMatchRepository: GroupMatchRepository,
     private val groupMatchMemberRepository: GroupMatchMemberRepository,
     private val chatRoomRepository: ChatRoomRepository,
     private val chatRoomMemberRepository: ChatRoomMemberRepository,
     dataSource: DataSource,
 ) : IntegrationTest(dataSource, {
-
-    beforeTest { featureFlags.evict() }
-    afterTest { featureFlags.evict() }
 
     val now = LocalDateTime.now().with(TemporalAdjusters.nextOrSame(DayOfWeek.MONDAY))
 
@@ -540,17 +532,11 @@ class QuizProgressServiceTest(
     }
 
     "시크릿 매칭 늦은 응시" - {
-        // 2026-11-16(월) 시작 주. 응답 마감 수 23:59:59, 마지막 시크릿 라운드 토 20:00(뒤 완주는 기록에만). 플래그는 켜지 않으면 꺼져 있다.
+        // 2026-11-16(월) 시작 주. 응답 마감 수 23:59:59, 마지막 시크릿 라운드 토 20:00(뒤 완주는 기록에만).
         val monday = LocalDate.of(2026, 11, 16)
         val responseDeadline = monday.plusDays(2).atTime(23, 59, 59)
         val thursday = monday.plusDays(3).atTime(10, 0)
         val saturdayRound = monday.plusDays(5).atTime(20, 0)
-
-        fun enableSecretMatching() =
-            featureFlagAdminService.set(FeatureFlagKey.SECRET_MATCHING, enabled = true, adminMemberId = 1L)
-
-        fun disableSecretMatching() =
-            featureFlagAdminService.set(FeatureFlagKey.SECRET_MATCHING, enabled = false, adminMemberId = 1L)
 
         fun setupWeekQuizSet(matchingType: MatchingType, quizCount: Int = 1): Pair<Long, List<QuizWithChoice>> {
             val quizSet = quizSetRepository.save(
@@ -573,8 +559,7 @@ class QuizProgressServiceTest(
         fun submitAt(memberId: Long, quizWithChoice: QuizWithChoice, at: LocalDateTime) =
             quizProgressService.submitAnswer(memberId, SubmitAnswerRequest(quizWithChoice.quizId, quizWithChoice.choiceId), at)
 
-        "켜져 있으면 응답 마감 뒤 목요일에 1:1 을 완주할 수 있고, 마감 전 완주로 치지 않는다" {
-            enableSecretMatching()
+        "응답 마감 뒤 목요일에 1:1 을 완주할 수 있고, 마감 전 완주로 치지 않는다" {
             val memberId = setupMember()
             val (quizSetId, quizzes) = setupWeekQuizSet(MatchingType.ONE_TO_ONE)
 
@@ -587,7 +572,6 @@ class QuizProgressServiceTest(
         }
 
         "토 20:00 부터 일요일까지도 1:1 을 이어 풀어 완주할 수 있고, 늦은 완주로 남는다" {
-            enableSecretMatching()
             val memberId = setupMember()
             val (quizSetId, quizzes) = setupWeekQuizSet(MatchingType.ONE_TO_ONE, quizCount = 2)
             val sundayNight = monday.plusDays(6).atTime(23, 59, 59)
@@ -602,7 +586,6 @@ class QuizProgressServiceTest(
         }
 
         "다음 주 월요일부터는 지난 주 1:1 셋에 답을 내지 못한다" {
-            enableSecretMatching()
             val memberId = setupMember()
             val (_, quizzes) = setupWeekQuizSet(MatchingType.ONE_TO_ONE)
 
@@ -611,18 +594,7 @@ class QuizProgressServiceTest(
             exception.errorCode shouldBe ErrorCode.QUIZ_NOT_IN_ACTIVE_SET
         }
 
-        "꺼져 있으면 목요일 제출은 지금처럼 참여 불가 요일이다" {
-            disableSecretMatching()
-            val memberId = setupMember()
-            val (_, quizzes) = setupWeekQuizSet(MatchingType.ONE_TO_ONE)
-
-            val exception = shouldThrow<ErrorException> { submitAt(memberId, quizzes[0], thursday) }
-
-            exception.errorCode shouldBe ErrorCode.QUIZ_NOT_AVAILABLE_DAY
-        }
-
-        "켜져 있어도 그룹 셋은 목요일에 받지 않는다" {
-            enableSecretMatching()
+        "그룹 셋은 목요일에 받지 않는다" {
             val memberId = setupMember()
             val (_, quizzes) = setupWeekQuizSet(MatchingType.GROUP)
 
@@ -631,32 +603,18 @@ class QuizProgressServiceTest(
             exception.errorCode shouldBe ErrorCode.QUIZ_NOT_AVAILABLE_DAY
         }
 
-        "켜져 있으면 목요일에 1:1 셋 문항을 이어 풀 수 있게 조회된다" {
-            enableSecretMatching()
+        "목요일에 1:1 셋 문항을 이어 풀 수 있게 조회된다" {
             val memberId = setupMember()
             val (quizSetId, _) = setupWeekQuizSet(MatchingType.ONE_TO_ONE)
 
             quizProgressService.getQuizSetWithProgress(memberId, quizSetId, thursday).totalCount shouldBe 1
         }
 
-        "켜져 있으면 토 20:00 부터 일요일까지도 1:1 셋 문항이 조회된다" {
-            enableSecretMatching()
+        "토 20:00 부터 일요일까지도 1:1 셋 문항이 조회된다" {
             val memberId = setupMember()
             val (quizSetId, _) = setupWeekQuizSet(MatchingType.ONE_TO_ONE)
 
             quizProgressService.getQuizSetWithProgress(memberId, quizSetId, saturdayRound).totalCount shouldBe 1
-        }
-
-        "꺼져 있으면 목요일 문항 조회는 지금처럼 활성 셋이 아니다" {
-            disableSecretMatching()
-            val memberId = setupMember()
-            val (quizSetId, _) = setupWeekQuizSet(MatchingType.ONE_TO_ONE)
-
-            val exception = shouldThrow<ErrorException> {
-                quizProgressService.getQuizSetWithProgress(memberId, quizSetId, thursday)
-            }
-
-            exception.errorCode shouldBe ErrorCode.QUIZ_NOT_IN_ACTIVE_SET
         }
 
     }
@@ -666,9 +624,6 @@ class QuizProgressServiceTest(
         val wednesday = monday.plusDays(2).atTime(10, 0)
         val thursday = monday.plusDays(3).atTime(10, 0)
         val friday = monday.plusDays(4).atTime(10, 0)
-
-        fun enableSecretMatching() =
-            featureFlagAdminService.set(FeatureFlagKey.SECRET_MATCHING, enabled = true, adminMemberId = 1L)
 
         fun setupWeekQuizSet(matchingType: MatchingType): Pair<Long, List<QuizWithChoice>> {
             val quizSet = quizSetRepository.save(
@@ -711,7 +666,6 @@ class QuizProgressServiceTest(
             quizProgressRepository.findByMemberIdAndQuizSetId(memberId, oneToOneQuizSetId)?.status
 
         "셋에 후보 그룹이 없어도 금요일부터 1:1 을 풀 수 있고 그룹 답은 남는다" {
-            enableSecretMatching()
             val memberId = setupMember()
             val groupQuizSetId = completeGroupQuiz(memberId)
             val (oneToOneQuizSetId, oneToOneQuizzes) = setupWeekQuizSet(MatchingType.ONE_TO_ONE)
@@ -725,7 +679,6 @@ class QuizProgressServiceTest(
         }
 
         "셋에 후보 그룹이 아직 없으면 금요일 전에는 1:1 을 풀 수 없다" {
-            enableSecretMatching()
             val memberId = setupMember()
             completeGroupQuiz(memberId)
             val (_, oneToOneQuizzes) = setupWeekQuizSet(MatchingType.ONE_TO_ONE)
@@ -736,7 +689,6 @@ class QuizProgressServiceTest(
         }
 
         "배치 뒤 후보 그룹을 받지 못했으면 목요일에 바로 1:1 을 풀 수 있다" {
-            enableSecretMatching()
             val memberId = setupMember()
             val groupQuizSetId = completeGroupQuiz(memberId)
             saveOtherMembersGroup(groupQuizSetId)
@@ -748,7 +700,6 @@ class QuizProgressServiceTest(
         }
 
         "그룹 초대를 거절했으면 목요일에 바로 1:1 을 풀 수 있다" {
-            enableSecretMatching()
             val memberId = setupMember()
             val groupQuizSetId = completeGroupQuiz(memberId)
             saveInvitationToNewGroup(groupQuizSetId, memberId) { decline() }
@@ -760,7 +711,6 @@ class QuizProgressServiceTest(
         }
 
         "응답 기간에는 그룹 초대를 거절했어도 1:1 을 풀 수 없다" {
-            enableSecretMatching()
             val memberId = setupMember()
             val groupQuizSetId = completeGroupQuiz(memberId)
             saveInvitationToNewGroup(groupQuizSetId, memberId) { decline() }
@@ -772,7 +722,6 @@ class QuizProgressServiceTest(
         }
 
         "그룹 초대에 아직 답하지 않았으면 자동 참여되기 전까지 금요일에도 1:1 을 풀 수 없다" {
-            enableSecretMatching()
             val memberId = setupMember()
             val groupQuizSetId = completeGroupQuiz(memberId)
             saveInvitationToNewGroup(groupQuizSetId, memberId)
@@ -786,7 +735,6 @@ class QuizProgressServiceTest(
         }
 
         "수락하고 그룹 성사를 기다리면 목요일에는 못 풀고 금요일부터 풀 수 있다" {
-            enableSecretMatching()
             val memberId = setupMember()
             val groupQuizSetId = completeGroupQuiz(memberId)
             saveInvitationToNewGroup(
@@ -804,7 +752,6 @@ class QuizProgressServiceTest(
         }
 
         "성사된 그룹에 수락했으면 금요일에도 1:1 을 풀 수 없다" {
-            enableSecretMatching()
             val memberId = setupMember()
             val groupQuizSetId = completeGroupQuiz(memberId)
             saveInvitationToNewGroup(
@@ -820,7 +767,6 @@ class QuizProgressServiceTest(
         }
 
         "성사된 그룹 방을 나왔으면 1:1 을 풀 수 있다" {
-            enableSecretMatching()
             val memberId = setupMember()
             val groupQuizSetId = completeGroupQuiz(memberId)
             val invitation = saveInvitationToNewGroup(
