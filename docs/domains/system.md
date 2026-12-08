@@ -22,7 +22,8 @@
 - FE 화면 전용 플래그(서버 동작 없음)는 배포 순서가 BE → 어드민 켜기 → FE.
 - 폐기(공개 완료) 키: `QUIZ_CHAT`·`RECORDS`(2026-11), `SECRET_MATCHING`(2026-12, #415). 조회 API 는 이 키에 계속 true(`FeatureFlags.RETIRED_ALWAYS_ON`) — 옛 빌드 탭이 기능을 잃지 않게. 폐기 순서는 FE 키·분기 → 서버 enum·분기 → 행 삭제.
 - 읽기는 지금 enum 에 있는 키의 행만 읽는다(`findAllByKeyIn`). 지운 키의 행이 남아 있어도 조회가 실패하지 않는다.
-- 지금 쓰는 플래그는 없다. enum 에는 자리 채움 값 `UNUSED` 하나만 있다(값이 없으면 Hibernate 가 `flag_key` 를 빈 enum 타입으로 만들려다 테스트 스키마가 깨진다). 켜도 아무 동작이 없고, 장치 테스트가 이 키를 쓴다. 새 플래그는 enum 에 값을 넣어 쓴다.
+- 지금 쓰는 플래그는 없다. enum 에는 켜도 아무 일 없는 자리 채움 값 `UNUSED` 만 있고, 플래그 기능 테스트가 이 키를 쓴다(이유는 ADR 0051 폐기 항목). 새 플래그는 enum 에 값을 더해 쓴다.
+- 폐기한 키의 행 삭제 SQL 은 배포가 안정된 뒤 돌린다. 그 키를 아직 쓰는 이전 버전은 행이 없으면 꺼진 것으로 보기 때문이다. 돌린 뒤 롤백했으면 어드민에서 그 키를 다시 켠다.
 
 ## 상태 전이
 - `override(dateTime, authorName, authorEmail)` → `enabled = true`.
