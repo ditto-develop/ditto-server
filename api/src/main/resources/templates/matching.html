@@ -70,7 +70,7 @@
 
             <div class="card">
                 <h2 class="with-info">시크릿 매칭 지금 돌리기 <span class="badge cat">금·토 전용</span>
-                    <th:block th:replace="~{fragments :: info('info-secret-round', '시크릿 매칭 자동 실행', '기능 플래그가 켜져 있으면 금·토 20:01에 자동으로 돕니다. 시각이 지난 가장 늦은 라운드 하나만 돌아서, 토요일로 바로 옮기면 1차는 돌지 않습니다.')}"></th:block>
+                    <th:block th:replace="~{fragments :: info('info-secret-round', '시크릿 매칭 자동 실행', '금·토 20:01에 자동으로 돕니다. 시각이 지난 가장 늦은 라운드 하나만 돌아서, 토요일로 바로 옮기면 1차는 돌지 않습니다.')}"></th:block>
                 </h2>
                 <p class="muted">현재 서버 시각(<span th:text="${#temporals.format(currentTime, 'yyyy-MM-dd HH:mm')}">-</span>) 기준으로 돌 차례인
                     라운드를 이번 주 1:1 퀴즈셋에 돌려, 아직 성사되지 않은 회원에게 후보를 더합니다. 이미 돈 라운드는 다시 돌지 않습니다.</p>

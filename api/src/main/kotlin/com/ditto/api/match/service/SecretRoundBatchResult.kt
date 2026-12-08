@@ -13,10 +13,9 @@ data class SecretRoundBatchResult(
     val roundResults: List<SecretRoundResult>,
     val failedQuizSetIds: List<Long>,
 ) {
-    enum class Status { FLAG_OFF, NO_ROUND_DUE, RAN }
+    enum class Status { NO_ROUND_DUE, RAN }
 
     companion object {
-        val FLAG_OFF = SecretRoundBatchResult(Status.FLAG_OFF, null, emptyList(), emptyList(), emptyList())
         val NO_ROUND_DUE = SecretRoundBatchResult(Status.NO_ROUND_DUE, null, emptyList(), emptyList(), emptyList())
     }
 }

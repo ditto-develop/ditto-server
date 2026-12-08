@@ -2,8 +2,6 @@ package com.ditto.api.match
 
 import com.ditto.api.match.service.SecretMatchingStateService
 import com.ditto.api.support.IntegrationTest
-import com.ditto.api.system.featureflag.FeatureFlagAdminService
-import com.ditto.api.system.featureflag.FeatureFlags
 import com.ditto.domain.chat.ChatRoomFixture
 import com.ditto.domain.chat.ChatRoomMemberFixture
 import com.ditto.domain.chat.entity.ChatRoom
@@ -27,7 +25,6 @@ import com.ditto.domain.quiz.repository.QuizSetRepository
 import com.ditto.domain.sanction.SanctionFixture
 import com.ditto.domain.sanction.entity.SanctionLevel
 import com.ditto.domain.sanction.repository.SanctionRepository
-import com.ditto.domain.system.entity.FeatureFlagKey
 import io.kotest.matchers.shouldBe
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -44,14 +41,10 @@ class SecretMatchingStateServiceTest(
     private val sanctionRepository: SanctionRepository,
     private val chatRoomRepository: ChatRoomRepository,
     private val chatRoomMemberRepository: ChatRoomMemberRepository,
-    private val featureFlags: FeatureFlags,
-    private val featureFlagAdminService: FeatureFlagAdminService,
     dataSource: DataSource,
 ) : IntegrationTest(
     dataSource,
     {
-        beforeTest { featureFlags.evict() }
-        afterTest { featureFlags.evict() }
 
         // 2026-11-16(월) 시작 주. 응답 마감 수 23:59:59, 그룹 응답 마감 금 00:00, 라운드 금·토 20:00.
         val monday = LocalDate.of(2026, 11, 16)
@@ -60,9 +53,6 @@ class SecretMatchingStateServiceTest(
         val firstRound = monday.plusDays(4).atTime(20, 0)
         val memberId = 1L
         val otherMemberId = 2L
-
-        fun enableSecretMatching() =
-            featureFlagAdminService.set(FeatureFlagKey.SECRET_MATCHING, enabled = true, adminMemberId = 1L)
 
         fun saveWeekQuizSet(matchingType: MatchingType = MatchingType.ONE_TO_ONE): Long =
             quizSetRepository.save(
@@ -81,25 +71,13 @@ class SecretMatchingStateServiceTest(
 
         fun stateAt(now: LocalDateTime) = secretMatchingStateService.getSecretMatchingState(memberId, now)
 
-        "플래그가 꺼져 있으면 NONE 이고 셋을 알려 주지 않는다" {
-            saveWeekQuizSet()
-
-            val response = stateAt(friday)
-
-            response.state shouldBe SecretMatchingState.NONE
-            response.quizSetId shouldBe null
-            response.weekStartedOn shouldBe monday
-        }
-
         "이번 주 1:1 셋이 없으면 NONE 이다" {
-            enableSecretMatching()
             saveWeekQuizSet(MatchingType.GROUP)
 
             stateAt(friday).state shouldBe SecretMatchingState.NONE
         }
 
         "1:1 을 안 풀었으면 ELIGIBLE 이고 이번 주 1:1 셋과 다음 라운드 시각을 준다" {
-            enableSecretMatching()
             val quizSetId = saveWeekQuizSet()
 
             val response = stateAt(thursday)
@@ -110,7 +88,6 @@ class SecretMatchingStateServiceTest(
         }
 
         "늦게 완주했으면 자기 라운드까지 WAITING 이다" {
-            enableSecretMatching()
             complete(saveWeekQuizSet(), completedAt = thursday)
 
             stateAt(friday).state shouldBe SecretMatchingState.WAITING
@@ -118,7 +95,6 @@ class SecretMatchingStateServiceTest(
 
         "1:1 성사나 경고 제재가 있으면 NONE 이다" - {
             "1:1 이 성사됐다" {
-                enableSecretMatching()
                 val quizSetId = saveWeekQuizSet()
                 complete(quizSetId)
                 personalMatchRepository.save(
@@ -129,7 +105,6 @@ class SecretMatchingStateServiceTest(
             }
 
             "경고 제재 중이다" {
-                enableSecretMatching()
                 saveWeekQuizSet()
                 sanctionRepository.save(
                     SanctionFixture.create(memberId = memberId, level = SanctionLevel.WARNING, startsAt = thursday.minusDays(1)),
@@ -140,7 +115,6 @@ class SecretMatchingStateServiceTest(
         }
 
         "정규 후보만 있으면 AUTO_ENTERED 다" {
-            enableSecretMatching()
             val quizSetId = saveWeekQuizSet()
             complete(quizSetId)
             matchCandidateRepository.save(MatchCandidateFixture.create(ownerMemberId = memberId, otherMemberId = 2L, quizSetId = quizSetId))
@@ -149,7 +123,6 @@ class SecretMatchingStateServiceTest(
         }
 
         "시크릿 후보가 있으면 SECRET_RESULT 다" {
-            enableSecretMatching()
             val quizSetId = saveWeekQuizSet()
             complete(quizSetId)
             matchCandidateRepository.save(
@@ -178,7 +151,6 @@ class SecretMatchingStateServiceTest(
             }
 
             "라운드 전에 끝났으면 AUTO_ENTERED 다" {
-                enableSecretMatching()
                 val quizSetId = saveWeekQuizSet()
                 complete(quizSetId)
                 saveAcceptedMatchWithRoom(quizSetId, endedAt = thursday.plusHours(1))
@@ -190,7 +162,6 @@ class SecretMatchingStateServiceTest(
             }
 
             "끝나기 전 라운드의 시크릿 후보는 세지 않는다" {
-                enableSecretMatching()
                 val quizSetId = saveWeekQuizSet()
                 complete(quizSetId)
                 matchCandidateRepository.save(
@@ -209,7 +180,6 @@ class SecretMatchingStateServiceTest(
 
         "1:1 을 안 푼 그룹 완주자" - {
             "셋에 후보 그룹이 아직 없으면 그룹 응답 마감 전에는 NONE 이다" {
-                enableSecretMatching()
                 saveWeekQuizSet()
                 complete(saveWeekQuizSet(MatchingType.GROUP))
 
@@ -217,7 +187,6 @@ class SecretMatchingStateServiceTest(
             }
 
             "배치 뒤 후보 그룹을 받지 못했으면 목요일부터 ELIGIBLE 이다" {
-                enableSecretMatching()
                 saveWeekQuizSet()
                 val groupQuizSetId = saveWeekQuizSet(MatchingType.GROUP)
                 complete(groupQuizSetId)
@@ -228,7 +197,6 @@ class SecretMatchingStateServiceTest(
             }
 
             "그룹 초대에 아직 답하지 않았으면 목요일에는 NONE 이다" {
-                enableSecretMatching()
                 saveWeekQuizSet()
                 val groupQuizSetId = saveWeekQuizSet(MatchingType.GROUP)
                 complete(groupQuizSetId)
@@ -239,7 +207,6 @@ class SecretMatchingStateServiceTest(
             }
 
             "그룹 초대를 거절했으면 목요일부터 ELIGIBLE 이다" {
-                enableSecretMatching()
                 saveWeekQuizSet()
                 val groupQuizSetId = saveWeekQuizSet(MatchingType.GROUP)
                 complete(groupQuizSetId)
@@ -250,7 +217,6 @@ class SecretMatchingStateServiceTest(
             }
 
             "셋에 후보 그룹이 없어도 그룹 응답 마감부터 ELIGIBLE 이다" {
-                enableSecretMatching()
                 saveWeekQuizSet()
                 complete(saveWeekQuizSet(MatchingType.GROUP))
 
@@ -266,7 +232,6 @@ class SecretMatchingStateServiceTest(
             }
 
             "성사된 그룹 방에 있으면 NONE 이다" {
-                enableSecretMatching()
                 saveWeekQuizSet()
                 val room = saveFormedGroupRoom()
                 chatRoomMemberRepository.save(ChatRoomMemberFixture.create(roomId = room.id, memberId = memberId))
@@ -275,7 +240,6 @@ class SecretMatchingStateServiceTest(
             }
 
             "성사된 그룹 방을 나왔으면 ELIGIBLE 이다" {
-                enableSecretMatching()
                 saveWeekQuizSet()
                 val room = saveFormedGroupRoom()
                 chatRoomMemberRepository.save(
@@ -286,7 +250,6 @@ class SecretMatchingStateServiceTest(
             }
 
             "다른 사람들이 나가 그룹 방이 해체됐으면 남은 사람도 ELIGIBLE 이다" {
-                enableSecretMatching()
                 saveWeekQuizSet()
                 val room = saveFormedGroupRoom()
                 chatRoomMemberRepository.save(ChatRoomMemberFixture.create(roomId = room.id, memberId = memberId))

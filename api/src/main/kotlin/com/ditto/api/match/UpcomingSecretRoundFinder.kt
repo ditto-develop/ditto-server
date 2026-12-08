@@ -1,10 +1,8 @@
 package com.ditto.api.match
 
-import com.ditto.api.system.featureflag.FeatureFlags
 import com.ditto.domain.quiz.entity.MatchingType
 import com.ditto.domain.quiz.repository.QuizSetRepository
 import com.ditto.domain.system.OperationWeek
-import com.ditto.domain.system.entity.FeatureFlagKey
 import org.springframework.stereotype.Component
 import java.time.LocalDateTime
 
@@ -15,12 +13,10 @@ import java.time.LocalDateTime
  */
 @Component
 class UpcomingSecretRoundFinder(
-    private val featureFlags: FeatureFlags,
     private val quizSetRepository: QuizSetRepository,
 ) {
 
     fun nextRoundToAnnounce(week: OperationWeek, now: LocalDateTime): LocalDateTime? {
-        if (!featureFlags.isEnabled(FeatureFlagKey.SECRET_MATCHING)) return null
         if (week != OperationWeek.containing(now.toLocalDate())) return null
         if (!hasActiveOneToOneQuizSet(week)) return null
         return SecretMatchingSchedule.nextRoundAfter(week, now)

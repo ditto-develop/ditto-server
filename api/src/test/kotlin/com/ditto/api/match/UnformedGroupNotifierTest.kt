@@ -2,8 +2,6 @@ package com.ditto.api.match
 
 import com.ditto.api.match.service.UnformedGroupNotifier
 import com.ditto.api.support.IntegrationTest
-import com.ditto.api.system.featureflag.FeatureFlagAdminService
-import com.ditto.api.system.featureflag.FeatureFlags
 import com.ditto.domain.match.GroupMatchFixture
 import com.ditto.domain.match.entity.GroupMatch
 import com.ditto.domain.match.entity.GroupMatchMember
@@ -14,7 +12,6 @@ import com.ditto.domain.notification.repository.NotificationRepository
 import com.ditto.domain.quiz.QuizSetFixture
 import com.ditto.domain.quiz.entity.MatchingType
 import com.ditto.domain.quiz.repository.QuizSetRepository
-import com.ditto.domain.system.entity.FeatureFlagKey
 import io.kotest.matchers.shouldBe
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -31,14 +28,10 @@ class UnformedGroupNotifierTest(
     private val groupMatchMemberRepository: GroupMatchMemberRepository,
     private val quizSetRepository: QuizSetRepository,
     private val notificationRepository: NotificationRepository,
-    private val featureFlags: FeatureFlags,
-    private val featureFlagAdminService: FeatureFlagAdminService,
     dataSource: DataSource,
 ) : IntegrationTest(
     dataSource,
     {
-        beforeTest { featureFlags.evict() }
-        afterTest { featureFlags.evict() }
 
         // 2026-06-01(월) 시작 주. 마감은 2026-06-05(금) 00:00.
         val monday = LocalDate.of(2026, 6, 1)
@@ -156,8 +149,7 @@ class UnformedGroupNotifierTest(
         }
 
         "시크릿 매칭 안내" - {
-            "기능이 켜져 있고 그 주 1:1 셋이 있으면 1:1 퀴즈를 풀어 금요일 라운드에 참여하라고 안내한다" {
-                featureFlagAdminService.set(FeatureFlagKey.SECRET_MATCHING, enabled = true, adminMemberId = 1L)
+            "그 주 1:1 셋이 있으면 1:1 퀴즈를 풀어 금요일 라운드에 참여하라고 안내한다" {
                 quizSetId(matchingType = MatchingType.ONE_TO_ONE)
                 unformedGroup(listOf(1L))
 
@@ -167,16 +159,6 @@ class UnformedGroupNotifierTest(
             }
 
             "그 주 1:1 셋이 없으면 다음 주 안내 문구를 쓴다" {
-                featureFlagAdminService.set(FeatureFlagKey.SECRET_MATCHING, enabled = true, adminMemberId = 1L)
-                unformedGroup(listOf(1L))
-
-                unformedGroupNotifier.notifyUnformed(afterDeadline) shouldBe 1
-
-                notifications(1L).single().body shouldBe "다음 주에 새로운 질문으로 다시 찾아볼게요."
-            }
-
-            "기능이 꺼져 있으면 다음 주 안내 문구를 쓴다" {
-                quizSetId(matchingType = MatchingType.ONE_TO_ONE)
                 unformedGroup(listOf(1L))
 
                 unformedGroupNotifier.notifyUnformed(afterDeadline) shouldBe 1

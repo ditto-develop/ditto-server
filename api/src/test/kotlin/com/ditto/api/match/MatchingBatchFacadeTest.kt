@@ -2,8 +2,6 @@ package com.ditto.api.match
 
 import com.ditto.api.match.service.MatchingBatchFacade
 import com.ditto.api.match.service.SecretRoundBatchResult
-import com.ditto.api.system.featureflag.FeatureFlagAdminService
-import com.ditto.api.system.featureflag.FeatureFlags
 import com.ditto.domain.match.MatchCandidateFixture
 import com.ditto.domain.match.entity.CandidateOrigin
 import com.ditto.api.support.IntegrationTest
@@ -23,7 +21,6 @@ import com.ditto.domain.quiz.repository.QuizAnswerRepository
 import com.ditto.domain.quiz.repository.QuizProgressRepository
 import com.ditto.domain.quiz.repository.QuizRepository
 import com.ditto.domain.quiz.repository.QuizSetRepository
-import com.ditto.domain.system.entity.FeatureFlagKey
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.shouldBe
 import java.time.LocalDate
@@ -39,14 +36,10 @@ class MatchingBatchFacadeTest(
     private val quizProgressRepository: QuizProgressRepository,
     private val matchCandidateRepository: MatchCandidateRepository,
     private val groupMatchRepository: GroupMatchRepository,
-    private val featureFlags: FeatureFlags,
-    private val featureFlagAdminService: FeatureFlagAdminService,
     dataSource: DataSource,
 ) : IntegrationTest(
     dataSource,
     {
-        beforeTest { featureFlags.evict() }
-        afterTest { featureFlags.evict() }
 
         // 픽스처 퀴즈셋은 2026-04-12 23:59:59 에 끝난다 — 그 다음 목요일 00:01 배치 시각
         val batchAt = LocalDateTime.of(2026, 4, 16, 0, 1)
@@ -71,9 +64,6 @@ class MatchingBatchFacadeTest(
             val monday = LocalDate.of(2026, 11, 16)
             val fridayRun = monday.plusDays(4).atTime(20, 1)
             val saturdayRun = monday.plusDays(5).atTime(20, 1)
-
-            fun enableSecretMatching() =
-                featureFlagAdminService.set(FeatureFlagKey.SECRET_MATCHING, enabled = true, adminMemberId = 1L)
 
             fun saveWeekQuizSet(matchingType: MatchingType = MatchingType.ONE_TO_ONE): Pair<Long, Long> {
                 val quizSetId = quizSetRepository.save(
@@ -101,16 +91,7 @@ class MatchingBatchFacadeTest(
             fun originsOf(quizSetId: Long): List<CandidateOrigin> =
                 matchCandidateRepository.findAll().filter { it.quizSetId == quizSetId }.map { it.candidateOrigin }
 
-            "플래그가 꺼져 있으면 아무것도 하지 않는다" {
-                val (quizSetId, quizId) = saveWeekQuizSet()
-                listOf("꺼짐A", "꺼짐B").forEach { saveCompleted(quizSetId, quizId, it) }
-
-                matchingBatchFacade.runSecretRound(fridayRun) shouldBe SecretRoundBatchResult.FLAG_OFF
-                originsOf(quizSetId) shouldBe emptyList()
-            }
-
-            "켜져 있어도 1차 라운드 시각 전이면 아무것도 하지 않는다" {
-                enableSecretMatching()
+            "1차 라운드 시각 전이면 아무것도 하지 않는다" {
                 val (quizSetId, quizId) = saveWeekQuizSet()
                 listOf("이른A", "이른B").forEach { saveCompleted(quizSetId, quizId, it) }
 
@@ -119,7 +100,6 @@ class MatchingBatchFacadeTest(
             }
 
             "금 20:01 에는 정규 배치가 놓친 셋을 먼저 메우고, 그 주 1:1 셋에만 1차 라운드를 돌리며 정규 쌍은 다시 뽑지 않는다" {
-                enableSecretMatching()
                 val (oneToOneId, oneToOneQuizId) = saveWeekQuizSet()
                 val (groupId, groupQuizId) = saveWeekQuizSet(MatchingType.GROUP)
                 listOf("금A", "금B").forEach { saveCompleted(oneToOneId, oneToOneQuizId, it) }
@@ -133,7 +113,6 @@ class MatchingBatchFacadeTest(
             }
 
             "토 20:01 에는 2차 라운드로 금요일 뒤에 늦게 완주한 회원에게 후보를 더한다" {
-                enableSecretMatching()
                 val (quizSetId, quizId) = saveWeekQuizSet()
                 val a = saveCompleted(quizSetId, quizId, "토A")
                 val b = saveCompleted(quizSetId, quizId, "토B")

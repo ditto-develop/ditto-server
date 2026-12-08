@@ -3,11 +3,9 @@ package com.ditto.api.match.service
 import com.ditto.api.match.SecretMatchingSchedule
 import com.ditto.api.sanction.service.SanctionExpiryService
 import com.ditto.api.support.runCatchingExceptions
-import com.ditto.api.system.featureflag.FeatureFlags
 import com.ditto.domain.match.entity.CandidateOrigin
 import com.ditto.domain.quiz.entity.MatchingType
 import com.ditto.domain.quiz.repository.QuizSetRepository
-import com.ditto.domain.system.entity.FeatureFlagKey
 import io.github.oshai.kotlinlogging.KotlinLogging
 import org.springframework.stereotype.Component
 import java.time.LocalDateTime
@@ -27,7 +25,6 @@ class MatchingBatchFacade(
     private val quizSetRepository: QuizSetRepository,
     private val matchmakingService: MatchmakingService,
     private val sanctionExpiryService: SanctionExpiryService,
-    private val featureFlags: FeatureFlags,
 ) {
 
     /**
@@ -46,10 +43,6 @@ class MatchingBatchFacade(
      * 라운드 전에 정규 배치가 놓친 셋을 먼저 메우고, 정규가 이번에도 실패한 셋은 건너뛴다(ADR 0054).
      */
     fun runSecretRound(now: LocalDateTime): SecretRoundBatchResult {
-        if (!featureFlags.isEnabled(FeatureFlagKey.SECRET_MATCHING)) {
-            logger.info { "시크릿 매칭 배치: now=$now 플래그 꺼짐" }
-            return SecretRoundBatchResult.FLAG_OFF
-        }
         val (week, secretRound) = SecretMatchingSchedule.dueRoundAt(now) ?: run {
             logger.info { "시크릿 매칭 배치: now=$now 돌 차례인 라운드 없음" }
             return SecretRoundBatchResult.NO_ROUND_DUE

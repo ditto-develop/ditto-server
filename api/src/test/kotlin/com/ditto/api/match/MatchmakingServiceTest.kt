@@ -2,8 +2,6 @@ package com.ditto.api.match
 
 import com.ditto.api.match.service.MatchmakingService
 import com.ditto.api.support.IntegrationTest
-import com.ditto.api.system.featureflag.FeatureFlagAdminService
-import com.ditto.api.system.featureflag.FeatureFlags
 import com.ditto.common.exception.ErrorCode
 import com.ditto.common.exception.WarnException
 import com.ditto.domain.chat.ChatRoomFixture
@@ -33,7 +31,6 @@ import com.ditto.domain.quiz.repository.QuizAnswerRepository
 import com.ditto.domain.quiz.repository.QuizProgressRepository
 import com.ditto.domain.quiz.repository.QuizRepository
 import com.ditto.domain.quiz.repository.QuizSetRepository
-import com.ditto.domain.system.entity.FeatureFlagKey
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.collections.shouldHaveSize
@@ -56,14 +53,10 @@ class MatchmakingServiceTest(
     private val groupMatchMemberRepository: GroupMatchMemberRepository,
     private val memberBlockRepository: MemberBlockRepository,
     private val chatRoomRepository: ChatRoomRepository,
-    private val featureFlags: FeatureFlags,
-    private val featureFlagAdminService: FeatureFlagAdminService,
     dataSource: DataSource,
 ) : IntegrationTest(
     dataSource,
     {
-        beforeTest { featureFlags.evict() }
-        afterTest { featureFlags.evict() }
 
         // 성별·나이 미상 회원은 매칭에서 제외되므로, 성별/나이 무관 점수 테스트의 기본 회원은 둘 다 갖게 둔다.
         fun saveMember(
@@ -561,7 +554,6 @@ class MatchmakingServiceTest(
             }
 
             "라운드 전에 성사 방이 끝났으면 풀에 다시 들어가고, 라운드 정각 이후에 끝났거나 아직 방에 있으면 빠진다" {
-                featureFlagAdminService.set(FeatureFlagKey.SECRET_MATCHING, enabled = true, adminMemberId = 1L)
                 val (quizSetId, quizId1, quizId2) = saveWeekQuizSetWithTwoQuizzes()
                 val leftBeforeRound = saveMember("라운드전나감")
                 val leftBeforeRoundPartner = saveMember("라운드전나감상대")
@@ -583,24 +575,6 @@ class MatchmakingServiceTest(
                 result.poolSize shouldBe 3
                 candidatePairsOf(quizSetId, CandidateOrigin.SECRET_FIRST) shouldContainExactlyInAnyOrder
                     listOf(setOf(leftBeforeRound, unmatched), setOf(leftBeforeRoundPartner, unmatched))
-            }
-
-            "시크릿 매칭 플래그가 꺼져 있으면 성사 방이 끝났어도 빠진다" {
-                val (quizSetId, quizId1, quizId2) = saveWeekQuizSetWithTwoQuizzes()
-                val left = saveMember("나감")
-                val partner = saveMember("나감상대")
-                val unmatched = saveMember("미성사")
-                listOf(left, partner, unmatched).forEach { saveCompleted(quizSetId, quizId1, quizId2, it) }
-                val match = personalMatchRepository.save(
-                    PersonalMatchFixture.create(left, partner, quizSetId, PersonalMatchStatus.ACCEPTED),
-                )
-                chatRoomRepository.save(
-                    ChatRoomFixture.personal(sourceId = match.id, now = thursday).apply { endByUser(thursday) },
-                )
-
-                val result = matchmakingService.generateSecretRoundCandidates(quizSetId, CandidateOrigin.SECRET_FIRST)
-
-                result.poolSize shouldBe 1
             }
 
             "시크릿 후보가 생긴 셋은 정규 재생성을 거부하고 후보를 건드리지 않는다" {

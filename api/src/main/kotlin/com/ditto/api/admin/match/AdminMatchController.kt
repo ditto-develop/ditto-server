@@ -98,8 +98,6 @@ class AdminMatchController(
     ) {
         val serverTime = now.format(FLASH_TIME_FORMAT)
         when (result.status) {
-            SecretRoundBatchResult.Status.FLAG_OFF ->
-                addFlashAttribute("notice", "시크릿 매칭 기능 플래그가 꺼져 있어 돌리지 않았습니다.")
             SecretRoundBatchResult.Status.NO_ROUND_DUE ->
                 addFlashAttribute("notice", "서버 시각 $serverTime 기준으로 아직 돌 차례인 시크릿 매칭 라운드가 없습니다.")
             SecretRoundBatchResult.Status.RAN -> {
