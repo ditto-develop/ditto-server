@@ -72,13 +72,13 @@ class FeatureFlagControllerTest : RestDocsTest() {
     fun commaSeparatedKeysWithJwt() {
         mockMvc.perform(
             get("/api/v1/feature-flags")
-                .param("keys", " SECRET_MATCHING ,NOT_YET_DEFINED,SECRET_MATCHING")
+                .param("keys", " UNUSED ,NOT_YET_DEFINED,UNUSED")
                 .withApiKey()
                 .withBearerToken(),
         )
             .andExpect(status().isOk)
             .andExpect(jsonPath("$.data.flags.length()").value(2))
-            .andExpect(jsonPath("$.data.flags.SECRET_MATCHING").value(true))
+            .andExpect(jsonPath("$.data.flags.UNUSED").value(false))
             .andExpect(jsonPath("$.data.flags.NOT_YET_DEFINED").value(false))
     }
 

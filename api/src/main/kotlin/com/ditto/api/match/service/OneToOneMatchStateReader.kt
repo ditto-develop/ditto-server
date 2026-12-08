@@ -42,7 +42,7 @@ class OneToOneMatchStateReader(
             .mapNotNull { room -> room.endedAt?.let { room.sourceId to it } }
             .toMap()
 
-    // 방이 아직 없는 성사도 끝나지 않은 것으로 본다. 끝나지 않은 성사가 여럿이면 가장 최근 것을 본다.
+    // 방이 아직 없는 성사도 끝나지 않은 것으로 본다.
     private fun stateOf(
         memberId: Long,
         matches: List<PersonalMatch>,

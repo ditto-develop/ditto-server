@@ -5,7 +5,7 @@ import com.ditto.domain.quiz.entity.MatchingType
 import com.ditto.domain.quiz.entity.QuizSet
 import java.time.LocalDateTime
 
-/** 퀴즈셋에 지금 답을 낼 수 있는 구간. LATE·RECORD_ONLY 는 활성 1:1 셋만이다. */
+/** 퀴즈셋에 지금 답을 낼 수 있는 구간. LATE·RECORD_ONLY 는 활성 1:1 셋에만 있다. */
 enum class QuizSubmissionWindow {
     /** 셋의 응답 기간(startDate~endDate) */
     REGULAR,

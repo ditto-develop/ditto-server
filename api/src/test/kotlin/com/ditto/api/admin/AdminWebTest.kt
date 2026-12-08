@@ -702,8 +702,8 @@ class AdminWebTest {
     }
 
     @Test
-    @DisplayName("시크릿 매칭 지금 돌리기는 이번 주 1:1 퀴즈셋이 없으면 안내만 하고 매칭 화면으로 돌아간다")
-    fun runSecretRoundWithoutQuizSet() {
+    @DisplayName("시크릿 매칭 지금 돌리기는 돌릴 것이 없으면 안내만 하고 매칭 화면으로 돌아간다")
+    fun runSecretRoundWithNothingToRun() {
         // 실제 시각에 따라 라운드 없음 또는 셋 없음 안내가 나온다. 둘 다 notice 다.
         mockMvc.perform(post("/admin/matching/run-secret-round").with(authentication(admin())).with(csrf()))
             .andExpect(redirectedUrl("/admin/matching"))

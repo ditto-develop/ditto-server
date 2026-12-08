@@ -25,7 +25,7 @@ private const val MEMBER_A = 1L
 private const val MEMBER_B = 2L
 private const val MEMBER_C = 3L
 
-// 기본 픽스처 셋은 NOW 앞 주라 노매칭 문구에 시크릿 매칭 안내가 붙지 않는다.
+// 기본 픽스처 셋(4/6 주)은 NOW 의 지난주 셋이라 노매칭 문구에 시크릿 매칭 안내가 붙지 않는다.
 private val NOW = LocalDateTime.of(2026, 4, 16, 0, 1)
 
 class MatchResultNotifierTest(

@@ -59,7 +59,7 @@ class SecretMatchingStateControllerTest : ControllerUnitTest() {
                             .summary("시크릿 매칭 홈 상태 조회")
                             .description(
                                 "홈에 띄울 시크릿 매칭 카드를 서버 시각 기준으로 정해 줍니다. 아래 순서로 먼저 맞는 것이 카드입니다.\n\n" +
-                                    "- **NONE**: 카드 없음 (기능 꺼짐, 월~수, 이번 주 1:1 셋 없음, 이미 성사, 경고 제재 중, " +
+                                    "- **NONE**: 카드 없음 (월~수, 이번 주 1:1 셋 없음, 이미 성사, 경고 제재 중, " +
                                     "그룹 응답 마감(금 00:00)까지 기다려야 하는 그룹 완주자)\n" +
                                     "  - 그룹 완주자는 셋에 후보 그룹은 있는데 내 그룹이 없거나 초대를 거절했으면 목요일부터 ELIGIBLE 이다. " +
                                     "셋에 후보 그룹이 하나도 없거나, 초대에 응답 전이거나, 수락하고 성사를 기다리면 금 00:00부터다\n" +
@@ -77,7 +77,7 @@ class SecretMatchingStateControllerTest : ControllerUnitTest() {
                                 fieldWithPath("data.nextRoundAt").description(
                                     "다음 시크릿 매칭 라운드 시각. \"금/토요일\" 문구를 고를 때 쓴다. NONE·ENDED 이거나 남은 라운드가 없으면 null",
                                 ).optional(),
-                                fieldWithPath("data.quizSetId").description("이번 주 1:1 퀴즈셋 ID. 기능이 꺼져 있거나 셋이 없으면 null").optional(),
+                                fieldWithPath("data.quizSetId").description("이번 주 1:1 퀴즈셋 ID. 셋이 없으면 null").optional(),
                                 fieldWithPath("data.weekStartedOn").description("판단 기준 운영 주 시작일(월요일)"),
                                 fieldWithPath("data.canTakeQuiz").description(
                                     "시크릿 카드에서 이번 주 1:1 퀴즈 버튼을 띄울지. ELIGIBLE, 그리고 1:1 을 안 푼 채 맞은 ENDED 에서 true. 응답 기간(NONE)엔 false. " +

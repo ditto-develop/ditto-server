@@ -24,7 +24,7 @@ data class SecretMatchingStateResponse(
             canTakeQuiz = card.canTakeQuiz,
         )
 
-        /** 플래그가 꺼져 있거나 이번 주 1:1 셋이 없을 때 */
+        /** 이번 주 활성 1:1 셋이 없을 때 */
         fun none(week: OperationWeek) = SecretMatchingStateResponse(
             state = SecretMatchingState.NONE,
             nextRoundAt = null,

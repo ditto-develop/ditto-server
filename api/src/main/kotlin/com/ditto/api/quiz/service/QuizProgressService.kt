@@ -186,7 +186,7 @@ class QuizProgressService(
     private fun validateSubmissionWindow(quizSet: QuizSet, now: LocalDateTime) {
         when (QuizSubmissionWindow.of(quizSet, now)) {
             QuizSubmissionWindow.LATE, QuizSubmissionWindow.RECORD_ONLY -> return
-            // 기간 밖이면 기존과 같은 오류 코드가 나가도록 기존 검사를 그대로 탄다.
+            // 기간 밖이면 정규 기간과 같은 오류 코드(요일·활성 셋)가 나가게 정규 검사를 탄다.
             QuizSubmissionWindow.REGULAR, QuizSubmissionWindow.OUTSIDE -> {
                 validateAvailableDay(now)
                 validateActiveQuizSet(quizSet, now)
