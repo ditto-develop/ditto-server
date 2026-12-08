@@ -61,6 +61,6 @@ class FeatureFlags(
          * 켜서 공개를 마치고 enum 에서 지운 키. 조회 API 는 이 키에 계속 true 로 답한다 — FE 는 키를 지운 빌드를 먼저
          * 내지만, 그 전에 열린 탭·웹뷰는 옛 빌드로 이 키를 묻는다. false 로 답하면 그 화면에서 공개된 기능이 사라진다.
          */
-        val RETIRED_ALWAYS_ON: Set<String> = setOf("QUIZ_CHAT", "RECORDS")
+        val RETIRED_ALWAYS_ON: Set<String> = setOf("QUIZ_CHAT", "RECORDS", "SECRET_MATCHING")
     }
 }
