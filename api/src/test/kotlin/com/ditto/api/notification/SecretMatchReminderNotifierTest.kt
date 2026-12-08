@@ -3,8 +3,6 @@ package com.ditto.api.notification
 import com.ditto.api.notification.notifier.SecretMatchReminderNotifier
 import com.ditto.api.notification.notifier.SecretMatchReminderResult
 import com.ditto.api.support.IntegrationTest
-import com.ditto.api.system.featureflag.FeatureFlagAdminService
-import com.ditto.api.system.featureflag.FeatureFlags
 import com.ditto.domain.member.MemberFixture
 import com.ditto.domain.member.entity.Member
 import com.ditto.domain.member.entity.MemberStatus
@@ -20,7 +18,6 @@ import com.ditto.domain.quiz.repository.QuizSetRepository
 import com.ditto.domain.sanction.SanctionFixture
 import com.ditto.domain.sanction.entity.SanctionLevel
 import com.ditto.domain.sanction.repository.SanctionRepository
-import com.ditto.domain.system.entity.FeatureFlagKey
 import io.kotest.matchers.shouldBe
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -33,14 +30,10 @@ class SecretMatchReminderNotifierTest(
     private val quizProgressRepository: QuizProgressRepository,
     private val sanctionRepository: SanctionRepository,
     private val notificationRepository: NotificationRepository,
-    private val featureFlags: FeatureFlags,
-    private val featureFlagAdminService: FeatureFlagAdminService,
     dataSource: DataSource,
 ) : IntegrationTest(
     dataSource,
     {
-        beforeTest { featureFlags.evict() }
-        afterTest { featureFlags.evict() }
 
         // 2026-11-16(월) 시작 주. 응답 마감 수 23:59:59, 안내는 목 12:00, 라운드는 금·토 20:00.
         val monday = LocalDate.of(2026, 11, 16)
@@ -48,9 +41,6 @@ class SecretMatchReminderNotifierTest(
         val thursdayNoon = LocalDateTime.of(2026, 11, 19, 12, 0)
         val fridayRound = LocalDateTime.of(2026, 11, 20, 20, 0)
         val saturdayRound = LocalDateTime.of(2026, 11, 21, 20, 0)
-
-        fun enableSecretMatching() =
-            featureFlagAdminService.set(FeatureFlagKey.SECRET_MATCHING, enabled = true, adminMemberId = 1L)
 
         fun weekQuizSet(matchingType: MatchingType): QuizSet = quizSetRepository.save(
             QuizSetFixture.create(
@@ -75,7 +65,6 @@ class SecretMatchReminderNotifierTest(
             .toSet()
 
         "이번 주 퀴즈를 하나도 끝내지 않은 활성 회원에게만 금요일 라운드를 안내한다" {
-            enableSecretMatching()
             val oneToOne = weekQuizSet(MatchingType.ONE_TO_ONE)
             val group = weekQuizSet(MatchingType.GROUP)
             val nonParticipant = activeMember("미참여")
@@ -100,7 +89,6 @@ class SecretMatchReminderNotifierTest(
         }
 
         "이미 받은 회원에게는 다시 보내지 않는다" {
-            enableSecretMatching()
             weekQuizSet(MatchingType.ONE_TO_ONE)
             activeMember("미참여")
             secretMatchReminderNotifier.notifyNonParticipants(thursdayNoon).sentCount shouldBe 1
@@ -110,7 +98,6 @@ class SecretMatchReminderNotifierTest(
         }
 
         "응답 마감 전에는 보내지 않는다" {
-            enableSecretMatching()
             weekQuizSet(MatchingType.ONE_TO_ONE)
             activeMember("미참여")
 
@@ -119,16 +106,7 @@ class SecretMatchReminderNotifierTest(
             notificationRepository.count() shouldBe 0
         }
 
-        "기능이 꺼져 있으면 보내지 않는다" {
-            weekQuizSet(MatchingType.ONE_TO_ONE)
-            activeMember("미참여")
-
-            secretMatchReminderNotifier.notifyNonParticipants(thursdayNoon).status shouldBe
-                SecretMatchReminderResult.Status.FLAG_OFF
-        }
-
         "그 주 1:1 셋이 없으면 보내지 않는다" {
-            enableSecretMatching()
             weekQuizSet(MatchingType.GROUP)
             activeMember("미참여")
 
@@ -137,7 +115,6 @@ class SecretMatchReminderNotifierTest(
         }
 
         "토 20:00 라운드가 시작되면 남은 라운드가 없어 보내지 않는다" {
-            enableSecretMatching()
             weekQuizSet(MatchingType.ONE_TO_ONE)
             activeMember("미참여")
 

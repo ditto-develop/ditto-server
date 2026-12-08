@@ -80,8 +80,6 @@ class AdminMatchController(
                 "notice" to "보낼 회원이 없습니다. 퀴즈를 하나라도 끝냈거나, 경고 제재 중이거나, 이미 안내를 받은 회원뿐입니다. 0명이 이상하면 서버 로그를 확인하세요."
             SecretMatchReminderResult.Status.RESPONSE_PERIOD ->
                 "notice" to "서버 시각 $serverTime 기준 아직 응답 기간이라 보내지 않았습니다. 응답 마감(수 23:59:59) 뒤에 보낼 수 있습니다."
-            SecretMatchReminderResult.Status.FLAG_OFF ->
-                "notice" to "시크릿 매칭 기능 플래그가 꺼져 있어 보내지 않았습니다."
             SecretMatchReminderResult.Status.NOT_ANNOUNCEABLE ->
                 "notice" to "서버 시각 $serverTime 기준 이번 주 1:1 퀴즈셋이 없거나 남은 시크릿 매칭 라운드가 없어 보내지 않았습니다."
             SecretMatchReminderResult.Status.FAILED ->
