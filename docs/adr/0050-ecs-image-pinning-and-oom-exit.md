@@ -18,7 +18,7 @@
 - CD 두 곳 모두 `aws-actions/amazon-ecs-render-task-definition` 으로 API·Alloy 이미지를 **이번 커밋 SHA 태그**로 바꿔 등록한다. 저장소의 `task-definition.json` 은 `latest` 를 그대로 두고 렌더 입력으로만 쓴다. `latest` 태그도 계속 올린다(수동 확인용).
 - 수동 배포는 `git rev-parse HEAD`(실제로 체크아웃한 커밋)로 태그한다.
 - `JAVA_TOOL_OPTIONS` 에 `-XX:+ExitOnOutOfMemoryError` 를 더한다. 첫 OOM 에서 JVM 이 끝나고 ECS 가 새 태스크를 띄운다.
-- 지금 JVM 옵션은 `-XX:+UseG1GC -XX:MaxMetaspaceSize=256m -XX:+ExitOnOutOfMemoryError` 다. 힙 크기는 이 ADR 에서 정하지 않는다 — 측정 없이 정했다가 지운 전례(0014→#117)가 있다.
+- 지금 JVM 옵션은 `-XX:+UseG1GC -XX:MaxMetaspaceSize=256m -XX:+ExitOnOutOfMemoryError` 다. 힙 크기는 이 ADR 에서 정하지 않는다 — 측정 없이 정했다가 지운 전례(0014→#117)가 있다. (2026-12-09 측정을 근거로 [ADR 0063](0063-api-heap-max-ram-percentage-35.md) 에서 `MaxRAMPercentage=35.0` 을 더했다.)
 
 ## Consequences
 
