@@ -2,6 +2,7 @@ package com.ditto.infrastructure.fcm.firebase
 
 import com.ditto.infrastructure.fcm.PushMessage
 import com.google.firebase.messaging.AndroidConfig
+import com.google.firebase.messaging.AndroidNotification
 import com.google.firebase.messaging.ApnsConfig
 import com.google.firebase.messaging.MulticastMessage
 import io.kotest.core.spec.style.FreeSpec
@@ -58,6 +59,21 @@ class FcmMessageComposerTest : FreeSpec({
         val multicast = FcmMessageComposer.toMulticast(message(), listOf("token-1"))
 
         androidOf(multicast).readField<String>("priority") shouldBe "high"
+    }
+
+    "Android — 소리·진동이 켜진 앱 채널로 보낸다 (ditto-fe PUSH_CHANNEL_ID 와 같은 값)" {
+        val multicast = FcmMessageComposer.toMulticast(message(), listOf("token-1"))
+
+        val notification: AndroidNotification = androidOf(multicast).readField("notification")
+        notification.readField<String>("channelId") shouldBe "ditto_default"
+        notification.readField<Boolean>("defaultSound") shouldBe true
+        notification.readField<Boolean>("defaultVibrateTimings") shouldBe true
+    }
+
+    "iOS — 기본 소리를 싣는다 (무음 모드면 진동만 온다)" {
+        val multicast = FcmMessageComposer.toMulticast(message(), listOf("token-1"))
+
+        apsFieldsOf(apnsOf(multicast))["sound"] shouldBe "default"
     }
 
     "unreadCount 는 APNs 뱃지로 간다" {
