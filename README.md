@@ -170,7 +170,7 @@ Spring Security + API Key 헤더 방식으로 경로별 접근 제어를 적용�
 
 ```
 Spring Boot (Actuator + Micrometer)
-    │ /actuator/prometheus (15초 scrape)
+    │ /actuator/prometheus (60초 scrape, ADR 0062)
     ▼
 Grafana Alloy (sidecar, 환경변수로 시크릿 참조)
     │ remote_write (HTTPS)
