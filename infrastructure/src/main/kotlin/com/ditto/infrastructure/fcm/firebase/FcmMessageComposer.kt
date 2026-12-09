@@ -16,8 +16,8 @@ import java.time.Instant
  * Android 우선순위는 HIGH 고정 — 일반 우선순위는 Doze 모드에서 묶였다가 몰아서 배달돼
  * 채팅 알림이 늦는다. iOS 는 FCM 이 APNs 로 넘길 때 알아서 대응 우선순위를 쓴다.
  *
- * 소리·진동(ADR 0064): iOS 는 `sound: default` 가 있어야 소리가 나고, 무음 모드면 진동만 온다
- * (iOS 에 진동만 켜는 필드는 없다). Android 8+ 는 소리·진동이 **채널**에 붙어서, 앱(ditto-fe
+ * 소리·진동(ADR 0064): iOS 는 `sound: default` 가 있어야 소리가 나고, 무음 모드면 햅틱 설정에 따라 진동으로
+ * 대신한다(iOS 에 진동만 켜는 필드는 없다). Android 8+ 는 소리·진동이 **채널**에 붙어서, 앱(ditto-fe
  * `PUSH_CHANNEL_ID`)이 만든 진동 켜진 채널로 보낸다. 채널이 아직 없는 기기는 FCM 이 기본 채널로 떨어뜨린다.
  */
 internal object FcmMessageComposer {
@@ -42,7 +42,7 @@ internal object FcmMessageComposer {
             .setNotification(
                 AndroidNotification.builder()
                     .setChannelId(ANDROID_CHANNEL_ID)
-                    // 채널이 없는 Android 7 이하용. 8+ 는 채널 설정을 따른다.
+                    // 채널이 없는 Android 7.x(minSdk 24·25)용. 8+ 는 채널 설정을 따른다.
                     .setDefaultSound(true)
                     .setDefaultVibrateTimings(true)
                     .build(),
@@ -66,9 +66,9 @@ internal object FcmMessageComposer {
 
     private const val APNS_EXPIRATION_HEADER = "apns-expiration"
 
-    /** 앱에 이 이름의 소리 파일이 없어 시스템 기본 알림음이 난다. */
+    /** APNs 예약값 — 시스템 기본 알림음. */
     private const val APNS_DEFAULT_SOUND = "default"
 
     /** ditto-fe `src/shared/lib/native/localNotifications.ts` 의 `PUSH_CHANNEL_ID` 와 같은 값이어야 한다. */
-    const val ANDROID_CHANNEL_ID = "ditto_default"
+    private const val ANDROID_CHANNEL_ID = "ditto_default"
 }

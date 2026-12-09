@@ -70,7 +70,7 @@ class FcmMessageComposerTest : FreeSpec({
         notification.readField<Boolean>("defaultVibrateTimings") shouldBe true
     }
 
-    "iOS — 기본 소리를 싣는다 (무음 모드면 진동만 온다)" {
+    "iOS — 기본 소리를 싣는다" {
         val multicast = FcmMessageComposer.toMulticast(message(), listOf("token-1"))
 
         apsFieldsOf(apnsOf(multicast))["sound"] shouldBe "default"
