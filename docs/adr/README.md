@@ -45,7 +45,7 @@
 - [0047 — 운영 지표에서 운영자가 챙겨 볼 회원 목록은 id·닉네임·건수만 내린다](0047-admin-stats-member-lists.md)
 - [0048 — 가입 이탈 장의 회원 목록은 가입 진행 정보까지 내린다](0048-admin-stats-signup-dropout-lists.md)
 - [0049 — 크론은 ShedLock(만료 시각 기록형 DB 락)으로 한 인스턴스에서만 돌린다](0049-scheduler-lock-shedlock.md)
-- [0050 — 태스크 정의는 커밋 이미지를 가리키고, OOM 이 나면 JVM 을 바로 끝낸다](0050-ecs-image-pinning-and-oom-exit.md)
+- [0050 — 태스크 정의는 커밋 이미지를 가리키고, OOM 이 나면 JVM 을 바로 끝낸다](0050-ecs-image-pinning-and-oom-exit.md) (힙 상한 → 0063)
 - [0051 — 서버 기능 플래그는 DB 한 행 + 인스턴스별 1분 캐시로 두고 어드민 화면에서 바꾼다](0051-server-feature-flags.md)
 - [0052 — 1:1·재매칭 방에서는 상대의 문항별 답을 보여 준다 (ADR 0020 갱신)](0052-pair-room-answer-compare.md)
 - [0053 — 시크릿 매칭을 위해 마감 뒤 1:1 응시를 토 20:00까지 받는다](0053-late-one-to-one-submission-for-secret-matching.md) (일부 → 0061)
@@ -58,6 +58,7 @@
 - [0060 — refresh 회전 전 토큰은 새 토큰이 처음 쓰일 때까지 받아 준다](0060-refresh-token-rotation-until-successor-used.md)
 - [0061 — 마지막 시크릿 라운드 뒤에도 1:1 퀴즈를 받아 기록에만 남긴다](0061-record-only-one-to-one-quiz-after-last-secret-round.md)
 - [0062 — 메트릭 수집 주기를 60초로 둬 Grafana Cloud 무료 한도 안에 둔다](0062-alloy-scrape-interval-60s-for-free-tier.md)
+- [0063 — API 힙 상한을 태스크 메모리의 35%(약 358MB)로 둔다](0063-api-heap-max-ram-percentage-35.md)
 
 ## 언제 ADR을 쓰는가
 
