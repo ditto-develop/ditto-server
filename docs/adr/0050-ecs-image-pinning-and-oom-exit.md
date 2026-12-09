@@ -11,14 +11,14 @@
 
 **OOM.** 2026-10-18 QA 더미 1만 5천 명으로 1:1 재생성을 돌리다 힙 OOM 이 났다. JVM 은 기본값으로 OOM 에도 끝나지 않는다. 요청 스레드의 OOM 은 그 요청만 실패시켰지만 같은 순간 Tomcat 연결 수락 스레드와 MySQL 연결 정리 스레드도 죽어, 프로세스는 살아 있는데 새 연결을 못 받는 태스크가 14분쯤 남았다(헬스 체크가 실패할 때까지).
 
-**ADR 0014 와 실제 설정의 차이.** 0014 는 `MaxRAMPercentage=35` 를 적었지만 #117 이 미검증 튜닝값이라며 지웠다. 지금 힙 상한은 JVM 기본값(컨테이너 메모리 1024MB 의 25%, 약 256MB)이다.
+**ADR 0014 와 실제 설정의 차이.** 0014 는 `MaxRAMPercentage=35` 를 적었지만 #117 이 미검증 튜닝값이라며 지웠다. 지금 힙 상한은 JVM 기본값(컨테이너 메모리 1024MB 의 25%, 약 256MB)이다. (2026-12-09 [ADR 0063](0063-api-heap-max-ram-percentage-35.md) 에서 35% 로 다시 올렸다.)
 
 ## Decision
 
 - CD 두 곳 모두 `aws-actions/amazon-ecs-render-task-definition` 으로 API·Alloy 이미지를 **이번 커밋 SHA 태그**로 바꿔 등록한다. 저장소의 `task-definition.json` 은 `latest` 를 그대로 두고 렌더 입력으로만 쓴다. `latest` 태그도 계속 올린다(수동 확인용).
 - 수동 배포는 `git rev-parse HEAD`(실제로 체크아웃한 커밋)로 태그한다.
 - `JAVA_TOOL_OPTIONS` 에 `-XX:+ExitOnOutOfMemoryError` 를 더한다. 첫 OOM 에서 JVM 이 끝나고 ECS 가 새 태스크를 띄운다.
-- 지금 JVM 옵션은 `-XX:+UseG1GC -XX:MaxMetaspaceSize=256m -XX:+ExitOnOutOfMemoryError` 다. 힙 크기는 이 ADR 에서 정하지 않는다 — 측정 없이 정했다가 지운 전례(0014→#117)가 있다.
+- 지금 JVM 옵션은 `-XX:+UseG1GC -XX:MaxMetaspaceSize=256m -XX:+ExitOnOutOfMemoryError` 다. 힙 크기는 이 ADR 에서 정하지 않는다 — 측정 없이 정했다가 지운 전례(0014→#117)가 있다. (2026-12-09 측정을 근거로 [ADR 0063](0063-api-heap-max-ram-percentage-35.md) 에서 `MaxRAMPercentage=35.0` 을 더했다.)
 
 ## Consequences
 
