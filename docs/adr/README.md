@@ -59,6 +59,7 @@
 - [0061 — 마지막 시크릿 라운드 뒤에도 1:1 퀴즈를 받아 기록에만 남긴다](0061-record-only-one-to-one-quiz-after-last-secret-round.md)
 - [0062 — 메트릭 수집 주기를 60초로 둬 Grafana Cloud 무료 한도 안에 둔다](0062-alloy-scrape-interval-60s-for-free-tier.md)
 - [0063 — API 힙 상한을 태스크 메모리의 35%(약 358MB)로 둔다](0063-api-heap-max-ram-percentage-35.md)
+- [0064 — 푸시에 소리·진동을 켠다 (iOS 기본 소리, Android 앱 채널)](0064-push-sound-and-vibration.md)
 
 ## 언제 ADR을 쓰는가
 
