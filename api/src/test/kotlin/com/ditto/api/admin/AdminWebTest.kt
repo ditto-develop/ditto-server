@@ -811,6 +811,8 @@ class AdminWebTest {
                 .andExpect(status().isOk)
                 .andExpect(content().string(containsString(roleFormAction)))
                 .andExpect(content().string(containsString("<option value=\"USER\" selected=\"selected\">일반 회원</option>")))
+                .andExpect(content().string(containsString("data-dummy=\"false\"")))
+                .andExpect(content().string(containsString("data-current-role=\"USER\"")))
                 .andExpect(content().string(not(containsString("role@ditto.pics"))))
         }
     }
@@ -899,6 +901,18 @@ class AdminWebTest {
         )
             .andExpect(redirectedUrl("/admin/members?q=rolechg"))
             .andExpect(flash().attribute("message", "회원 #${member.id}의 권한을 바꿨습니다: 관리자"))
+    }
+
+    @Test
+    @DisplayName("#ID로 찾아 권한을 바꾸면 같은 #ID 검색으로 돌아온다")
+    fun memberRoleChangeKeepsIdQuery() {
+        val member = memberRepository.save(MemberFixture.create(nickname = "idrolechg", email = "idrole@ditto.pics"))
+
+        mockMvc.perform(
+            post("/admin/members/{id}/role", member.id).with(authentication(admin())).with(csrf())
+                .param("role", "ADMIN").param("q", "#${member.id}"),
+        )
+            .andExpect(redirectedUrl("/admin/members?q=%23${member.id}"))
     }
 
     @Test

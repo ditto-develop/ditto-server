@@ -34,18 +34,18 @@
 
 <span th:fragment="roleBadge(role)" class="badge" th:classappend="${role.name() == 'ADMIN'} ? 'info' : 'neutral'" th:text="${role.description}">일반 회원</span>
 
-<!-- 호출 컨텍스트의 ${roles}, ${q}, ${admin} 을 쓴다. -->
-<th:block th:fragment="roleChangeForm(memberId, nickname, role)">
+<!-- 호출 컨텍스트의 ${roles}, ${q}, ${admin} 을 쓴다. 버튼 켜기와 확인 창은 member-role-form.js 가 맡는다.
+     이메일 결과·관리자 표의 행은 Member 라 isDummy 가 없어 닉네임 접두어로 가린다. -->
+<th:block th:fragment="roleChangeForm(memberId, nickname, role)" th:with="isDummy=${#strings.startsWith(nickname, T(com.ditto.api.admin.dummy.DummyMarker).NICKNAME_PREFIX)}">
     <span class="muted" th:if="${admin != null and memberId == admin.memberId}">본인</span>
     <form class="btn-row" style="margin:0" th:unless="${admin != null and memberId == admin.memberId}"
-          th:action="@{/admin/members/{id}/role(id=${memberId})}" method="post"
-          th:attr="data-member=|${nickname} (#${memberId})|"
-          onsubmit="return confirm(this.dataset.member + '의 권한을 ' + this.role.selectedOptions[0].text + '(으)로 바꿉니다. 계속할까요?');">
+          th:action="@{/admin/members/{id}/role(id=${memberId})}" method="post" data-role-change
+          th:attr="data-member-id=${memberId},data-nickname=${nickname},data-dummy=${isDummy},data-current-role=${role}">
         <input type="hidden" name="q" th:value="${q}"/>
-        <select name="role" style="width:auto; padding:7px 10px; border:1px solid var(--border); border-radius:8px; font-family:inherit;">
+        <select name="role" autocomplete="off" style="width:auto; padding:7px 10px; border:1px solid var(--border); border-radius:8px; font-family:inherit;">
             <option th:each="r : ${roles}" th:value="${r}" th:text="${r.description}" th:selected="${r == role}"></option>
         </select>
-        <button class="btn sm" type="submit">바꾸기</button>
+        <button class="btn sm" type="submit" disabled>바꾸기</button>
     </form>
 </th:block>
 
