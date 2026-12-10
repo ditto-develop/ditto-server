@@ -34,9 +34,7 @@
                                 <thead>
                                 <tr><th><span class="with-info">회원
                                     <th:block th:replace="~{fragments :: info('info-member-cell', '회원', '정상 회원이 아니면 회원 상태를 배지로 보여 줍니다. 더미가 아닌 회원에는 실회원 배지가 붙습니다.')}"></th:block></span></th>
-                                    <th>현재 권한</th>
-                                    <th><span class="with-info">권한 바꾸기
-                                        <th:block th:replace="~{fragments :: info('info-member-role-nickname', '권한 바꾸기', '관리자 권한이 있는 계정만 어드민에 로그인할 수 있습니다. 본인 권한은 여기서 바꿀 수 없습니다.')}"></th:block></span></th>
+                                    <th:block th:replace="~{member/parts :: roleColumnHeaders('info-member-role-nickname-or-id')}"></th:block>
                                     <th></th></tr>
                                 </thead>
                                 <tbody>
@@ -64,7 +62,7 @@
                 <th:block th:if="${members != null}">
                     <p class="muted" style="margin:0" th:if="${members.isEmpty()}">검색 결과가 없습니다. 이메일 전체를 정확히 입력하세요.</p>
                     <th:block th:unless="${members.isEmpty()}">
-                        <div th:replace="~{member/parts :: memberTable(${members}, 'info-member-role-search')}"></div>
+                        <div th:replace="~{member/parts :: memberTable(${members}, 'info-member-role-email')}"></div>
                     </th:block>
                 </th:block>
             </div>

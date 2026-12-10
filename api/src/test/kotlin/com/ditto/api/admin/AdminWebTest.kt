@@ -799,7 +799,7 @@ class AdminWebTest {
     }
 
     @Test
-    @DisplayName("닉네임이나 #ID로 찾은 회원도 이메일 없이 권한을 바꿀 수 있는 폼을 그린다")
+    @DisplayName("닉네임이나 #ID로 찾은 회원에도 권한 바꾸기 폼을 그린다")
     fun memberSearchByNicknameOrIdShowsRoleForm() {
         val member = memberRepository.save(
             MemberFixture.create(nickname = "권한바꿀회원", email = "role@ditto.pics", role = MemberRole.USER),
