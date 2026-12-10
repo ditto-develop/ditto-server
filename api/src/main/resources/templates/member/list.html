@@ -16,7 +16,7 @@
                     <div class="field" style="flex:1">
                         <div class="with-info field-label-row">
                             <label for="memberQuery">닉네임, #회원 ID 또는 이메일</label>
-                            <th:block th:replace="~{fragments :: info('info-member-search', '회원 검색', '닉네임은 일부만 넣어도 찾고, 회원 ID는 #123처럼 #을 붙입니다. 이메일은 전체를 정확히 넣어야 찾습니다. 권한은 이메일로 찾았을 때와 현재 관리자 목록에서만 바꿀 수 있습니다.')}"></th:block>
+                            <th:block th:replace="~{fragments :: info('info-member-search', '회원 검색', '닉네임은 일부만 넣어도 찾고, 회원 ID는 #123처럼 #을 붙입니다. 이메일은 전체를 정확히 넣어야 찾습니다.')}"></th:block>
                         </div>
                         <input type="search" id="memberQuery" name="q" th:value="${q}" placeholder="예: dummy-female, #123, member@example.com" autocomplete="off"/>
                     </div>
@@ -33,7 +33,9 @@
                             <table class="tbl">
                                 <thead>
                                 <tr><th><span class="with-info">회원
-                                    <th:block th:replace="~{fragments :: info('info-member-cell', '회원', '정상 회원이 아니면 회원 상태를 배지로 보여 줍니다. 더미가 아닌 회원에는 실회원 배지가 붙습니다.')}"></th:block></span></th><th></th></tr>
+                                    <th:block th:replace="~{fragments :: info('info-member-cell', '회원', '정상 회원이 아니면 회원 상태를 배지로 보여 줍니다. 더미가 아닌 회원에는 실회원 배지가 붙습니다.')}"></th:block></span></th>
+                                    <th:block th:replace="~{member/parts :: roleColumnHeaders('info-member-role-nickname-or-id')}"></th:block>
+                                    <th></th></tr>
                                 </thead>
                                 <tbody>
                                 <tr th:each="member : ${searchResult.members}">
@@ -45,6 +47,8 @@
                                             <span th:replace="~{member/parts :: memberStatusBadge(${member.status})}"></span>
                                         </th:block>
                                     </td>
+                                    <td><span th:replace="~{member/parts :: roleBadge(${member.role})}"></span></td>
+                                    <td><th:block th:replace="~{member/parts :: roleChangeForm(${member.memberId}, ${member.nickname}, ${member.role})}"></th:block></td>
                                     <td class="actions">
                                         <a class="btn secondary sm" th:href="@{/admin/members/{id}/quizzes(id=${member.memberId},q=${q})}">퀴즈 현황</a>
                                         <a class="btn secondary sm" th:href="@{/admin/members/{id}/sanctions(id=${member.memberId})}">제재 관리</a>
@@ -58,7 +62,7 @@
                 <th:block th:if="${members != null}">
                     <p class="muted" style="margin:0" th:if="${members.isEmpty()}">검색 결과가 없습니다. 이메일 전체를 정확히 입력하세요.</p>
                     <th:block th:unless="${members.isEmpty()}">
-                        <div th:replace="~{member/parts :: memberTable(${members}, 'info-member-role-search')}"></div>
+                        <div th:replace="~{member/parts :: memberTable(${members}, 'info-member-role-email')}"></div>
                     </th:block>
                 </th:block>
             </div>
@@ -73,5 +77,7 @@
         </main>
     </div>
 </div>
+<script th:src="@{/admin/js/member-role-calc.js}"></script>
+<script th:src="@{/admin/js/member-role-form.js}"></script>
 </body>
 </html>

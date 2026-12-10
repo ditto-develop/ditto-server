@@ -799,6 +799,25 @@ class AdminWebTest {
     }
 
     @Test
+    @DisplayName("닉네임이나 #ID로 찾은 회원에도 권한 바꾸기 폼을 그린다")
+    fun memberSearchByNicknameOrIdShowsRoleForm() {
+        val member = memberRepository.save(
+            MemberFixture.create(nickname = "권한바꿀회원", email = "role@ditto.pics", role = MemberRole.USER),
+        )
+        val roleFormAction = "/admin/members/${member.id}/role"
+
+        listOf("바꿀회", "#${member.id}").forEach { query ->
+            mockMvc.perform(get("/admin/members").param("q", query).with(authentication(admin())))
+                .andExpect(status().isOk)
+                .andExpect(content().string(containsString(roleFormAction)))
+                .andExpect(content().string(containsString("<option value=\"USER\" selected=\"selected\">일반 회원</option>")))
+                .andExpect(content().string(containsString("data-dummy=\"false\"")))
+                .andExpect(content().string(containsString("data-current-role=\"USER\"")))
+                .andExpect(content().string(not(containsString("role@ditto.pics"))))
+        }
+    }
+
+    @Test
     @DisplayName("회원 관리에서 맞는 회원이 없으면 #ID로 찾으라고 안내한다")
     fun memberSearchNoMatch() {
         mockMvc.perform(get("/admin/members").param("q", "없는닉네임").with(authentication(admin())))
@@ -882,6 +901,18 @@ class AdminWebTest {
         )
             .andExpect(redirectedUrl("/admin/members?q=rolechg"))
             .andExpect(flash().attribute("message", "회원 #${member.id}의 권한을 바꿨습니다: 관리자"))
+    }
+
+    @Test
+    @DisplayName("#ID로 찾아 권한을 바꾸면 같은 #ID 검색으로 돌아온다")
+    fun memberRoleChangeKeepsIdQuery() {
+        val member = memberRepository.save(MemberFixture.create(nickname = "idrolechg", email = "idrole@ditto.pics"))
+
+        mockMvc.perform(
+            post("/admin/members/{id}/role", member.id).with(authentication(admin())).with(csrf())
+                .param("role", "ADMIN").param("q", "#${member.id}"),
+        )
+            .andExpect(redirectedUrl("/admin/members?q=%23${member.id}"))
     }
 
     @Test

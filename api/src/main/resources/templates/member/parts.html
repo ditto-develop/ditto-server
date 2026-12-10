@@ -1,13 +1,12 @@
 <!DOCTYPE html>
 <html lang="ko" xmlns:th="http://www.thymeleaf.org">
 <body>
-<!-- 회원 표(재사용). 한 화면에 두 번 그려질 수 있어 (i) id 를 받는다. 호출 컨텍스트의 ${roles}, ${q}, ${admin} 을 사용한다. -->
+<!-- 회원 표(재사용). 한 화면에 두 번 그려질 수 있어 (i) id 를 받는다. -->
 <div th:fragment="memberTable(rows, roleInfoId)" class="tbl-scroll">
     <table class="tbl">
         <thead>
-        <tr><th>ID</th><th>닉네임</th><th>이메일</th><th>상태</th><th>현재 권한</th>
-            <th><span class="with-info">권한 바꾸기
-                <th:block th:replace="~{fragments :: info(${roleInfoId}, '권한 바꾸기', '관리자 권한이 있는 계정만 어드민에 로그인할 수 있습니다. 본인 권한은 여기서 바꿀 수 없습니다.')}"></th:block></span></th>
+        <tr><th>ID</th><th>닉네임</th><th>이메일</th><th>상태</th>
+            <th:block th:replace="~{member/parts :: roleColumnHeaders(${roleInfoId})}"></th:block>
             <th></th></tr>
         </thead>
         <tbody>
@@ -16,22 +15,8 @@
             <td th:text="${m.nickname}">nick</td>
             <td th:text="${m.email}">email</td>
             <td><span th:replace="~{member/parts :: memberStatusBadge(${m.status})}"></span></td>
-            <td>
-                <span class="badge" th:classappend="${m.admin} ? 'info' : 'neutral'" th:text="${m.role.description}">일반 회원</span>
-            </td>
-            <td>
-                <span class="muted" th:if="${admin != null and m.id == admin.memberId}">본인</span>
-                <form class="btn-row" style="margin:0" th:unless="${admin != null and m.id == admin.memberId}"
-                      th:action="@{/admin/members/{id}/role(id=${m.id})}" method="post"
-                      th:attr="data-member=|${m.nickname} (#${m.id})|"
-                      onsubmit="return confirm(this.dataset.member + '의 권한을 ' + this.role.selectedOptions[0].text + '(으)로 바꿉니다. 계속할까요?');">
-                    <input type="hidden" name="q" th:value="${q}"/>
-                    <select name="role" style="width:auto; padding:7px 10px; border:1px solid var(--border); border-radius:8px; font-family:inherit;">
-                        <option th:each="r : ${roles}" th:value="${r}" th:text="${r.description}" th:selected="${r == m.role}"></option>
-                    </select>
-                    <button class="btn sm" type="submit">바꾸기</button>
-                </form>
-            </td>
+            <td><span th:replace="~{member/parts :: roleBadge(${m.role})}"></span></td>
+            <td><th:block th:replace="~{member/parts :: roleChangeForm(${m.id}, ${m.nickname}, ${m.role})}"></th:block></td>
             <td class="actions">
                 <a class="btn secondary sm" th:href="@{/admin/members/{id}/quizzes(id=${m.id},q=${q})}">퀴즈 현황</a>
                 <a class="btn secondary sm" th:href="@{/admin/members/{id}/sanctions(id=${m.id})}">제재 관리</a>
@@ -40,6 +25,29 @@
         </tbody>
     </table>
 </div>
+
+<th:block th:fragment="roleColumnHeaders(roleInfoId)">
+    <th>현재 권한</th>
+    <th><span class="with-info">권한 바꾸기
+        <th:block th:replace="~{fragments :: info(${roleInfoId}, '권한 바꾸기', '관리자 권한이 있는 계정만 어드민에 로그인할 수 있습니다. 본인 권한은 여기서 바꿀 수 없습니다.')}"></th:block></span></th>
+</th:block>
+
+<span th:fragment="roleBadge(role)" class="badge" th:classappend="${role.name() == 'ADMIN'} ? 'info' : 'neutral'" th:text="${role.description}">일반 회원</span>
+
+<!-- 호출 컨텍스트의 ${roles}, ${q}, ${admin} 을 쓴다. 버튼 켜기와 확인 창은 member-role-form.js 가 맡는다.
+     이메일 결과·관리자 표의 행은 Member 라 isDummy 가 없어 닉네임 접두어로 가린다. -->
+<th:block th:fragment="roleChangeForm(memberId, nickname, role)" th:with="isDummy=${#strings.startsWith(nickname, T(com.ditto.api.admin.dummy.DummyMarker).NICKNAME_PREFIX)}">
+    <span class="muted" th:if="${admin != null and memberId == admin.memberId}">본인</span>
+    <form class="btn-row" style="margin:0" th:unless="${admin != null and memberId == admin.memberId}"
+          th:action="@{/admin/members/{id}/role(id=${memberId})}" method="post" data-role-change
+          th:attr="data-member-id=${memberId},data-nickname=${nickname},data-dummy=${isDummy},data-current-role=${role}">
+        <input type="hidden" name="q" th:value="${q}"/>
+        <select name="role" autocomplete="off" style="width:auto; padding:7px 10px; border:1px solid var(--border); border-radius:8px; font-family:inherit;">
+            <option th:each="r : ${roles}" th:value="${r}" th:text="${r.description}" th:selected="${r == role}"></option>
+        </select>
+        <button class="btn sm" type="submit" disabled>바꾸기</button>
+    </form>
+</th:block>
 
 <!-- 회원 상태 배지(재사용). 회원 행이 지워져 status 가 null 이면 탈퇴로 보여 준다. -->
 <th:block th:fragment="memberStatusBadge(status)">
