@@ -799,6 +799,23 @@ class AdminWebTest {
     }
 
     @Test
+    @DisplayName("닉네임이나 #ID로 찾은 회원도 이메일 없이 권한을 바꿀 수 있는 폼을 그린다")
+    fun memberSearchByNicknameOrIdShowsRoleForm() {
+        val member = memberRepository.save(
+            MemberFixture.create(nickname = "권한바꿀회원", email = "role@ditto.pics", role = MemberRole.USER),
+        )
+        val roleFormAction = "/admin/members/${member.id}/role"
+
+        listOf("바꿀회", "#${member.id}").forEach { query ->
+            mockMvc.perform(get("/admin/members").param("q", query).with(authentication(admin())))
+                .andExpect(status().isOk)
+                .andExpect(content().string(containsString(roleFormAction)))
+                .andExpect(content().string(containsString("<option value=\"USER\" selected=\"selected\">일반 회원</option>")))
+                .andExpect(content().string(not(containsString("role@ditto.pics"))))
+        }
+    }
+
+    @Test
     @DisplayName("회원 관리에서 맞는 회원이 없으면 #ID로 찾으라고 안내한다")
     fun memberSearchNoMatch() {
         mockMvc.perform(get("/admin/members").param("q", "없는닉네임").with(authentication(admin())))

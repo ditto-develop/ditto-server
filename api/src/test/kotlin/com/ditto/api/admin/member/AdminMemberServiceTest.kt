@@ -36,12 +36,13 @@ class AdminMemberServiceTest : FreeSpec({
 
     "searchByNicknameOrId 는 #을 붙이면 회원 ID 정확 일치로 찾는다" {
         val repository = mockk<MemberRepository>()
-        every { repository.findById(7L) } returns Optional.of(MemberFixture.create(nickname = "dummy-a", id = 7L))
+        every { repository.findById(7L) } returns Optional.of(MemberFixture.create(nickname = "dummy-a", role = MemberRole.ADMIN, id = 7L))
 
         val result = AdminMemberService(repository).searchByNicknameOrId(" #7 ")
 
         result.members.map { it.memberId } shouldBe listOf(7L)
         result.members.single().isDummy shouldBe true
+        result.members.single().role shouldBe MemberRole.ADMIN
         verify(exactly = 0) { repository.findByNicknameContainingOrderByIdDesc(any(), any()) }
     }
 
