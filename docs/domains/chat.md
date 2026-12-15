@@ -149,6 +149,7 @@ SCHEDULED ──개방 시각 도달──> ACTIVE ──만료 또는 사용자
 - 생존 메트릭: STOMP 전송은 HTTP 메트릭에 안 잡혀서 따로 낸다 — `ditto.chat.messages.sent{outcome=success|rejected|error}`(`ChatStompController`), 현재 세션 수 `ditto.websocket.sessions`·비정상 종료 `ditto.websocket.sessions.closed{reason}`·`ditto.stomp.frames{frame}`(`ChatWebSocketMetrics`). 아웃바운드 큐는 Boot가 내는 `executor_*{name="clientOutboundChannelExecutor"}`로 본다. Grafana 대시보드·알림은 코드 밖(Grafana Cloud)에 있다.
   - Prometheus 이름은 `_`로 바뀌고 카운터에 `_total`이 붙는다: `ditto_chat_messages_sent_total`, `ditto_websocket_sessions`, `ditto_websocket_sessions_closed_total`, `ditto_stomp_frames_total`. 운영에서 확인: `curl localhost:8080/actuator/prometheus | grep ditto_`(prod 프로필만 노출).
   - 전송 실패율: `sum(rate(ditto_chat_messages_sent_total{outcome="error"}[5m])) / sum(rate(ditto_chat_messages_sent_total[5m]))`. 응답시간 p95는 prod의 SLO 버킷(`application-prod.yml`)으로 `histogram_quantile(0.95, sum by (le) (rate(http_server_requests_seconds_bucket[5m])))`.
+  - 끊김 알림(`DittoChatTransportErrors`)은 건수 말고 비율로 건다. 10분간 `sessions_closed{reason=~"transport_error|limit_exceeded"}` ÷ `stomp_frames{frame="connect"}`가 80%를 넘고 10건 이상인 상태가 10분 가면 울린다. 앱 백그라운드·망 전환 때문에 평소에도 20~60%는 끊겨서 건수 기준(10분 10건)은 저녁마다 울렸다(2026-12-13 변경).
 
 ## 핵심 파일
 - 도메인: `domain/.../chat/entity`(`ChatRoom`·`ChatRoomMember`·`ChatMessage`·`ChatPeriod`), `repository`(+`querydsl` 커서 페이징), `converter`(본문 암호화). 스키마: `domain/db/V20260715000000_채팅 테이블 추가.sql`, 생명주기 컬럼은 `V20260803223317_채팅 종료 생명주기 컬럼 추가.sql`, 답장 컬럼은 `V20261201111108_채팅 메시지 답장 대상 컬럼 추가.sql`.
