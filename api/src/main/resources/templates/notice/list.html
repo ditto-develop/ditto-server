@@ -13,7 +13,7 @@
 
             <div class="card">
                 <h2>공지 보내기</h2>
-                <form th:action="@{/admin/notices}" method="post">
+                <form th:action="@{/admin/notices}" method="post" data-notice-form>
                     <div class="field">
                         <label>제목</label>
                         <input type="text" name="title" th:value="${title}" th:maxlength="${titleMaxLength}" required placeholder="예: ditto가 업데이트됐어요"/>
@@ -23,8 +23,30 @@
                         <textarea name="body" rows="3" th:maxlength="${bodyMaxLength}" th:text="${body}" placeholder="예: 이번에 달라진 점을 확인해보세요."></textarea>
                     </div>
                     <div class="field">
-                        <button class="btn" type="submit"
-                                onclick="return confirm('정상 회원 전원에게 보냅니다. 되돌릴 수 없습니다. 보낼까요?')">전원에게 보내기</button>
+                        <div class="field-label-row">
+                            <label for="notice-link-option">눌렀을 때 이동할 곳 (선택)</label>
+                            <th:block th:replace="~{fragments :: info('info-notice-link', '이동할 곳', '푸시나 알림 센터에서 공지를 누르면 이곳으로 갑니다. 고르지 않으면 앱만 열립니다. 외부 주소는 앱 밖 브라우저로 열립니다.')}"></th:block>
+                        </div>
+                        <select id="notice-link-option" name="linkOption">
+                            <option value="">없음 (앱만 열림)</option>
+                            <option th:each="option : ${linkOptions}"
+                                    th:value="${option.name()}"
+                                    th:text="${option.label}"
+                                    th:attr="data-link=${option.fixedLink}"
+                                    th:selected="${linkOption == option}">공지사항 목록</option>
+                        </select>
+                    </div>
+                    <div class="field" data-custom-link-field th:hidden="${linkOption?.name() != 'CUSTOM'}">
+                        <label for="notice-custom-link">직접 입력할 링크</label>
+                        <input id="notice-custom-link" type="text" name="customLink" th:value="${customLink}" th:maxlength="${deepLinkMaxLength}"
+                               th:disabled="${linkOption?.name() != 'CUSTOM'}"
+                               pattern="(/|https://).+" title="/로 시작하는 앱 경로나 https://로 시작하는 주소를 넣으세요."
+                               placeholder="예: /quiz/current/ 또는 https://example.com/event"/>
+                        <p class="muted field-note">앱 화면은 /로 시작하는 경로(예: /quiz/current/), 외부 페이지는 https://로 시작하는 주소를 넣으세요.</p>
+                    </div>
+                    <p class="muted field-note link-preview" data-link-preview hidden><span class="link-preview-text" data-link-preview-text></span><a class="text-link link-preview-open" data-link-preview-open target="_blank" rel="noopener noreferrer" hidden>새 탭에서 열어 보기</a></p>
+                    <div class="field">
+                        <button class="btn" type="submit">전원에게 보내기</button>
                     </div>
                 </form>
             </div>
@@ -34,9 +56,9 @@
                     <th:block th:replace="~{fragments :: info('info-notice-sending', '발송 이력', '[전원에게 보내기]를 누르고 화면이 돌아오면 발송도 끝난 것입니다. 그 뒤에도 발송 중으로 남아 있으면 도중에 서버가 멈춘 것이니, 다시 보내기 전에 서버 담당자에게 확인을 요청하세요.')}"></th:block></h2>
                 <p class="muted" th:if="${notices.isEmpty()}">보낸 공지가 없습니다.</p>
                 <div class="tbl-scroll" th:unless="${notices.isEmpty()}">
-                    <table class="tbl">
+                    <table class="tbl notice-table">
                         <thead>
-                        <tr><th>#</th><th>보낸 시각</th><th>제목</th><th>본문</th>
+                        <tr><th>#</th><th>보낸 시각</th><th>제목</th><th>본문</th><th>이동할 곳</th>
                             <th><span class="with-info">수신 / 대상
                                 <th:block th:replace="~{fragments :: info('info-notice-recipient', '수신과 대상', '대상은 보낸 순간의 정상 회원 수, 수신은 알림 센터에 공지를 남긴 회원 수입니다. 푸시가 기기에 도착한 수는 아닙니다.')}"></th:block></span></th>
                             <th>발송자</th></tr>
@@ -44,9 +66,17 @@
                         <tbody>
                         <tr th:each="n : ${notices}">
                             <td class="num" th:text="${n.id}">1</td>
-                            <td class="num" th:text="${#temporals.format(n.createdAt, 'yy-MM-dd HH:mm')}">-</td>
-                            <td th:text="${n.title}">title</td>
-                            <td class="muted" th:text="${n.body} ?: '-'">body</td>
+                            <td class="num nowrap" th:text="${#temporals.format(n.createdAt, 'yy-MM-dd HH:mm')}">-</td>
+                            <td class="title-cell" th:text="${n.title}">title</td>
+                            <td class="muted title-cell" th:text="${n.body} ?: '-'">body</td>
+                            <td class="notice-link-cell" th:with="label=${n.deepLink != null ? linkLabels.get(n.deepLink) : null}">
+                                <span class="muted" th:if="${n.deepLink == null}">-</span>
+                                <span th:if="${label != null}" th:text="${label}" th:title="${n.deepLink}">공지사항 목록 (노션)</span>
+                                <a th:if="${label == null and n.deepLink != null and n.deepLink.startsWith('https://')}"
+                                   class="text-link" th:href="${n.deepLink}" th:text="${n.deepLink}" th:title="${n.deepLink}"
+                                   target="_blank" rel="noopener noreferrer">https://example.com</a>
+                                <span th:if="${label == null and n.deepLink != null and !n.deepLink.startsWith('https://')}" th:text="${n.deepLink}">/quiz/current/</span>
+                            </td>
                             <td class="num">
                                 <span class="badge caution" th:if="${n.sending}" th:text="'발송 중 · 대상 ' + ${n.targetCount} + '명'">발송 중</span>
                                 <span th:unless="${n.sending}" th:text="${n.recipientCount} + ' / ' + ${n.targetCount} + '명'">0</span>
@@ -60,5 +90,7 @@
         </main>
     </div>
 </div>
+<script th:src="@{/admin/js/notice-form-calc.js}"></script>
+<script th:src="@{/admin/js/notice-form.js}"></script>
 </body>
 </html>
