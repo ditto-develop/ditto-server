@@ -66,6 +66,15 @@
 - 문항별 **대화 힌트 질문**(`quiz.hint_question`, 선택, 최대 200자)은 어드민 퀴즈 폼에서 입력한다. 첫 대화 힌트·질문 카드·답변 비교에 실린다.
 - API: `GET /api/v1/quiz-history`(기록 탭), `GET /api/v1/quiz-history/{quizSetId}`(주차 상세, 완주하지 않았으면 404 `QUIZ_HISTORY_NOT_FOUND`).
 
+## 비회원 웹 퀴즈 (IMP-3)
+- `GET /api/v1/web-quiz/current`, API Key 만 받는다. 지난 운영 주의 활성 1:1 셋 문항·선택지와 선택 비율을 준다. 월요일 00:00 에 대상이 넘어가고 배치는 없다. 진행 중인 회차는 고를 수 없다.
+- 비율은 마감 스냅샷의 `select_count / participant_count`, 0~1 소수 넷째 자리까지(`QuizStatSnapshot.ratioOf`). 앱 기록 탭과 모집단이 같다(마감까지 완주한 사람, 어드민 포함).
+- 셋이 없거나 마감까지 완주한 사람이 0명이면 `quizSet: null`. 서버 시각은 본문 `serverTime`(어드민 시각 오버라이드 포함). 응답은 `Cache-Control: no-store`.
+- 회원 정보·참여 인원·선택 인원은 싣지 않는다. 배경: [ADR 0065](../adr/0065-public-web-quiz-reuses-closing-snapshot.md).
+- dev 확인: 두 주 연속으로 활성 1:1 셋과 완주자가 있어야 전환이 보인다. 어드민 시각 오버라이드를 일요일 23:59:59 와 월요일 00:00 으로 옮겨 `quizSet.weekStartedOn` 이 바뀌는지 본다. 미게시는 지난주 셋이 없거나 완주자가 0명인 월요일로 옮겨 본다. 끝나면 오버라이드를 끈다(dev 전체에 걸린다).
+  - 답을 넣기 전에 시각을 마감 뒤로 옮기면 스냅샷이 그 순간 답으로 굳는다(위 퀴즈 기록·통계 참고). 퀴즈셋 상세의 [통계 스냅샷 다시 만들기]로 푼다.
+- 운영에서 지금 공개 중인 회차 확인: `SELECT qs.id, qs.week_started_on, s.participant_count FROM quiz_set qs LEFT JOIN quiz_set_stat s ON s.quiz_set_id = qs.id WHERE qs.week_started_on = '<지난주 월요일>' AND qs.matching_type = 'ONE_TO_ONE' AND qs.is_active = 1;` 행이 없거나 `participant_count` 가 0 이면 미게시다. 스냅샷이 없으면(`NULL`) 첫 요청이 만든다.
+
 ## 상태 전이
 - 상태 enum: `quiz/entity/QuizProgressStatus`.
 - 답을 낼 때마다 `answeredCount`가 늘고, 문항 수에 닿으면 `COMPLETED`, 그 전에는 `IN_PROGRESS`다(`QuizProgress.recordAnswer`).
