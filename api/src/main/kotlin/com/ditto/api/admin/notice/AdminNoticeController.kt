@@ -4,6 +4,7 @@ import com.ditto.api.admin.auth.AdminPrincipal
 import com.ditto.api.notification.facade.SystemNoticeFacade
 import com.ditto.common.exception.WarnException
 import com.ditto.domain.notification.entity.Notification
+import com.ditto.domain.notification.entity.SystemNoticeDraft
 import io.github.oshai.kotlinlogging.KotlinLogging
 import org.springframework.security.core.annotation.AuthenticationPrincipal
 import org.springframework.stereotype.Controller
@@ -37,7 +38,7 @@ class AdminNoticeController(
         @AuthenticationPrincipal admin: AdminPrincipal,
         redirectAttributes: RedirectAttributes,
     ): String {
-        runCatching { systemNoticeFacade.publish(title, body, admin) }
+        runCatching { systemNoticeFacade.publish(SystemNoticeDraft(title = title, body = body, deepLink = null), admin) }
             .onSuccess { notice ->
                 log.info { "어드민[${admin.displayName}] 이 시스템 공지 #${notice.id} 발송 — 대상 ${notice.targetCount}명 중 ${notice.recipientCount}명" }
                 redirectAttributes.addFlashAttribute("message", "대상 ${notice.targetCount}명 중 ${notice.recipientCount}명에게 공지를 보냈습니다.")

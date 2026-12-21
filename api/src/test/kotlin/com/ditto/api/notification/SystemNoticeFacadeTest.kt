@@ -8,6 +8,7 @@ import com.ditto.domain.member.MemberFixture
 import com.ditto.domain.member.entity.MemberStatus
 import com.ditto.domain.member.repository.MemberRepository
 import com.ditto.domain.notification.entity.NotificationType
+import com.ditto.domain.notification.entity.SystemNoticeDraft
 import com.ditto.domain.notification.repository.NotificationRepository
 import com.ditto.domain.notification.repository.SystemNoticeRepository
 import io.kotest.assertions.throwables.shouldThrow
@@ -15,6 +16,9 @@ import io.kotest.matchers.shouldBe
 import javax.sql.DataSource
 
 private val ADMIN = AdminPrincipal(memberId = 99L, name = "관리자", email = "admin@ditto.pics")
+
+private fun draft(title: String, body: String? = null, deepLink: String? = null) =
+    SystemNoticeDraft(title = title, body = body, deepLink = deepLink)
 
 class SystemNoticeFacadeTest(
     private val systemNoticeFacade: SystemNoticeFacade,
@@ -33,7 +37,7 @@ class SystemNoticeFacadeTest(
         val active = listOf("a", "b").map { saveMember(it) }
         saveMember("left", MemberStatus.LEFT)
 
-        val notice = systemNoticeFacade.publish("ditto가 업데이트됐어요", "이번에 달라진 점을 확인해보세요.", ADMIN)
+        val notice = systemNoticeFacade.publish(draft("ditto가 업데이트됐어요", body = "이번에 달라진 점을 확인해보세요."), ADMIN)
 
         notice.targetCount shouldBe 2
         notice.recipientCount shouldBe 2
@@ -52,12 +56,23 @@ class SystemNoticeFacadeTest(
         }
     }
 
+    "링크가 앱 경로도 https 주소도 아니면 거부하고 이력도 남기지 않는다" {
+        saveMember("a")
+
+        shouldThrow<WarnException> {
+            systemNoticeFacade.publish(draft("공지", deepLink = "http://ditto.pics/"), ADMIN)
+        }
+
+        systemNoticeRepository.count() shouldBe 0
+        notificationRepository.count() shouldBe 0
+    }
+
     // SYSTEM_NOTICE 는 중복을 막지 않는다. 운영이 같은 공지를 다시 보낼 수 있어야 한다.
     "같은 공지를 다시 보내면 새 이력과 새 알림이 생긴다" {
         saveMember("a")
-        systemNoticeFacade.publish("점검 안내", null, ADMIN)
+        systemNoticeFacade.publish(draft("점검 안내"), ADMIN)
 
-        systemNoticeFacade.publish("점검 안내", null, ADMIN).recipientCount shouldBe 1
+        systemNoticeFacade.publish(draft("점검 안내"), ADMIN).recipientCount shouldBe 1
 
         systemNoticeRepository.count() shouldBe 2
         notificationRepository.count() shouldBe 2
@@ -66,20 +81,20 @@ class SystemNoticeFacadeTest(
     "본문은 비워도 되고, 앞뒤 공백은 지운다" {
         saveMember("a")
 
-        val notice = systemNoticeFacade.publish("  공지  ", "   ", ADMIN)
+        val notice = systemNoticeFacade.publish(draft("  공지  ", body = "   "), ADMIN)
 
         notice.title shouldBe "공지"
         notice.body shouldBe null
     }
 
     "제목이 비어 있으면 거부하고 이력도 남기지 않는다" {
-        shouldThrow<WarnException> { systemNoticeFacade.publish("   ", "본문", ADMIN) }
+        shouldThrow<WarnException> { systemNoticeFacade.publish(draft("   ", body = "본문"), ADMIN) }
 
         systemNoticeRepository.count() shouldBe 0
     }
 
     "활성 회원이 없으면 대상 0·수신 0 으로 이력만 남는다" {
-        val notice = systemNoticeFacade.publish("공지", null, ADMIN)
+        val notice = systemNoticeFacade.publish(draft("공지"), ADMIN)
 
         notice.targetCount shouldBe 0
         notice.recipientCount shouldBe 0
