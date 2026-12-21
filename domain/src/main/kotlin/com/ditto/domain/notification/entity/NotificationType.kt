@@ -219,13 +219,13 @@ enum class NotificationType(
 
     /**
      * 운영 공지와 업데이트 안내. 같은 내용을 다시 보낼 수 있어야 해서 중복을 막지 않는다.
-     * 대상은 공지 이력이며, 어느 공지에서 나온 알림인지 추적하는 데만 쓴다. 눌러도 이동하지 않는다.
+     * 대상은 공지 이력이다. 눌렀을 때 갈 곳도 그 공지에 저장된 링크로 정한다.
      */
     SYSTEM_NOTICE(
         NotificationCategory.SYSTEM,
         NotificationTarget.SYSTEM_NOTICE,
         DuplicatePolicy.ALLOW,
-        DeepLinkTarget.NONE,
+        DeepLinkTarget.SYSTEM_NOTICE_LINK,
     ),
 
     /**

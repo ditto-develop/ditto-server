@@ -5,6 +5,7 @@ import com.ditto.domain.chat.repository.ChatRoomRepository
 import com.ditto.domain.notification.entity.DeepLinkTarget
 import com.ditto.domain.notification.entity.Notification
 import com.ditto.domain.notification.entity.NotificationTarget
+import com.ditto.domain.notification.repository.SystemNoticeRepository
 import com.ditto.domain.quiz.entity.MatchingType
 import com.ditto.domain.quiz.repository.QuizSetRepository
 import com.ditto.domain.rematch.repository.RematchRepository
@@ -20,6 +21,7 @@ class NotificationDeepLinks(
     private val chatRoomRepository: ChatRoomRepository,
     private val quizSetRepository: QuizSetRepository,
     private val rematchRepository: RematchRepository,
+    private val systemNoticeRepository: SystemNoticeRepository,
 ) {
 
     /** 푸시 한 건용. 대상을 그때그때 조회한다. */
@@ -46,6 +48,7 @@ class NotificationDeepLinks(
                 targetId?.let(lookup.sourceChatRoomIdOf)?.let { chatRoomPath(ChatRoomType.GROUP, it) + RATING_PATH }
             DeepLinkTarget.CURRENT_QUIZ -> CURRENT_QUIZ_PATH
             DeepLinkTarget.SANCTION -> SANCTION_PATH
+            DeepLinkTarget.SYSTEM_NOTICE_LINK -> targetId?.let(lookup.noticeDeepLinkOf)
             DeepLinkTarget.NONE -> null
         }
     }
@@ -72,6 +75,7 @@ class NotificationDeepLinks(
         chatRoomTypeOf = { roomId -> chatRoomRepository.findById(roomId).orElse(null)?.sourceType },
         matchingTypeOf = { quizSetId -> quizSetRepository.findById(quizSetId).orElse(null)?.matchingType },
         sourceChatRoomIdOf = { rematchId -> rematchRepository.findById(rematchId).orElse(null)?.sourceChatRoomId },
+        noticeDeepLinkOf = { noticeId -> systemNoticeRepository.findById(noticeId).orElse(null)?.deepLink },
     )
 
     private fun batchLookup(notifications: List<Notification>): TargetLookup {
@@ -89,11 +93,15 @@ class NotificationDeepLinks(
         val sourceChatRoomIdByRematchId = targetIdsByKind[NotificationTarget.REMATCH]
             ?.let { ids -> rematchRepository.findAllById(ids.distinct()).associate { it.id to it.sourceChatRoomId } }
             .orEmpty()
+        val deepLinkByNoticeId = targetIdsByKind[NotificationTarget.SYSTEM_NOTICE]
+            ?.let { ids -> systemNoticeRepository.findAllById(ids.distinct()).associate { it.id to it.deepLink } }
+            .orEmpty()
 
         return TargetLookup(
             chatRoomTypeOf = chatRoomTypeById::get,
             matchingTypeOf = matchingTypeByQuizSetId::get,
             sourceChatRoomIdOf = sourceChatRoomIdByRematchId::get,
+            noticeDeepLinkOf = deepLinkByNoticeId::get,
         )
     }
 
@@ -101,6 +109,7 @@ class NotificationDeepLinks(
         val chatRoomTypeOf: (Long) -> ChatRoomType?,
         val matchingTypeOf: (Long) -> MatchingType?,
         val sourceChatRoomIdOf: (Long) -> Long?,
+        val noticeDeepLinkOf: (Long) -> String?,
     )
 
     companion object {

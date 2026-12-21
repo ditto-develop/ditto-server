@@ -6,6 +6,7 @@ import com.ditto.api.notification.notifier.SystemNoticeNotifier
 import com.ditto.domain.member.entity.MemberStatus
 import com.ditto.domain.member.repository.MemberRepository
 import com.ditto.domain.notification.entity.SystemNotice
+import com.ditto.domain.notification.entity.SystemNoticeDraft
 import org.springframework.stereotype.Component
 
 /**
@@ -24,9 +25,9 @@ class SystemNoticeFacade(
 ) {
 
     /** 활성 회원 전원에게 보낸다. 수신 수가 기록된 이력을 돌려준다. */
-    fun publish(title: String, body: String?, author: AdminPrincipal): SystemNotice {
+    fun publish(draft: SystemNoticeDraft, author: AdminPrincipal): SystemNotice {
         val memberIds = memberRepository.findAllIdsByStatus(MemberStatus.ACTIVE)
-        val notice = adminNoticeService.record(title, body, author, targetCount = memberIds.size)
+        val notice = adminNoticeService.record(draft, author, targetCount = memberIds.size)
         val recipientCount = systemNoticeNotifier.notifyPublished(notice, memberIds)
         return adminNoticeService.recordRecipientCount(notice.id, recipientCount)
     }

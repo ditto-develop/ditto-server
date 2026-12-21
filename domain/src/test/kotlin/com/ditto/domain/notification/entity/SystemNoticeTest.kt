@@ -5,6 +5,7 @@ import com.ditto.domain.notification.SystemNoticeFixture
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.FreeSpec
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldContain
 
 class SystemNoticeTest : FreeSpec({
 
@@ -48,6 +49,74 @@ class SystemNoticeTest : FreeSpec({
 
         "본문이 500자를 넘으면 거부한다" {
             shouldThrow<WarnException> { SystemNoticeFixture.create(body = "가".repeat(501)) }
+        }
+    }
+
+    "링크" - {
+        "비어 있으면 링크 없는 공지다" {
+            SystemNoticeFixture.create(deepLink = "   ").deepLink shouldBe null
+            SystemNoticeFixture.create(deepLink = null).deepLink shouldBe null
+        }
+
+        "앱 경로는 끝 슬래시를 붙이고, 쿼리와 해시는 슬래시 뒤에 둔다" {
+            SystemNoticeFixture.create(deepLink = " /quiz/current ").deepLink shouldBe "/quiz/current/"
+            SystemNoticeFixture.create(deepLink = "/matching?tab=accept").deepLink shouldBe "/matching/?tab=accept"
+            SystemNoticeFixture.create(deepLink = "/records#top").deepLink shouldBe "/records/#top"
+            SystemNoticeFixture.create(deepLink = "/matching/group/").deepLink shouldBe "/matching/group/"
+            SystemNoticeFixture.create(deepLink = "/").deepLink shouldBe "/"
+        }
+
+        "https 주소는 그대로 둔다" {
+            val notion = "https://absorbed-platypus-f50.notion.site/3fc6d9645e8b8089b7a2dc0ba9121ae8?source=copy_link"
+
+            SystemNoticeFixture.create(deepLink = notion).deepLink shouldBe notion
+            SystemNoticeFixture.create(deepLink = "https://ditto.pics/quiz/current/").deepLink shouldBe "https://ditto.pics/quiz/current/"
+        }
+
+        "앱 웹뷰 안에서 열리는 도메인은 거부한다" {
+            listOf(
+                "https://pf.kakao.com/_abc",
+                "https://kakao.com/",
+                "https://appleid.apple.com/",
+                "https://api.ditto.pics/",
+                "https://ALPHA.ditto.pics/",
+                "https://pf.kakao.com./_abc",
+                "https://ditto.pics./quiz/current/",
+                "https://ditto.pics@evil.example/",
+                "https://ditto.pics.evil.example/",
+                "https://ditto.picsart.com/",
+            ).forEach { link ->
+                shouldThrow<WarnException> { SystemNoticeFixture.create(deepLink = link) }
+            }
+        }
+
+        "앱 경로도 https 주소도 아니면 거부한다" {
+            listOf(
+                "http://ditto.pics/",
+                "javascript:alert(1)",
+                "intent://scan/#Intent;scheme=zxing;end",
+                "https:///no-host",
+                "https://exa mple.com/",
+                "//evil.example/",
+                "/\\evil.example/",
+                "/quiz current/",
+                "quiz/current/",
+            ).forEach { link ->
+                shouldThrow<WarnException> { SystemNoticeFixture.create(deepLink = link) }
+            }
+        }
+
+        "//로 시작하면 다른 사이트 주소로 읽히니 따로 안내한다" {
+            val error = shouldThrow<WarnException> { SystemNoticeFixture.create(deepLink = "//evil.example/") }
+
+            error.message shouldContain "//"
+        }
+
+        "끝 슬래시까지 붙인 길이가 500자를 넘으면 거부한다" {
+            val fullPath = "/" + "a".repeat(498) + "/"
+            SystemNoticeFixture.create(deepLink = fullPath).deepLink shouldBe fullPath
+
+            shouldThrow<WarnException> { SystemNoticeFixture.create(deepLink = "/" + "a".repeat(499)) }
         }
     }
 })

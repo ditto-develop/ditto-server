@@ -96,7 +96,7 @@ class NotificationControllerTest : RestDocsTest() {
                                 fieldWithPath("data.notifications[].targetId")
                                     .description("이동 대상 ID. 무엇을 가리키는지는 type 이 정한다").optional(),
                                 fieldWithPath("data.notifications[].deepLink")
-                                    .description("눌렀을 때 이동할 FE 경로(끝 슬래시 포함). 이동할 곳이 없으면 null").optional(),
+                                    .description("눌렀을 때 이동할 FE 경로(끝 슬래시 포함). SYSTEM_NOTICE 는 https 외부 주소일 수 있다. 이동할 곳이 없으면 null").optional(),
                                 fieldWithPath("data.notifications[].readAt")
                                     .description("읽은 시각. null 이면 안읽음").optional(),
                                 fieldWithPath("data.notifications[].createdAt")

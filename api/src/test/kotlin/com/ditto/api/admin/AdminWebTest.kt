@@ -2,6 +2,7 @@ package com.ditto.api.admin
 
 import com.ditto.api.admin.auth.AdminPrincipal
 import com.ditto.api.admin.match.OneToOneCandidateCounts
+import com.ditto.api.admin.notice.SystemNoticeLinkOption
 import com.ditto.api.match.matching.MatchScore
 import com.ditto.api.match.matching.ScoredMatch
 import com.ditto.api.match.service.CandidateGenerationSummary
@@ -222,6 +223,48 @@ class AdminWebTest {
             it.type shouldBe NotificationType.SYSTEM_NOTICE
             it.targetId shouldBe notice.id
         }
+    }
+
+    @Test
+    @DisplayName("공지 폼에서 고른 이동할 곳이 공지 링크로 남는다")
+    fun publishSystemNoticeWithLinkOption() {
+        mockMvc.perform(
+            post("/admin/notices").with(authentication(admin())).with(csrf())
+                .param("title", "이번 주 퀴즈가 열렸어요").param("linkOption", "CURRENT_QUIZ").param("customLink", "/ignored/"),
+        ).andExpect(status().is3xxRedirection)
+
+        systemNoticeRepository.findAllByOrderByIdDesc().single().deepLink shouldBe "/quiz/current/"
+    }
+
+    @Test
+    @DisplayName("직접 입력을 고르면 입력한 링크가 공지 링크로 남고 이력 표에 보인다")
+    fun publishSystemNoticeWithCustomLink() {
+        mockMvc.perform(
+            post("/admin/notices").with(authentication(admin())).with(csrf())
+                .param("title", "새 공지").param("linkOption", "CUSTOM").param("customLink", " https://example.com/event "),
+        ).andExpect(status().is3xxRedirection)
+
+        systemNoticeRepository.findAllByOrderByIdDesc().single().deepLink shouldBe "https://example.com/event"
+        mockMvc.perform(get("/admin/notices").with(authentication(admin())))
+            .andExpect(status().isOk)
+            .andExpect(content().string(containsString("https://example.com/event")))
+    }
+
+    @Test
+    @DisplayName("직접 입력 링크가 비었거나 형식이 틀리면 보내지 않고 고른 값을 돌려준다")
+    fun publishSystemNoticeRejectsInvalidCustomLink() {
+        listOf("   ", "http://example.com/").forEach { customLink ->
+            mockMvc.perform(
+                post("/admin/notices").with(authentication(admin())).with(csrf())
+                    .param("title", "새 공지").param("linkOption", "CUSTOM").param("customLink", customLink),
+            )
+                .andExpect(status().is3xxRedirection)
+                .andExpect(flash().attributeExists("error"))
+                .andExpect(flash().attribute("linkOption", SystemNoticeLinkOption.CUSTOM))
+                .andExpect(flash().attribute("customLink", customLink))
+        }
+
+        systemNoticeRepository.count() shouldBe 0
     }
 
     @Test

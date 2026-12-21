@@ -5,6 +5,7 @@ import com.ditto.api.admin.notice.AdminNoticeService
 import com.ditto.api.notification.facade.SystemNoticeFacade
 import com.ditto.api.notification.notifier.SystemNoticeNotifier
 import com.ditto.domain.member.repository.MemberRepository
+import com.ditto.domain.notification.entity.SystemNoticeDraft
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.FreeSpec
 import io.mockk.every
@@ -23,10 +24,10 @@ class SystemNoticeFacadeFailureTest : FreeSpec({
         every { memberRepository.findAllIdsByStatus(any()) } throws DataAccessResourceFailureException("커넥션을 얻지 못했습니다")
 
         shouldThrow<DataAccessResourceFailureException> {
-            facade.publish("공지", null, AdminPrincipal(1L, "관리자", "admin@ditto.pics"))
+            facade.publish(SystemNoticeDraft(title = "공지", body = null, deepLink = null), AdminPrincipal(1L, "관리자", "admin@ditto.pics"))
         }
 
-        verify(exactly = 0) { adminNoticeService.record(any(), any(), any(), any()) }
+        verify(exactly = 0) { adminNoticeService.record(any(), any(), any()) }
         verify(exactly = 0) { systemNoticeNotifier.notifyPublished(any(), any()) }
     }
 })

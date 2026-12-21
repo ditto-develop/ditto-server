@@ -386,6 +386,7 @@ table.tbl td.num { color: var(--text-sub); font-variant-numeric: tabular-nums; }
     border-color: var(--primary);
     box-shadow: 0 0 0 3px rgba(108, 92, 231, 0.12);
 }
+.field-note { margin: 6px 0 0; font-size: 12px; }
 .field-row { display: flex; gap: 14px; flex-wrap: wrap; }
 .field-row .field { flex: 1; min-width: 120px; }
 /* 버튼만 든 칸은 버튼 폭만 쓰고 나머지를 입력칸에 준다. */
@@ -431,6 +432,12 @@ h2 .text-link, .muted + .text-link { margin-left: 10px; }
 .alert-close:hover { background: rgba(20, 23, 40, 0.06); }
 
 .muted { color: var(--text-muted); }
+.link-preview { margin: 0 0 12px; overflow-wrap: anywhere; }
+.link-preview-text { white-space: pre-line; }
+.link-preview-open:not([hidden]) { display: block; }
+td.notice-link-cell { max-width: 240px; }
+.notice-link-cell > * { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.notice-table td.nowrap { white-space: nowrap; }
 .inline-form { display: inline; }
 hr.sep { border: none; border-top: 1px solid var(--border); margin: 20px 0; }
 

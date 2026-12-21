@@ -20,7 +20,7 @@
 - `NotificationDeepLinks` — 알림을 눌렀을 때 갈 FE 경로. 푸시와 알림 목록 응답이 같이 쓴다.
 - `PushSender` — FCM 어댑터(infrastructure). 비동기 발송, 결과(실패한 기기마다의 실패 코드와 무효 토큰 `UNREGISTERED`)를 콜백으로 돌려준다.
 - `PushSendHistory` — 알림 한 건을 푸시로 보냈는지, 건너뛰었다면 왜인지(`PushSkipReason`)와 보낸·실패한 기기 수, 실패 코드. 운영 지표의 발송·실패 수가 센다.
-- `SystemNotice` — 어드민이 보낸 시스템 공지 한 건의 이력(제목·본문·발송자·대상 수·수신 수). 수신자별 행은 `Notification`이다.
+- `SystemNotice` — 어드민이 보낸 시스템 공지 한 건의 이력(제목·본문·이동 링크·발송자·대상 수·수신 수). 수신자별 행은 `Notification`이다.
 
 ## 유형 표 (FE 계약)
 
@@ -104,12 +104,12 @@
 - **payload** — `notification`(title·body는 저장 문구 그대로) + `data`(전부 문자열: `notificationId`·`type`·`deepLink`).
 - **deepLink** — FE 라우트 경로, **끝 슬래시 필수**(`trailingSlash: true`, 쿼리는 슬래시 뒤). 채팅 계열은 방 종류로 갈린다
   (GROUP→`/chat/group/{id}/`, PERSONAL·REMATCH→`/chat/one-on-one/{id}/` — FE 방 목록과 같은 이분법).
-  `MATCH_RESULT`·`NO_MATCH`→그 주 퀴즈셋의 매칭 유형으로 갈린다(1:1→`/matching/`, 그룹→`/matching/group/` — 채팅과 같은 이분법. 퀴즈셋이 없으면 유형을 몰라 deepLink 없이), `MATCH_REQUESTED`→`/matching/?tab=accept`, `MATCH_ACCEPTED`·`MATCH_REJECTED`·`SECRET_MATCH_RESULT`→`/matching/`(1:1 전용이라 분기 없음), `SECRET_MATCH_REMINDER`→없음(목~일에는 이번 주 퀴즈 화면이 비어 있어 홈 카드에서 퀴즈로 들어간다), `GROUP_NOT_FORMED`→`/matching/group/`, `QUIZ_OPENED`·`QUIZ_CLOSING_SOON`→`/quiz/current/`, `REVIEW_REQUEST`·`REVIEW_REMINDER`→방 경로+`rate/`, `REMATCH_REQUESTED`·`REMATCH_REJECTED`→쌍이 나온 그룹 방 경로+`rate/`(의사를 제출하는 화면), `SYSTEM_NOTICE`·`REPORT_ACTIONED`→없음(탭하면 앱만 열림 — `target_id`는 추적용), `SANCTION_IMPOSED`→`/sanction/`(제재 회원이 열 수 있는 유일한 안내 화면).
+  `MATCH_RESULT`·`NO_MATCH`→그 주 퀴즈셋의 매칭 유형으로 갈린다(1:1→`/matching/`, 그룹→`/matching/group/` — 채팅과 같은 이분법. 퀴즈셋이 없으면 유형을 몰라 deepLink 없이), `MATCH_REQUESTED`→`/matching/?tab=accept`, `MATCH_ACCEPTED`·`MATCH_REJECTED`·`SECRET_MATCH_RESULT`→`/matching/`(1:1 전용이라 분기 없음), `SECRET_MATCH_REMINDER`→없음(목~일에는 이번 주 퀴즈 화면이 비어 있어 홈 카드에서 퀴즈로 들어간다), `GROUP_NOT_FORMED`→`/matching/group/`, `QUIZ_OPENED`·`QUIZ_CLOSING_SOON`→`/quiz/current/`, `REVIEW_REQUEST`·`REVIEW_REMINDER`→방 경로+`rate/`, `REMATCH_REQUESTED`·`REMATCH_REJECTED`→쌍이 나온 그룹 방 경로+`rate/`(의사를 제출하는 화면), `SYSTEM_NOTICE`→공지에 저장된 링크(`system_notice.deep_link`, 앱 경로나 https 외부 주소, 없으면 없음), `REPORT_ACTIONED`→없음(탭하면 앱만 열림 — `target_id`는 추적용), `SANCTION_IMPOSED`→`/sanction/`(제재 회원이 열 수 있는 유일한 안내 화면).
   방이 지워졌으면 deepLink 없이 보낸다.
   알림 목록 응답(`NotificationResponse.deepLink`)도 같은 값을 준다. 알림 센터가 `type`·`targetId`로 행선지를 따로 정하면
   푸시와 어긋나고, 방 목록에 없는 방(나간 방)은 찾지 못하기 때문이다. 유형마다 갈 화면의 종류는
   `NotificationType.deepLinkTarget`(domain `DeepLinkTarget`)이 정하고, 실제 경로 문자열은 api 의 `NotificationDeepLinks`가 만든다.
-  목록은 한 페이지의 대상을 종류별(방, 퀴즈셋, 재매칭 쌍)로 한 번씩만 조회한다. 대상을 읽을지는
+  목록은 한 페이지의 대상을 종류별(방, 퀴즈셋, 재매칭 쌍, 공지)로 한 번씩만 조회한다. 대상을 읽을지는
   `DeepLinkTarget.readsTargetRow`가, 그 종류는 `NotificationType.target`이 정한다. 화면과 `target`이 엇갈리면(방 화면인데 대상이 1:1 매칭 등)
   `NotificationDeepLinksTest`의 단건/일괄 일치 검사가 깨진다.
 - **뱃지** — 미읽음 수 API 와 같은 기준(`Notification.retentionFrom()` — 30일 창·실제 시각)이라
@@ -139,6 +139,14 @@
 ## 시스템 공지
 
 어드민이 `/admin/notices`에서 제목·본문을 넣고 보내면 활성 회원 전원에게 `SYSTEM_NOTICE`가 적재·푸시된다.
+
+- **눌렀을 때 갈 곳을 공지마다 고른다(#426, [ADR 0066](../adr/0066-system-notice-deep-link.md)).** 폼에서 정해진 화면(`SystemNoticeLinkOption`: 노션 공지사항 목록·이번 주 퀴즈·매칭·채팅 목록)이나 직접 입력을 고른다. 링크는 `system_notice.deep_link`에 남고, 수신자별 알림은 `target_id`로 그 공지를 읽어 푸시와 알림 목록에 같은 값을 준다. 고르지 않으면 지금처럼 앱만 열린다.
+  - 받는 값은 `/`로 시작하는 앱 경로(끝 슬래시는 서버가 붙인다, `//host`·`/\host`는 거부)나 `https://` 주소뿐이다. 검증은 `SystemNotice.create`가 한다.
+  - 외부 주소는 앱(ditto-fe)이 웹뷰 밖 브라우저로 연다. 아무 https 주소나 받는 대신 보내기 확인창에 도메인과 전체 주소를 띄우고, 이력 표에 링크를 남긴다.
+  - 앱 웹뷰 안에서 열리는 도메인(ditto-fe `capacitor.config.ts`의 `allowNavigation`: `*.ditto.pics`, `*.kakao.com`, `appleid.apple.com`)은 거부한다. 외부 브라우저로 넘어가지 않고 앱 화면을 덮기 때문이다. `ditto.pics`·`www.ditto.pics`는 앱 경로로 읽혀 받는다. iOS Capacitor 가 `https://ditto.pics`로 시작하는 주소를 앱 주소로 보므로 `ditto.pics`로 시작하는 다른 호스트, userinfo(`@`)가 든 주소, 끝 점 호스트(`kakao.com.`)도 거부한다. FE 가 `allowNavigation`을 늘리면 이 목록도 같이 늘린다.
+  - 링크는 알림 행이 아니라 공지 행에 있어서, 잘못 보낸 공지의 `deep_link`를 UPDATE 하면 알림 센터의 이동은 바로 바뀐다(운영 DB 쓰기는 허락 뒤). 이미 도착한 푸시는 payload 에 링크가 박혀 고칠 수 없다.
+  - 배포 순서: `ALTER` 먼저(ddl-auto=validate) → FE(언제든, 처리만 늘어난다) → 서버. 외부 주소 공지는 FE 배포 뒤에만 보낸다. 옛 FE 는 외부 주소를 무시해 눌러도 앱만 열린다.
+  - dev 확인: dev 에서도 활성 회원 전원에게 간다. 없음·앱 경로·외부 주소로 하나씩 보내고, 이력 표의 이동할 곳 칸(또는 `SELECT id, deep_link FROM system_notice ORDER BY id DESC LIMIT 5`)으로 저장값을 본다. 앱에서는 알림 센터 누르기와 푸시 탭을 iOS·Android, 앱 꺼짐·백그라운드·켜짐(로컬 배너) 상태로 본다.
 
 - **이력은 `system_notice`에 따로 남긴다.** `notification` 행은 수신자별 기록이라 "언제 누가 무엇을 몇 명에게"를 볼 수 없고 30일 뒤 지워진다. 이력은 제목·본문·발송자(ID·이름·이메일 스냅샷)·대상 수·수신 수를 담고 상태 컬럼은 없다.
 - **발송은 어드민 요청 안에서 동기로 끝난다.** 다른 전원 알림(`QUIZ_OPENED`)과 같다. `SystemNoticeFacade`가 **대상 조회 → 이력(대상 수) 커밋 → 적재 → 수신 수 기록** 순으로 트랜잭션 없이 조율한다. 조회를 먼저 하는 이유는 조회가 실패하면 이력 없이 오류로 끝나야 하기 때문이다 — 사람이 결과를 보는 경로라 스케줄러처럼 삼키지 않는다.
