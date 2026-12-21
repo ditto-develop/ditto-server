@@ -40,6 +40,9 @@ enum class DeepLinkTarget(val readsTargetRow: Boolean) {
     /** 제재 안내 화면. 정지·차단 회원도 열 수 있다. */
     SANCTION(readsTargetRow = false),
 
+    /** 공지를 보낼 때 어드민이 정한 곳. 공지 행에 링크가 없으면 앱만 열린다. */
+    SYSTEM_NOTICE_LINK(readsTargetRow = true),
+
     /** 이동할 곳이 없다. 누르면 앱만 열린다. */
     NONE(readsTargetRow = false),
 }

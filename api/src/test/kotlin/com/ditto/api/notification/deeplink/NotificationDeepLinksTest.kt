@@ -3,7 +3,9 @@ package com.ditto.api.notification.deeplink
 import com.ditto.domain.chat.ChatRoomFixture
 import com.ditto.domain.chat.repository.ChatRoomRepository
 import com.ditto.domain.notification.NotificationFixture
+import com.ditto.domain.notification.SystemNoticeFixture
 import com.ditto.domain.notification.entity.NotificationType
+import com.ditto.domain.notification.repository.SystemNoticeRepository
 import com.ditto.domain.quiz.QuizSetFixture
 import com.ditto.domain.quiz.entity.MatchingType
 import com.ditto.domain.quiz.repository.QuizSetRepository
@@ -24,9 +26,15 @@ class NotificationDeepLinksTest : FreeSpec({
     val chatRoomRepository = mockk<ChatRoomRepository>()
     val quizSetRepository = mockk<QuizSetRepository>()
     val rematchRepository = mockk<RematchRepository>()
-    val notificationDeepLinks = NotificationDeepLinks(chatRoomRepository, quizSetRepository, rematchRepository)
+    val systemNoticeRepository = mockk<SystemNoticeRepository>()
+    val notificationDeepLinks = NotificationDeepLinks(
+        chatRoomRepository,
+        quizSetRepository,
+        rematchRepository,
+        systemNoticeRepository,
+    )
 
-    beforeTest { clearMocks(chatRoomRepository, quizSetRepository, rematchRepository) }
+    beforeTest { clearMocks(chatRoomRepository, quizSetRepository, rematchRepository, systemNoticeRepository) }
 
     var notificationSequence = 0L
     fun notification(type: NotificationType, targetId: Long?) =
@@ -43,6 +51,10 @@ class NotificationDeepLinksTest : FreeSpec({
         every { rematchRepository.findAllById(any<Iterable<Long>>()) } returns listOf(
             RematchFixture.create(sourceChatRoomId = 55L, id = 40L),
         )
+        every { systemNoticeRepository.findAllById(any<Iterable<Long>>()) } returns listOf(
+            SystemNoticeFixture.create(deepLink = "https://absorbed-platypus-f50.notion.site/notice", id = 60L),
+            SystemNoticeFixture.create(deepLink = null, id = 61L),
+        )
         val groupChat = notification(NotificationType.CHAT_MESSAGE, targetId = 10L)
         val sameGroupChat = notification(NotificationType.CHAT_ENDING_SOON, targetId = 10L)
         val personalReview = notification(NotificationType.REVIEW_REQUEST, targetId = 20L)
@@ -50,7 +62,9 @@ class NotificationDeepLinksTest : FreeSpec({
         val groupWeekResult = notification(NotificationType.MATCH_RESULT, targetId = 30L)
         val rematchRequest = notification(NotificationType.REMATCH_REQUESTED, targetId = 40L)
         val sanction = notification(NotificationType.SANCTION_IMPOSED, targetId = 50L)
-        val notice = notification(NotificationType.SYSTEM_NOTICE, targetId = null)
+        val linkedNotice = notification(NotificationType.SYSTEM_NOTICE, targetId = 60L)
+        val sameLinkedNotice = notification(NotificationType.SYSTEM_NOTICE, targetId = 60L)
+        val plainNotice = notification(NotificationType.SYSTEM_NOTICE, targetId = 61L)
 
         val deepLinkById = notificationDeepLinks.deepLinksByNotificationId(
             listOf(
@@ -61,7 +75,9 @@ class NotificationDeepLinksTest : FreeSpec({
                 groupWeekResult,
                 rematchRequest,
                 sanction,
-                notice,
+                linkedNotice,
+                sameLinkedNotice,
+                plainNotice,
             ),
         )
 
@@ -72,10 +88,13 @@ class NotificationDeepLinksTest : FreeSpec({
         deepLinkById[groupWeekResult.id] shouldBe "/matching/group/"
         deepLinkById[rematchRequest.id] shouldBe "/chat/group/55/rate/"
         deepLinkById[sanction.id] shouldBe "/sanction/"
-        deepLinkById[notice.id] shouldBe null
+        deepLinkById[linkedNotice.id] shouldBe "https://absorbed-platypus-f50.notion.site/notice"
+        deepLinkById[sameLinkedNotice.id] shouldBe "https://absorbed-platypus-f50.notion.site/notice"
+        deepLinkById[plainNotice.id] shouldBe null
         verify(exactly = 1) { chatRoomRepository.findAllById(listOf(10L, 20L, 99L)) }
         verify(exactly = 1) { quizSetRepository.findAllById(listOf(30L)) }
         verify(exactly = 1) { rematchRepository.findAllById(listOf(40L)) }
+        verify(exactly = 1) { systemNoticeRepository.findAllById(listOf(60L, 61L)) }
         verify(exactly = 0) { chatRoomRepository.findById(any()) }
     }
 
@@ -83,12 +102,15 @@ class NotificationDeepLinksTest : FreeSpec({
         val room = ChatRoomFixture.group(id = 10L)
         val quizSet = QuizSetFixture.create(matchingType = MatchingType.GROUP, id = 10L)
         val pair = RematchFixture.create(sourceChatRoomId = 55L, id = 10L)
+        val notice = SystemNoticeFixture.create(deepLink = "/quiz/current/", id = 10L)
         every { chatRoomRepository.findById(10L) } returns Optional.of(room)
         every { quizSetRepository.findById(10L) } returns Optional.of(quizSet)
         every { rematchRepository.findById(10L) } returns Optional.of(pair)
+        every { systemNoticeRepository.findById(10L) } returns Optional.of(notice)
         every { chatRoomRepository.findAllById(any<Iterable<Long>>()) } returns listOf(room)
         every { quizSetRepository.findAllById(any<Iterable<Long>>()) } returns listOf(quizSet)
         every { rematchRepository.findAllById(any<Iterable<Long>>()) } returns listOf(pair)
+        every { systemNoticeRepository.findAllById(any<Iterable<Long>>()) } returns listOf(notice)
 
         NotificationType.entries.forEach { type ->
             val notification = notification(type, targetId = 10L)
@@ -103,17 +125,20 @@ class NotificationDeepLinksTest : FreeSpec({
         every { chatRoomRepository.findAllById(any<Iterable<Long>>()) } returns emptyList()
         every { quizSetRepository.findAllById(any<Iterable<Long>>()) } returns emptyList()
         every { rematchRepository.findAllById(any<Iterable<Long>>()) } returns emptyList()
+        every { systemNoticeRepository.findAllById(any<Iterable<Long>>()) } returns emptyList()
         val missingQuizSet = notification(NotificationType.MATCH_RESULT, targetId = 1L)
         val missingPair = notification(NotificationType.REMATCH_REQUESTED, targetId = 2L)
         val noTargetRoom = notification(NotificationType.GROUP_FORMED, targetId = null)
+        val missingNotice = notification(NotificationType.SYSTEM_NOTICE, targetId = 3L)
 
         val deepLinkById = notificationDeepLinks.deepLinksByNotificationId(
-            listOf(missingQuizSet, missingPair, noTargetRoom),
+            listOf(missingQuizSet, missingPair, noTargetRoom, missingNotice),
         )
 
         deepLinkById[missingQuizSet.id] shouldBe null
         deepLinkById[missingPair.id] shouldBe null
         deepLinkById[noTargetRoom.id] shouldBe null
+        deepLinkById[missingNotice.id] shouldBe null
     }
 
     "조회가 필요 없는 유형만 있으면 아무것도 조회하지 않는다" {
@@ -131,5 +156,6 @@ class NotificationDeepLinksTest : FreeSpec({
         verify(exactly = 0) { chatRoomRepository.findAllById(any<Iterable<Long>>()) }
         verify(exactly = 0) { quizSetRepository.findAllById(any<Iterable<Long>>()) }
         verify(exactly = 0) { rematchRepository.findAllById(any<Iterable<Long>>()) }
+        verify(exactly = 0) { systemNoticeRepository.findAllById(any<Iterable<Long>>()) }
     }
 })

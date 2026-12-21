@@ -12,12 +12,15 @@ import com.ditto.domain.member.entity.MemberNotificationSetting
 import com.ditto.domain.member.repository.MemberNotificationSettingRepository
 import com.ditto.domain.notification.MemberDeviceFixture
 import com.ditto.domain.notification.NotificationFixture
+import com.ditto.domain.notification.SystemNoticeFixture
 import com.ditto.domain.notification.entity.NotificationType
 import com.ditto.domain.notification.entity.PushSendHistory
 import com.ditto.domain.notification.entity.PushSkipReason
+import com.ditto.domain.notification.entity.SystemNotice
 import com.ditto.domain.notification.repository.MemberDeviceRepository
 import com.ditto.domain.notification.repository.NotificationRepository
 import com.ditto.domain.notification.repository.PushSendHistoryRepository
+import com.ditto.domain.notification.repository.SystemNoticeRepository
 import com.ditto.domain.quiz.QuizSetFixture
 import com.ditto.domain.quiz.entity.MatchingType
 import com.ditto.domain.quiz.entity.QuizSet
@@ -61,6 +64,7 @@ class PushNotifierTest : FreeSpec({
         room: ChatRoom? = null,
         rematch: Rematch? = null,
         quizSet: QuizSet? = null,
+        systemNotice: SystemNotice? = null,
         unreadCount: Long = 3L,
         roomMembers: List<ChatRoomMember> = emptyList(),
         historySaveFails: Boolean = false,
@@ -87,6 +91,9 @@ class PushNotifierTest : FreeSpec({
         val quizSetRepository = mockk<QuizSetRepository> {
             every { findById(any()) } returns Optional.ofNullable(quizSet)
         }
+        val systemNoticeRepository = mockk<SystemNoticeRepository> {
+            every { findById(any()) } returns Optional.ofNullable(systemNotice)
+        }
         val chatRoomMemberRepository = mockk<ChatRoomMemberRepository> {
             every { findByRoomId(any()) } returns roomMembers
         }
@@ -104,7 +111,12 @@ class PushNotifierTest : FreeSpec({
             memberDeviceRepository = deviceRepository,
             notificationRepository = notificationRepository,
             chatRoomMemberRepository = chatRoomMemberRepository,
-            notificationDeepLinks = NotificationDeepLinks(chatRoomRepository, quizSetRepository, rematchRepository),
+            notificationDeepLinks = NotificationDeepLinks(
+                chatRoomRepository,
+                quizSetRepository,
+                rematchRepository,
+                systemNoticeRepository,
+            ),
             pushDeadDeviceCleaner = cleaner,
             pushSendHistoryRepository = historyRepository,
             pushSender = pushSender,
@@ -189,9 +201,10 @@ class PushNotifierTest : FreeSpec({
             type: NotificationType,
             room: ChatRoom? = null,
             quizSet: QuizSet? = null,
+            systemNotice: SystemNotice? = null,
             targetId: Long? = 100L,
         ): PushMessage {
-            val (notifier, pushSender, _, _) = fixture(room = room, quizSet = quizSet)
+            val (notifier, pushSender, _, _) = fixture(room = room, quizSet = quizSet, systemNotice = systemNotice)
             val messageSlot = slot<PushMessage>()
             every { pushSender.send(capture(messageSlot), any()) } returns Unit
 
@@ -283,8 +296,12 @@ class PushNotifierTest : FreeSpec({
             sentMessage(NotificationType.QUIZ_CLOSING_SOON).data["deepLink"] shouldBe "/quiz/current/"
         }
 
-        "deepLink — SYSTEM 공지는 이동할 곳이 없다" {
-            sentMessage(NotificationType.SYSTEM_NOTICE, targetId = null).data.containsKey("deepLink") shouldBe false
+        "deepLink — 시스템 공지는 공지에 저장된 링크로 가고, 링크가 없으면 이동 없이 보낸다" {
+            val linked = SystemNoticeFixture.create(deepLink = "https://absorbed-platypus-f50.notion.site/notice")
+            sentMessage(NotificationType.SYSTEM_NOTICE, systemNotice = linked)
+                .data["deepLink"] shouldBe "https://absorbed-platypus-f50.notion.site/notice"
+            sentMessage(NotificationType.SYSTEM_NOTICE, systemNotice = SystemNoticeFixture.create())
+                .data.containsKey("deepLink") shouldBe false
         }
 
         "ttl — 시효가 있는 알림에만 준다" {

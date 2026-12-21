@@ -1,6 +1,7 @@
 package com.ditto.api.notification
 
 import com.ditto.api.admin.auth.AdminPrincipal
+import com.ditto.api.notification.deeplink.NotificationDeepLinks
 import com.ditto.api.notification.facade.SystemNoticeFacade
 import com.ditto.api.support.IntegrationTest
 import com.ditto.common.exception.WarnException
@@ -25,6 +26,7 @@ class SystemNoticeFacadeTest(
     private val systemNoticeRepository: SystemNoticeRepository,
     private val memberRepository: MemberRepository,
     private val notificationRepository: NotificationRepository,
+    private val notificationDeepLinks: NotificationDeepLinks,
     dataSource: DataSource,
 ) : IntegrationTest(dataSource, {
 
@@ -54,6 +56,18 @@ class SystemNoticeFacadeTest(
             it.body shouldBe "이번에 달라진 점을 확인해보세요."
             it.targetId shouldBe notice.id
         }
+    }
+
+    "링크를 붙여 보내면 공지에 남고, 알림을 눌렀을 때 그 링크로 간다" {
+        saveMember("a")
+        val link = "https://absorbed-platypus-f50.notion.site/notice"
+
+        val notice = systemNoticeFacade.publish(draft("새 공지가 올라왔어요", deepLink = link), ADMIN)
+
+        notice.deepLink shouldBe link
+        val notification = notificationRepository.findAll().single()
+        notificationDeepLinks.deepLinkFor(notification) shouldBe link
+        notificationDeepLinks.deepLinksByNotificationId(listOf(notification))[notification.id] shouldBe link
     }
 
     "링크가 앱 경로도 https 주소도 아니면 거부하고 이력도 남기지 않는다" {
