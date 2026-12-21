@@ -140,7 +140,7 @@
 
 어드민이 `/admin/notices`에서 제목·본문을 넣고 보내면 활성 회원 전원에게 `SYSTEM_NOTICE`가 적재·푸시된다.
 
-- **눌렀을 때 갈 곳을 공지마다 고른다(#426, [ADR 0065](../adr/0065-system-notice-deep-link.md)).** 폼에서 정해진 화면(`SystemNoticeLinkOption`: 노션 공지사항 목록·이번 주 퀴즈·매칭·채팅 목록)이나 직접 입력을 고른다. 링크는 `system_notice.deep_link`에 남고, 수신자별 알림은 `target_id`로 그 공지를 읽어 푸시와 알림 목록에 같은 값을 준다. 고르지 않으면 지금처럼 앱만 열린다.
+- **눌렀을 때 갈 곳을 공지마다 고른다(#426, [ADR 0066](../adr/0066-system-notice-deep-link.md)).** 폼에서 정해진 화면(`SystemNoticeLinkOption`: 노션 공지사항 목록·이번 주 퀴즈·매칭·채팅 목록)이나 직접 입력을 고른다. 링크는 `system_notice.deep_link`에 남고, 수신자별 알림은 `target_id`로 그 공지를 읽어 푸시와 알림 목록에 같은 값을 준다. 고르지 않으면 지금처럼 앱만 열린다.
   - 받는 값은 `/`로 시작하는 앱 경로(끝 슬래시는 서버가 붙인다, `//host`·`/\host`는 거부)나 `https://` 주소뿐이다. 검증은 `SystemNotice.create`가 한다.
   - 외부 주소는 앱(ditto-fe)이 웹뷰 밖 브라우저로 연다. 아무 https 주소나 받는 대신 보내기 확인창에 도메인과 전체 주소를 띄우고, 이력 표에 링크를 남긴다.
   - 앱 웹뷰 안에서 열리는 도메인(ditto-fe `capacitor.config.ts`의 `allowNavigation`: `*.ditto.pics`, `*.kakao.com`, `appleid.apple.com`)은 거부한다. 외부 브라우저로 넘어가지 않고 앱 화면을 덮기 때문이다. `ditto.pics`·`www.ditto.pics`는 앱 경로로 읽혀 받는다. iOS Capacitor 가 `https://ditto.pics`로 시작하는 주소를 앱 주소로 보므로 `ditto.pics`로 시작하는 다른 호스트, userinfo(`@`)가 든 주소, 끝 점 호스트(`kakao.com.`)도 거부한다. FE 가 `allowNavigation`을 늘리면 이 목록도 같이 늘린다.

@@ -60,7 +60,8 @@
 - [0062 — 메트릭 수집 주기를 60초로 둬 Grafana Cloud 무료 한도 안에 둔다](0062-alloy-scrape-interval-60s-for-free-tier.md)
 - [0063 — API 힙 상한을 태스크 메모리의 35%(약 358MB)로 둔다](0063-api-heap-max-ram-percentage-35.md)
 - [0064 — 푸시에 소리·진동을 켠다 (iOS 기본 소리, Android 앱 채널)](0064-push-sound-and-vibration.md)
-- [0065 — 시스템 공지에 눌렀을 때 갈 링크를 공지마다 둔다 (앱 경로 또는 https 주소)](0065-system-notice-deep-link.md)
+- [0065 — 비회원 웹 퀴즈는 목요일 마감 스냅샷을 그대로 공개한다](0065-public-web-quiz-reuses-closing-snapshot.md)
+- [0066 — 시스템 공지에 눌렀을 때 갈 링크를 공지마다 둔다 (앱 경로 또는 https 주소)](0066-system-notice-deep-link.md)
 
 ## 언제 ADR을 쓰는가
 
