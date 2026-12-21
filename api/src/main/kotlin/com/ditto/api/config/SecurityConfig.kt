@@ -94,6 +94,8 @@ class SecurityConfig(
      * 사실상 공개이므로 컨트롤러가 IP당 요청 한도를 따로 건다.
      *
      * 기능 플래그 조회(feature-flags)는 FE 가 로그인 전에도 화면을 가리려고 부른다. 켜짐 여부만 내려 준다.
+     *
+     * 비회원 웹 퀴즈(web-quiz)는 지난주 문항과 집계 비율만 내려 준다. 회원 정보·진행 중 회차는 없다.
      */
     @Bean
     @Order(4)
@@ -106,6 +108,7 @@ class SecurityConfig(
                 "/api/v1/users/review-login",
                 "/api/v1/launch-notification-requests",
                 "/api/v1/feature-flags",
+                "/api/v1/web-quiz/current",
             )
             .csrf { it.disable() }
             .cors { it.configurationSource(corsConfigurationSource()) }

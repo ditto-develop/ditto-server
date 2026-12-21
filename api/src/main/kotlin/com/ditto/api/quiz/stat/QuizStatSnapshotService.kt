@@ -9,6 +9,8 @@ import com.ditto.domain.quiz.repository.QuizSetStatRepository
 import io.github.oshai.kotlinlogging.KotlinLogging
 import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.stereotype.Service
+import java.math.BigDecimal
+import java.math.RoundingMode
 import java.time.LocalDateTime
 
 /**
@@ -96,7 +98,21 @@ class QuizStatSnapshot(
 
     fun percentOf(choiceId: Long): Int = choicesById[choiceId]?.percent ?: 0
 
+    /** 0~1. percentOf 와 달리 문항 안 합을 1 로 맞추지 않는다. */
+    fun ratioOf(choiceId: Long): Double {
+        if (participantCount == 0) return 0.0
+        return BigDecimal(selectCountOf(choiceId))
+            .divide(BigDecimal(participantCount), RATIO_SCALE, RoundingMode.HALF_UP)
+            .toDouble()
+    }
+
     // 마감까지 완주한 사람이 없으면 늦은 완주자의 답이 모두 소수 의견이 되므로 소수 의견을 두지 않는다.
     fun isMinority(choiceId: Long): Boolean =
-        participantCount > 0 && QuizStatCalculator.isMinority(choicesById[choiceId]?.selectCount ?: 0, participantCount)
+        participantCount > 0 && QuizStatCalculator.isMinority(selectCountOf(choiceId), participantCount)
+
+    private fun selectCountOf(choiceId: Long): Int = choicesById[choiceId]?.selectCount ?: 0
+
+    private companion object {
+        const val RATIO_SCALE = 4
+    }
 }
