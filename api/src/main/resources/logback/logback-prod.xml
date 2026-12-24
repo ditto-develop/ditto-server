@@ -4,6 +4,7 @@
         <encoder class="net.logstash.logback.encoder.LogstashEncoder">
             <includeMdcKeyName>requestId</includeMdcKeyName>
             <includeMdcKeyName>memberId</includeMdcKeyName>
+            <includeMdcKeyName>edge</includeMdcKeyName>
             <fieldNames>
                 <timestamp>timestamp</timestamp>
                 <version>[ignore]</version>

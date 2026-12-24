@@ -11,6 +11,7 @@ import com.ditto.common.logging.Loggable
 import com.ditto.common.response.ApiResponse
 import com.ditto.domain.socialaccount.entity.SocialProvider
 import com.ditto.infrastructure.oauth.NativeSocialCredential
+import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
 import jakarta.validation.Valid
 import org.springframework.http.HttpStatus
@@ -45,10 +46,11 @@ class OAuthController(
     fun callback(
         @PathVariable provider: SocialProvider,
         @RequestParam code: String,
+        httpRequest: HttpServletRequest,
         response: HttpServletResponse,
     ): ResponseEntity<Unit> {
         val oauthLoginResult = oAuthFacade.login(provider, code)
-        oauthLoginResult.refreshToken?.let { refreshTokenCookieFactory.addTo(response, it) }
+        oauthLoginResult.refreshToken?.let { refreshTokenCookieFactory.addTo(httpRequest, response, it) }
 
         return ResponseEntity.status(HttpStatus.FOUND)
             .location(URI.create(oauthLoginResult.redirectUrl))
@@ -72,6 +74,7 @@ class OAuthController(
         @RequestParam("id_token") idToken: String,
         @RequestParam(required = false) code: String?,
         @RequestParam(required = false) user: String?,
+        httpRequest: HttpServletRequest,
         response: HttpServletResponse,
     ): ResponseEntity<Unit> {
         val loginResult = oAuthFacade.loginWithIdToken(
@@ -83,7 +86,7 @@ class OAuthController(
                 authorizationCode = code,
             ),
         )
-        loginResult.refreshToken?.let { refreshTokenCookieFactory.addTo(response, it) }
+        loginResult.refreshToken?.let { refreshTokenCookieFactory.addTo(httpRequest, response, it) }
 
         return ResponseEntity.status(HttpStatus.FOUND)
             .location(URI.create(loginResult.redirectUrl))
@@ -101,13 +104,14 @@ class OAuthController(
     @PostMapping("/api/v1/users/social-login/kakao/native")
     fun loginWithNativeToken(
         @Valid @RequestBody request: NativeSocialLoginRequest,
+        httpRequest: HttpServletRequest,
         response: HttpServletResponse,
     ): ApiResponse<NativeSocialLoginResponse> {
         val result = oAuthFacade.loginWithNativeToken(
             provider = SocialProvider.KAKAO,
             credential = NativeSocialCredential(token = request.accessToken),
         )
-        result.refreshToken?.let { refreshTokenCookieFactory.addTo(response, it) }
+        result.refreshToken?.let { refreshTokenCookieFactory.addTo(httpRequest, response, it) }
 
         return ApiResponse.ok(result.response)
     }
@@ -123,6 +127,7 @@ class OAuthController(
     @PostMapping("/api/v1/users/social-login/apple/native")
     fun loginWithAppleNativeToken(
         @Valid @RequestBody request: AppleNativeLoginRequest,
+        httpRequest: HttpServletRequest,
         response: HttpServletResponse,
     ): ApiResponse<NativeSocialLoginResponse> {
         val result = oAuthFacade.loginWithNativeToken(
@@ -134,7 +139,7 @@ class OAuthController(
                 authorizationCode = request.authorizationCode,
             ),
         )
-        result.refreshToken?.let { refreshTokenCookieFactory.addTo(response, it) }
+        result.refreshToken?.let { refreshTokenCookieFactory.addTo(httpRequest, response, it) }
 
         return ApiResponse.ok(result.response)
     }
@@ -149,10 +154,11 @@ class OAuthController(
     @PostMapping("/api/v1/users/review-login")
     fun reviewLogin(
         @Valid @RequestBody request: ReviewLoginRequest,
+        httpRequest: HttpServletRequest,
         response: HttpServletResponse,
     ): ApiResponse<NativeSocialLoginResponse> {
         val result = oAuthFacade.loginForReview(request)
-        result.refreshToken?.let { refreshTokenCookieFactory.addTo(response, it) }
+        result.refreshToken?.let { refreshTokenCookieFactory.addTo(httpRequest, response, it) }
 
         return ApiResponse.ok(result.response)
     }

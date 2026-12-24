@@ -1,10 +1,13 @@
 package com.ditto.api.config.auth
 
 import io.kotest.core.spec.style.FreeSpec
-import io.kotest.matchers.shouldBe
+import io.kotest.matchers.collections.shouldContainExactly
+import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.string.shouldNotContain
+import io.kotest.matchers.string.shouldStartWith
 import org.springframework.http.HttpHeaders
+import org.springframework.mock.web.MockHttpServletRequest
 import org.springframework.mock.web.MockHttpServletResponse
 
 class RefreshTokenCookieFactoryTest : FreeSpec(
@@ -15,20 +18,27 @@ class RefreshTokenCookieFactoryTest : FreeSpec(
             refreshExpirationMs = 1_209_600_000L,
         )
 
-        fun setCookie(domain: String?, block: RefreshTokenCookieFactory.(MockHttpServletResponse) -> Unit): String {
-            val factory = RefreshTokenCookieFactory(
-                CookieProperties(secure = true, domain = domain),
-                jwtProperties,
-            )
+        fun request(viaCloudFront: Boolean) = MockHttpServletRequest().apply {
+            if (viaCloudFront) addHeader("X-Amz-Cf-Id", "edge-request-id")
+        }
+
+        fun setCookies(
+            domain: String,
+            viaCloudFront: Boolean = false,
+            block: RefreshTokenCookieFactory.(MockHttpServletRequest, MockHttpServletResponse) -> Unit,
+        ): List<String> {
+            val factory = RefreshTokenCookieFactory(CookieProperties(secure = true, domain = domain), jwtProperties)
             val response = MockHttpServletResponse()
-            factory.block(response)
-            return response.getHeaders(HttpHeaders.SET_COOKIE).single()
+            factory.block(request(viaCloudFront), response)
+            return response.getHeaders(HttpHeaders.SET_COOKIE)
         }
 
         "Domain 을 설정하면" - {
-            "발급 쿠키에 Domain 을 붙이고 만료는 refresh 토큰과 같은 14일이다" {
-                val cookie = setCookie("ditto.pics") { addTo(it, "token") }
+            "CloudFront(ditto.pics)를 거친 발급은 Domain 쿠키 하나만 심고 만료는 refresh 토큰과 같은 14일이다" {
+                val cookies = setCookies("ditto.pics", viaCloudFront = true) { req, res -> addTo(req, res, "token") }
 
+                cookies shouldHaveSize 1
+                val cookie = cookies.single()
                 cookie shouldContain "refreshToken=token"
                 cookie shouldContain "Domain=ditto.pics"
                 cookie shouldContain "Max-Age=1209600"
@@ -37,26 +47,41 @@ class RefreshTokenCookieFactoryTest : FreeSpec(
                 cookie shouldContain "Secure"
             }
 
-            "로그아웃 만료 쿠키에도 같은 Domain 을 붙인다 — 다르면 브라우저가 그 쿠키를 지우지 않는다" {
-                val cookie = setCookie("ditto.pics") { expireTo(it) }
+            "api.ditto.pics 로 바로 온 발급은 Domain 쿠키를 심고 옛 호스트 전용 쿠키를 지운다" {
+                val cookies = setCookies("ditto.pics") { req, res -> addTo(req, res, "token") }
 
-                cookie shouldContain "Domain=ditto.pics"
-                cookie shouldContain "Max-Age=0"
+                cookies shouldHaveSize 2
+                cookies[0] shouldContain "Domain=ditto.pics"
+                cookies[0] shouldContain "refreshToken=token"
+                cookies[1] shouldStartWith "refreshToken=;"
+                cookies[1] shouldContain "Max-Age=0"
+                cookies[1] shouldNotContain "Domain="
+            }
+
+            "로그아웃 만료 쿠키에도 같은 Domain 을 붙인다 — 다르면 브라우저가 그 쿠키를 지우지 않는다" {
+                val cookies = setCookies("ditto.pics", viaCloudFront = true) { req, res -> expireTo(req, res) }
+
+                cookies shouldHaveSize 1
+                cookies.single() shouldContain "Domain=ditto.pics"
+                cookies.single() shouldContain "Max-Age=0"
+            }
+
+            "api.ditto.pics 로 바로 온 로그아웃은 옛 호스트 전용 쿠키도 지운다" {
+                val cookies = setCookies("ditto.pics") { req, res -> expireTo(req, res) }
+
+                cookies.map { it.contains("Domain=ditto.pics") } shouldContainExactly listOf(true, false)
             }
         }
 
-        "Domain 이 비어 있으면 응답한 호스트 전용 쿠키다" - {
-            "null" {
-                setCookie(null) { addTo(it, "token") } shouldNotContain "Domain="
-            }
+        "Domain 이 빈 문자열(COOKIE_DOMAIN 미설정)이면 Domain 을 붙이지 않아 응답한 호스트 전용 쿠키 하나만 심는다" {
+            val cookies = setCookies("") { req, res -> addTo(req, res, "token") }
 
-            "빈 문자열(COOKIE_DOMAIN 미설정)" {
-                setCookie("") { addTo(it, "token") } shouldNotContain "Domain="
-            }
+            cookies shouldHaveSize 1
+            cookies.single() shouldNotContain "Domain="
         }
 
         "만료 쿠키는 값을 비운다" {
-            setCookie(null) { expireTo(it) }.startsWith("refreshToken=;") shouldBe true
+            setCookies("") { req, res -> expireTo(req, res) }.single() shouldStartWith "refreshToken=;"
         }
     },
 )
