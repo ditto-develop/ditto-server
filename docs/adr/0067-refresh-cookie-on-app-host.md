@@ -45,7 +45,7 @@ iOS 웹뷰(WebKit)에는 추적 방지 기능(ITP)이 있다. 앱이 띄운 화�
 ## Links
 
 - 핵심 파일:
-  - `api/.../config/auth/CookieProperties.kt`(`domain`), `RefreshTokenCookieFactory.kt`(`expireHostOnlyCookieOnApiHost`)
+  - `api/.../config/auth/CookieProperties.kt`(`domain`), `RefreshTokenCookieFactory.kt`(`expireHostOnlyCookieOnApiHost`, 처리 중인 요청을 RequestContextHolder 로 읽는다)
   - `api/.../config/logging/CloudFrontRequest.kt`, `RequestIdFilter.kt`(`edge` MDC)
   - `.aws/task-definition.json`(`COOKIE_DOMAIN`)
 - 관련: [ADR 0034](0034-refresh-token-rotation-grace.md), [ADR 0060](0060-refresh-token-rotation-until-successor-used.md)

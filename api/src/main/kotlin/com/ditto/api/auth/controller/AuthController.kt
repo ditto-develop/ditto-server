@@ -6,7 +6,6 @@ import com.ditto.api.config.auth.MemberPrincipal
 import com.ditto.api.config.auth.RefreshTokenCookieFactory
 import com.ditto.common.logging.Loggable
 import com.ditto.common.response.ApiResponse
-import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
 import org.springframework.security.core.annotation.AuthenticationPrincipal
 import org.springframework.web.bind.annotation.CookieValue
@@ -23,11 +22,10 @@ class AuthController(
     @PostMapping("/api/v1/users/auth/refresh")
     fun refresh(
         @CookieValue(RefreshTokenCookieFactory.REFRESH_TOKEN_COOKIE) refreshToken: String,
-        httpRequest: HttpServletRequest,
         response: HttpServletResponse,
     ): ApiResponse<TokenRefreshResponse> {
         val result = authService.refresh(refreshToken)
-        refreshTokenCookieFactory.addTo(httpRequest, response, result.refreshToken)
+        refreshTokenCookieFactory.addTo(response, result.refreshToken)
 
         return ApiResponse.ok(TokenRefreshResponse(result.accessToken))
     }
@@ -35,11 +33,10 @@ class AuthController(
     @PostMapping("/api/v1/users/auth/logout")
     fun logout(
         @AuthenticationPrincipal principal: MemberPrincipal,
-        httpRequest: HttpServletRequest,
         response: HttpServletResponse,
     ): ApiResponse<Unit> {
         authService.logout(principal.memberId)
-        refreshTokenCookieFactory.expireTo(httpRequest, response)
+        refreshTokenCookieFactory.expireTo(response)
 
         return ApiResponse(success = true)
     }
