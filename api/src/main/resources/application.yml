@@ -52,6 +52,8 @@ ditto:
       secure: ${COOKIE_SECURE:false}
       same-site: Lax
       path: /api/v1/users/auth
+      # 운영만 ditto.pics(.aws/task-definition.json). 비우면 응답한 호스트 전용 쿠키(ADR 0067)
+      domain: ${COOKIE_DOMAIN:}
   cors:
     allowed-origins:
       - http://localhost:3000
