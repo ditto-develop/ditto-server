@@ -10,6 +10,7 @@ import org.springframework.stereotype.Component
  * - HttpOnly: JS(XSS)의 토큰 탈취 차단
  * - Secure/SameSite/Path: [CookieProperties]로 환경별 제어 (로컬 http는 secure=false)
  * - Max-Age: refresh 토큰 만료(ms)와 동일
+ * - Domain: [CookieProperties.domain]이 있을 때만. 만료(로그아웃)도 같은 Domain 으로 보내야 그 쿠키가 지워진다.
  */
 @Component
 class RefreshTokenCookieFactory(
@@ -40,6 +41,7 @@ class RefreshTokenCookieFactory(
             .sameSite(cookieProperties.sameSite)
             .path(cookieProperties.path)
             .maxAge(maxAgeSeconds)
+            .apply { cookieProperties.domain?.takeIf { it.isNotBlank() }?.let { domain(it) } }
             .build()
 
     companion object {
