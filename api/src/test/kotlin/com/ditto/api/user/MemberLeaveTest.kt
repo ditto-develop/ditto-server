@@ -3,6 +3,7 @@ package com.ditto.api.user
 import com.ditto.api.auth.service.AuthService
 import com.ditto.api.auth.service.MemberSocialAccountService
 import com.ditto.api.match.service.PersonalMatchFacade
+import com.ditto.api.quizcomment.service.QuizCommentEraser
 import com.ditto.api.support.IntegrationTest
 import com.ditto.api.system.ServerTimeProvider
 import com.ditto.api.user.dto.LeaveRequest
@@ -35,6 +36,10 @@ import com.ditto.domain.notification.repository.PushSendHistoryRepository
 import com.ditto.domain.quiz.QuizSetFixture
 import com.ditto.domain.quiz.entity.MatchingType
 import com.ditto.domain.quiz.repository.QuizSetRepository
+import com.ditto.domain.quizcomment.QuizCommentFixture
+import com.ditto.domain.quizcomment.entity.QuizCommentStatus
+import com.ditto.domain.quizcomment.repository.QuizCommentReactionRepository
+import com.ditto.domain.quizcomment.repository.QuizCommentRepository
 import com.ditto.domain.refreshtoken.repository.RefreshTokenRepository
 import com.ditto.domain.rematch.RematchFixture
 import com.ditto.domain.rematch.entity.Rematch
@@ -85,6 +90,9 @@ class MemberLeaveTest(
     private val serverTimeProvider: ServerTimeProvider,
     private val authService: AuthService,
     private val personalMatchFacade: PersonalMatchFacade,
+    private val quizCommentRepository: QuizCommentRepository,
+    private val quizCommentReactionRepository: QuizCommentReactionRepository,
+    private val quizCommentEraser: QuizCommentEraser,
     transactionManager: PlatformTransactionManager,
     dataSource: DataSource,
 ) : IntegrationTest(dataSource, {
@@ -511,6 +519,15 @@ class MemberLeaveTest(
             pushSendHistoryRepository.save(
                 PushSendHistory.skipped(NotificationFixture.create(memberId = member.id), PushSkipReason.NO_DEVICE),
             )
+            val comment = quizCommentRepository.save(QuizCommentFixture.create(memberId = member.id, content = "지워질 원문"))
+            quizCommentReactionRepository.save(QuizCommentFixture.reaction(commentId = comment.id, memberId = member.id))
+            // 한 배치에 두 명 이상이면 뒤 회원의 댓글 정리가 앞 회원의 삭제를 버리지 않는지 함께 본다.
+            val nextMember = saveActive("같은배치삭제대상")
+            socialAccountRepository.save(
+                SocialAccount.create(memberId = nextMember.id, provider = SocialProvider.KAKAO, providerUserId = "kakao-purge-2"),
+            )
+            nextMember.leave(reason = "etc", now = LocalDateTime.now().minusDays(31))
+            memberRepository.save(nextMember)
 
             val purgeService = LeftMemberPurgeService(
                 memberRepository = memberRepository,
@@ -519,6 +536,7 @@ class MemberLeaveTest(
                 notificationRepository = notificationRepository,
                 memberDeviceRepository = memberDeviceRepository,
                 pushSendHistoryRepository = pushSendHistoryRepository,
+                quizCommentEraser = quizCommentEraser,
                 serverTimeProvider = serverTimeProvider,
                 dryRun = false,
                 batchLimit = 100,
@@ -535,9 +553,16 @@ class MemberLeaveTest(
             proxied.purgeExpired()
 
             memberRepository.findById(member.id).isPresent shouldBe false
+            memberRepository.findById(nextMember.id).isPresent shouldBe false
             socialAccountRepository.findByMemberId(member.id) shouldBe null
+            socialAccountRepository.findByMemberId(nextMember.id) shouldBe null
             memberDeviceRepository.findAllByMemberId(member.id) shouldBe emptyList()
             pushSendHistoryRepository.findByMemberIdIn(listOf(member.id)) shouldBe emptyList()
+            // 답글이 달린 자리가 남도록 댓글 행은 두고 원문만 지운다.
+            val erased = quizCommentRepository.findById(comment.id).get()
+            erased.status shouldBe QuizCommentStatus.DELETED
+            erased.content shouldBe ""
+            quizCommentReactionRepository.findByMemberIdIn(listOf(member.id)) shouldBe emptyList()
         }
 
         "삭제 대상이 없으면 0을 반환한다" {
