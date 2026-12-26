@@ -16,6 +16,7 @@ enum class MemberReportSource(
     PROFILE("profile", "프로필 화면"),
     MATCH_RESULT("match-result", "매칭 결과 화면"),
     CHAT_ROOM("chat-room", "채팅방"),
+    QUIZ_COMMENT("quiz-comment", "퀴즈 결과 댓글"),
     ;
 
     companion object {
