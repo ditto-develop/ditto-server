@@ -43,6 +43,9 @@ enum class DeepLinkTarget(val readsTargetRow: Boolean) {
     /** 공지를 보낼 때 어드민이 정한 곳. 공지 행에 링크가 없으면 앱만 열린다. */
     SYSTEM_NOTICE_LINK(readsTargetRow = true),
 
+    /** 퀴즈 결과 댓글 화면의 그 댓글 위치. 대상 댓글에서 회차와 문항을 읽는다. */
+    QUIZ_COMMENT(readsTargetRow = true),
+
     /** 이동할 곳이 없다. 누르면 앱만 열린다. */
     NONE(readsTargetRow = false),
 }

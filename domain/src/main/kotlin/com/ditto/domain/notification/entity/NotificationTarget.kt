@@ -10,4 +10,5 @@ enum class NotificationTarget {
     SYSTEM_NOTICE,
     MEMBER_REPORT,
     SANCTION,
+    QUIZ_COMMENT,
 }

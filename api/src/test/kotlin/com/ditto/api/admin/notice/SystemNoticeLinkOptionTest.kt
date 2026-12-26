@@ -13,7 +13,7 @@ import io.mockk.mockk
 class SystemNoticeLinkOptionTest : FreeSpec({
 
     // 대상 행을 읽지 않는 유형만 쓰므로 저장소는 불리지 않는다.
-    val notificationDeepLinks = NotificationDeepLinks(mockk(), mockk(), mockk(), mockk())
+    val notificationDeepLinks = NotificationDeepLinks(mockk(), mockk(), mockk(), mockk(), mockk())
 
     "앱 경로 항목은 같은 화면으로 가는 알림의 deepLink 와 같다" {
         mapOf(

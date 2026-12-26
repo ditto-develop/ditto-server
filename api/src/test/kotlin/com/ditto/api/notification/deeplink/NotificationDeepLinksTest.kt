@@ -9,6 +9,8 @@ import com.ditto.domain.notification.repository.SystemNoticeRepository
 import com.ditto.domain.quiz.QuizSetFixture
 import com.ditto.domain.quiz.entity.MatchingType
 import com.ditto.domain.quiz.repository.QuizSetRepository
+import com.ditto.domain.quizcomment.QuizCommentFixture
+import com.ditto.domain.quizcomment.repository.QuizCommentRepository
 import com.ditto.domain.rematch.RematchFixture
 import com.ditto.domain.rematch.repository.RematchRepository
 import io.kotest.assertions.withClue
@@ -27,14 +29,16 @@ class NotificationDeepLinksTest : FreeSpec({
     val quizSetRepository = mockk<QuizSetRepository>()
     val rematchRepository = mockk<RematchRepository>()
     val systemNoticeRepository = mockk<SystemNoticeRepository>()
+    val quizCommentRepository = mockk<QuizCommentRepository>()
     val notificationDeepLinks = NotificationDeepLinks(
         chatRoomRepository,
         quizSetRepository,
         rematchRepository,
         systemNoticeRepository,
+        quizCommentRepository,
     )
 
-    beforeTest { clearMocks(chatRoomRepository, quizSetRepository, rematchRepository, systemNoticeRepository) }
+    beforeTest { clearMocks(chatRoomRepository, quizSetRepository, rematchRepository, systemNoticeRepository, quizCommentRepository) }
 
     var notificationSequence = 0L
     fun notification(type: NotificationType, targetId: Long?) =
@@ -103,6 +107,9 @@ class NotificationDeepLinksTest : FreeSpec({
         val quizSet = QuizSetFixture.create(matchingType = MatchingType.GROUP, id = 10L)
         val pair = RematchFixture.create(sourceChatRoomId = 55L, id = 10L)
         val notice = SystemNoticeFixture.create(deepLink = "/quiz/current/", id = 10L)
+        val comment = QuizCommentFixture.create(quizSetId = 3L, quizId = 7L, id = 10L)
+        every { quizCommentRepository.findById(10L) } returns Optional.of(comment)
+        every { quizCommentRepository.findAllById(any<Iterable<Long>>()) } returns listOf(comment)
         every { chatRoomRepository.findById(10L) } returns Optional.of(room)
         every { quizSetRepository.findById(10L) } returns Optional.of(quizSet)
         every { rematchRepository.findById(10L) } returns Optional.of(pair)
@@ -121,11 +128,20 @@ class NotificationDeepLinksTest : FreeSpec({
         }
     }
 
+    "답글 알림은 댓글 화면의 그 댓글 위치로 보낸다" {
+        val comment = QuizCommentFixture.create(quizSetId = 3L, quizId = 7L, id = 10L)
+        every { quizCommentRepository.findById(10L) } returns Optional.of(comment)
+
+        notificationDeepLinks.deepLinkFor(notification(NotificationType.QUIZ_COMMENT_REPLY, targetId = 10L)) shouldBe
+            "/records/comments/?quizSetId=3&quizId=7&commentId=10"
+    }
+
     "일괄 조회에서 대상이 사라졌거나 없으면 null 이다" {
         every { chatRoomRepository.findAllById(any<Iterable<Long>>()) } returns emptyList()
         every { quizSetRepository.findAllById(any<Iterable<Long>>()) } returns emptyList()
         every { rematchRepository.findAllById(any<Iterable<Long>>()) } returns emptyList()
         every { systemNoticeRepository.findAllById(any<Iterable<Long>>()) } returns emptyList()
+        every { quizCommentRepository.findAllById(any<Iterable<Long>>()) } returns emptyList()
         val missingQuizSet = notification(NotificationType.MATCH_RESULT, targetId = 1L)
         val missingPair = notification(NotificationType.REMATCH_REQUESTED, targetId = 2L)
         val noTargetRoom = notification(NotificationType.GROUP_FORMED, targetId = null)

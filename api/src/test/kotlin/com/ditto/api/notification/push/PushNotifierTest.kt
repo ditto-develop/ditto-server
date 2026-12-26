@@ -116,6 +116,7 @@ class PushNotifierTest : FreeSpec({
                 quizSetRepository,
                 rematchRepository,
                 systemNoticeRepository,
+                mockk(),
             ),
             pushDeadDeviceCleaner = cleaner,
             pushSendHistoryRepository = historyRepository,

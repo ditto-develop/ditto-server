@@ -4,6 +4,9 @@ import com.ditto.domain.notification.entity.Notification
 import com.ditto.domain.notification.entity.NotificationType
 import com.ditto.domain.notification.repository.querydsl.NotificationRepositoryCustom
 import org.springframework.data.jpa.repository.JpaRepository
+import org.springframework.data.jpa.repository.Query
+import org.springframework.data.repository.query.Param
+import java.time.LocalDateTime
 
 interface NotificationRepository : JpaRepository<Notification, Long>, NotificationRepositoryCustom {
 
@@ -24,4 +27,31 @@ interface NotificationRepository : JpaRepository<Notification, Long>, Notificati
      * 지운 알림도 함께 센다 — 지웠다고 다시 알리면 지울 때마다 같은 알림이 돌아온다.
      */
     fun existsByMemberIdAndTypeAndTargetId(memberId: Long, type: NotificationType, targetId: Long): Boolean
+
+    @Query(
+        """
+        select count(n) > 0 from Notification n
+        where n.memberId = :memberId and n.type = :type and n.targetId = :targetId
+          and n.readAt is null and n.deletedAt is null and n.createdAt >= :since
+        """,
+    )
+    fun existsUnreadSince(
+        @Param("memberId") memberId: Long,
+        @Param("type") type: NotificationType,
+        @Param("targetId") targetId: Long,
+        @Param("since") since: LocalDateTime,
+    ): Boolean
+
+    @Query(
+        """
+        select n from Notification n
+        where n.type = :type and n.readAt is null and n.deletedAt is null
+          and n.createdAt between :from and :to
+        """,
+    )
+    fun findUnreadCreatedBetween(
+        @Param("type") type: NotificationType,
+        @Param("from") from: LocalDateTime,
+        @Param("to") to: LocalDateTime,
+    ): List<Notification>
 }
