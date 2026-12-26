@@ -50,15 +50,20 @@
                     <span class="with-info"><span class="badge neutral" th:text="'이 댓글 신고 ' + ${comment.reportCount} + '명'">이 댓글 신고 1명</span>
                         <th:block th:replace="~{fragments :: info('info-comment-reports', '댓글 신고 수', '이 댓글을 신고한 사람 수입니다. 3명이 되면 댓글이 자동으로 가려집니다.')}"></th:block></span>
                 </h2>
-                <p class="muted" th:unless="${comment.deleted}">댓글 가리기는 신고 검토와 별개입니다. 검토 완료는 아래 검토 처리에서 해 주세요.</p>
+                <p class="muted" th:unless="${comment.deleted}">댓글 가리기·지우기는 신고 검토와 별개입니다. 검토 완료는 아래 검토 처리에서 해 주세요.</p>
+                <p class="muted" th:if="${comment.deleted}">작성자나 어드민이 지웠거나, 작성자가 탈퇴해 정리됐거나, 퀴즈셋이 삭제돼 앱에서는 보이지 않습니다.</p>
                 <p class="quoted-label muted">신고할 때의 원문</p>
-                <p class="muted" th:if="${comment.deleted}">작성자가 지웠거나, 작성자가 탈퇴해 정리됐거나, 퀴즈셋이 삭제돼 앱에서는 보이지 않습니다.</p>
                 <p class="quoted-content" th:classappend="${comment.hidden or comment.deleted} ? 'off'" th:text="${comment.content}">원문</p>
-                <form class="comment-visibility" th:unless="${comment.deleted}" th:action="@{/admin/reports/{id}/comment-visibility(id=${report.id})}" method="post">
+                <form class="comment-action" th:unless="${comment.deleted}" th:action="@{/admin/reports/{id}/comment-visibility(id=${report.id})}" method="post">
                     <input type="hidden" name="hidden" th:value="${!comment.hidden}"/>
                     <button class="btn secondary sm" type="submit" th:text="${comment.hidden} ? '댓글 다시 보이기' : '댓글 가리기'">댓글 가리기</button>
                     <span class="muted" th:unless="${comment.hidden}">앱에서 이 댓글이 내용 대신 "가려진 댓글"로 보입니다. 작성자에게 알림은 가지 않고, 다시 보이기로 되돌릴 수 있습니다.</span>
                     <span class="muted" th:if="${comment.hidden}">다시 보이게 해도 신고가 새로 들어와 3명 이상이 되면 다시 자동으로 가려집니다.</span>
+                </form>
+                <form class="comment-action comment-deletion" th:unless="${comment.deleted}" th:action="@{/admin/reports/{id}/comment-deletion(id=${report.id})}" method="post"
+                      onsubmit="return confirm('앱에서 \'삭제된 댓글\'로 바뀝니다. 신고할 때의 원문은 여기 남습니다.\n되돌릴 수 없습니다. 계속할까요?');">
+                    <button class="btn danger sm" type="submit">댓글 지우기</button>
+                    <span class="muted">앱에서 이 댓글이 내용 대신 "삭제된 댓글"로 보입니다. 작성자에게 알림은 가지 않고, 되돌릴 수 없습니다.</span>
                 </form>
             </div>
 

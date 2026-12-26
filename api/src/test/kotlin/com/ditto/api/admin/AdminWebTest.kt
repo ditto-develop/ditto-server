@@ -1228,6 +1228,34 @@ class AdminWebTest {
     }
 
     @Test
+    @DisplayName("댓글 신고 상세에서 댓글을 지우면 원문은 신고에 남고 댓글은 삭제된 댓글이 되며, 다시 지우면 오류를 안내한다")
+    fun deleteReportedQuizComment() {
+        val reporter = memberRepository.save(MemberFixture.create(nickname = "댓글신고자2", status = MemberStatus.ACTIVE))
+        val author = memberRepository.save(MemberFixture.create(nickname = "댓글작성자2", status = MemberStatus.ACTIVE))
+        val comment = quizCommentRepository.save(QuizCommentFixture.create(memberId = author.id, content = "지울 원문"))
+        val report = memberReportRepository.save(
+            MemberReportFixture.create(
+                reporterId = reporter.id,
+                reportedMemberId = author.id,
+                source = MemberReportSource.QUIZ_COMMENT,
+                reportedComment = ReportedQuizComment(comment.id, comment.content),
+            ),
+        )
+
+        mockMvc.perform(post("/admin/reports/{id}/comment-deletion", report.id).with(authentication(admin())).with(csrf()))
+            .andExpect(redirectedUrl("/admin/reports/" + report.id))
+            .andExpect(flash().attribute("message", "신고 #${report.id} 의 댓글을 지웠습니다."))
+
+        quizCommentRepository.findById(comment.id).get().status shouldBe QuizCommentStatus.DELETED
+        mockMvc.perform(get("/admin/reports/{id}", report.id).with(authentication(admin())))
+            .andExpect(content().string(containsString("지울 원문")))
+            .andExpect(content().string(containsString("지워짐")))
+            .andExpect(content().string(not(containsString("댓글 지우기"))))
+        mockMvc.perform(post("/admin/reports/{id}/comment-deletion", report.id).with(authentication(admin())).with(csrf()))
+            .andExpect(flash().attribute("error", "이미 지워진 댓글입니다: #${comment.id}"))
+    }
+
+    @Test
     @DisplayName("댓글 신고가 아닌 신고에 댓글 가리기를 보내면 오류를 안내한다")
     fun changeCommentVisibilityOnMemberReport() {
         val reporter = memberRepository.save(MemberFixture.create(nickname = "신고자5", status = MemberStatus.ACTIVE))

@@ -15,7 +15,7 @@ interface QuizCommentRepository : JpaRepository<QuizComment, Long> {
 
     fun findByQuizSetId(quizSetId: Long): List<QuizComment>
 
-    /** 같은 댓글 신고를 한 줄로 세워 중복 검사와 자동 가림 개수가 동시 신고에도 맞게 한다. */
+    /** 같은 댓글의 신고·어드민 처리를 한 줄로 세워 동시에 들어와도 앞뒤가 맞게 한다. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Transactional(propagation = Propagation.MANDATORY)
     fun findWithLockById(id: Long): QuizComment?

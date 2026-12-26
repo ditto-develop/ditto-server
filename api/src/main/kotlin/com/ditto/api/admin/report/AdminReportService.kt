@@ -14,6 +14,7 @@ import com.ditto.domain.memberreport.entity.MemberReport
 import com.ditto.domain.memberreport.entity.MemberReportStatus
 import com.ditto.domain.memberreport.repository.MemberReportImageRepository
 import com.ditto.domain.memberreport.repository.MemberReportRepository
+import com.ditto.domain.quizcomment.entity.QuizComment
 import com.ditto.domain.quizcomment.repository.QuizCommentRepository
 import com.ditto.domain.sanction.repository.SanctionRepository
 import com.ditto.infrastructure.storage.ObjectStorage
@@ -93,15 +94,29 @@ class AdminReportService(
         )
     }
 
-    /** 신고된 댓글을 가리거나 다시 보이게 한다. 지운 댓글은 그대로 둔다. */
+    /** 신고된 댓글을 가리거나 다시 보이게 한다. 지운 댓글이면 거부한다. */
     @Transactional
     fun changeCommentVisibility(reportId: Long, hidden: Boolean) {
+        val comment = requireReportedComment(reportId)
+        if (hidden) comment.hide() else comment.unhide()
+    }
+
+    /** 원문을 비우고 "삭제된 댓글"로 바꾼다. 신고 행의 원문은 남고, 되돌릴 수 없다. */
+    @Transactional
+    fun deleteComment(reportId: Long) {
+        requireReportedComment(reportId).erase()
+    }
+
+    private fun requireReportedComment(reportId: Long): QuizComment {
         val report = memberReportRepository.findById(reportId).getOrNull()
             ?: throw WarnException(ErrorCode.NOT_FOUND, "없는 신고입니다: #$reportId")
         val commentId = report.quizCommentId ?: throw WarnException(ErrorCode.BAD_REQUEST, "댓글 신고가 아닙니다: #$reportId")
-        val comment = quizCommentRepository.findById(commentId).getOrNull()
-            ?: throw WarnException(ErrorCode.NOT_FOUND, "댓글이 이미 지워졌습니다: #$commentId")
-        if (hidden) comment.hide() else comment.unhide()
+        val comment = quizCommentRepository.findWithLockById(commentId)
+            ?: throw WarnException(ErrorCode.NOT_FOUND, "퀴즈셋이 삭제돼 댓글이 없습니다: #$commentId")
+        if (comment.isDeleted) {
+            throw WarnException(ErrorCode.BAD_REQUEST, "이미 지워진 댓글입니다: #$commentId")
+        }
+        return comment
     }
 
     private fun reportedCommentOf(report: MemberReport): ReportedCommentView? {
