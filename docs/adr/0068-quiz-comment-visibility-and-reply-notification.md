@@ -11,7 +11,7 @@
 
 ## Decision
 
-- 표시 상태(NORMAL·DELETED·HIDDEN·UNAVAILABLE)는 서버가 보는 사람 기준으로 정해 내려 준다. 규칙은 `QuizCommentViewer` 한 곳에 두고 목록·댓글 수·내 댓글·작성자 프로필·답글·공감이 모두 이것을 쓴다. NORMAL 이 아니면 내용과 작성자를 응답에서 뺀다.
+- 표시 상태(NORMAL·DELETED·HIDDEN·UNAVAILABLE)는 서버가 보는 사람 기준으로 정해 내려 준다. 규칙은 `QuizCommentViewer` 한 곳에 두고 목록·댓글 수·내 댓글·작성자 프로필·답글·공감이 모두 이것을 쓴다. NORMAL 이 아니면 내용·작성자·고른 답을 응답에서 뺀다. 작성자가 고른 답은 그 댓글을 단 문항의 것만 내려준다.
 - 한 문항 댓글은 한 번에 읽어 거른 뒤 커서(첫 댓글 ID)로 자른다. 거르기 전에 자르면 빠지는 첫 댓글 때문에 페이지 크기가 들쭉날쭉해진다. 규모가 수백 개를 넘으면 쿼리 단계 거르기로 바꾼다.
 - 답글 알림은 등록이 커밋된 뒤 `QuizCommentFacade`가 보낸다. 같은 대화(첫 댓글)에 한 시간 안에 받은 안 읽은 알림이 있으면 기존 `COLLAPSE_UNREAD`로 접고 "외 N명"으로 고쳐 다시 넣되 푸시는 보내지 않는다(`NotificationAppender.appendWithoutPush`).
 - 21:00~09:00 에 생긴 답글 알림은 알림함에만 남기고, 09:00 cron(`QuizCommentReplyMorningPushScheduler`)이 그 사이 생긴 안 읽은 행을 푸시한다. 미룬 푸시를 담는 테이블은 만들지 않는다. 접기 때문에 대화마다 안 읽은 행이 하나라 아침 푸시도 대화마다 한 번이다.
