@@ -1,5 +1,7 @@
 package com.ditto.api.admin.dummy.cleanup
 
+import com.ditto.api.quizcomment.service.QuizCommentEraser
+import com.ditto.api.quizcomment.service.QuizCommentReportPolicy
 import com.ditto.domain.intronote.repository.IntroNoteRepository
 import com.ditto.domain.member.repository.MemberBlockRepository
 import com.ditto.domain.member.repository.MemberNotificationSettingRepository
@@ -26,6 +28,8 @@ class DummyMemberDataCleaner(
     private val pushSendHistoryRepository: PushSendHistoryRepository,
     private val refreshTokenRepository: RefreshTokenRepository,
     private val introNoteRepository: IntroNoteRepository,
+    private val quizCommentEraser: QuizCommentEraser,
+    private val quizCommentReportPolicy: QuizCommentReportPolicy,
 ) {
     /** 더미가 신고했거나 신고당한 건. */
     fun findReportIdsWith(dummyIds: Collection<Long>): Set<Long> =
@@ -35,11 +39,14 @@ class DummyMemberDataCleaner(
     fun findSanctionsWith(dummyIds: Collection<Long>, reportIds: Collection<Long>): List<Sanction> =
         sanctionRepository.findByMemberIdInOrMemberReportIdIn(dummyIds, reportIds)
 
+    /** 더미 신고로 자동으로 가려진 댓글은 남은 신고가 기준 아래로 내려가면 다시 보이게 한다. */
     fun deleteReportsAndSanctions(reportIds: Collection<Long>, sanctionIds: Collection<Long>) {
+        val reportedCommentIds = memberReportRepository.findAllById(reportIds).mapNotNull { it.quizCommentId }.toSet()
         val imageIds = memberReportImageRepository.findByMemberReportIdIn(reportIds).map { it.id }
         memberReportImageRepository.deleteAllByIdInBatch(imageIds)
         memberReportRepository.deleteAllByIdInBatch(reportIds)
         sanctionRepository.deleteAllByIdInBatch(sanctionIds)
+        quizCommentReportPolicy.unhideIfBelowAutoHideCount(reportedCommentIds)
     }
 
     /** 차단·알림 설정·닉네임 예약·기기·푸시 발송 이력·리프레시 토큰·소개노트. */
@@ -58,5 +65,6 @@ class DummyMemberDataCleaner(
         refreshTokenRepository.deleteAllByIdInBatch(refreshTokenIds)
         val introNoteIds = introNoteRepository.findByMemberIdIn(dummyIds).map { it.id }
         introNoteRepository.deleteAllByIdInBatch(introNoteIds)
+        quizCommentEraser.eraseByMembers(dummyIds)
     }
 }

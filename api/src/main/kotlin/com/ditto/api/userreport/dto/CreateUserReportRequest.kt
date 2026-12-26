@@ -33,6 +33,10 @@ data class CreateUserReportRequest(
     val imageKeys: List<String> = emptyList(),
 
     val block: Boolean = false,
+
+    /** 퀴즈 결과 댓글 신고일 때 그 댓글 ID. [source]가 quiz-comment 일 때만 보낸다. 댓글 신고는 [block]과 상관없이 차단한다. */
+    @field:Positive(message = "댓글 ID가 올바르지 않습니다.")
+    val quizCommentId: Long? = null,
 ) {
     /** 다중 선택([reasons])을 우선하고, 없으면 구버전 단일 [reason]을 쓴다. 중복 code 는 하나로 친다. */
     fun reasonCodes(): Set<String> =

@@ -155,6 +155,11 @@ class UserReportControllerTest : RestDocsTest() {
                                 fieldWithPath("block")
                                     .description("함께 차단할지 여부 (기본 false). 신고 화면의 '이 사용자 차단하기' 체크박스")
                                     .optional(),
+                                fieldWithPath("quizCommentId").type(JsonFieldType.NUMBER)
+                                    .description(
+                                        "퀴즈 결과 댓글 신고일 때 그 댓글 ID. source 가 quiz-comment 일 때만 보낸다. " +
+                                            "댓글 신고는 block 과 상관없이 차단하고, 같은 댓글은 한 번만 신고할 수 있다",
+                                    ).optional(),
                             )
                             .responseFields(
                                 fieldWithPath("success").description("성공 여부"),
