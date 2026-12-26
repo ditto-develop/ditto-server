@@ -10,4 +10,5 @@ package com.ditto.domain.system.entity
 enum class FeatureFlagKey(val description: String) {
     // 값이 하나도 없으면 Hibernate 가 flag_key 를 빈 enum 타입으로 만들려다 테스트 스키마가 깨져서 둔다.
     UNUSED("쓰지 않는 자리 채움 값입니다. 켜고 꺼도 바뀌는 것이 없습니다."),
+    QUIZ_COMMENT("퀴즈 결과 댓글 화면을 모든 회원에게 보여 줍니다. 끄면 테스터 모드 기기에서만 보입니다. API 는 막지 않습니다."),
 }
