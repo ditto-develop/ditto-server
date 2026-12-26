@@ -249,6 +249,17 @@ enum class NotificationType(
         DuplicatePolicy.ONCE_PER_TARGET,
         DeepLinkTarget.SANCTION,
     ),
+
+    /**
+     * 내 댓글이나 내가 답글을 단 댓글에 새 답글이 달렸다. 대상은 첫 댓글이다.
+     * 같은 댓글의 답글이 이어지면 안읽은 줄을 접어 "외 N명"으로 한 줄만 남긴다.
+     */
+    QUIZ_COMMENT_REPLY(
+        NotificationCategory.COMMENT,
+        NotificationTarget.QUIZ_COMMENT,
+        DuplicatePolicy.COLLAPSE_UNREAD,
+        DeepLinkTarget.QUIZ_COMMENT,
+    ),
     ;
 
     companion object {

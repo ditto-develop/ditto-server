@@ -155,7 +155,12 @@ class UserService(
     @Transactional(readOnly = true)
     fun getPublicProfile(viewerId: Long, targetId: Long): PublicProfileResponse {
         checkProfileAccess(viewerId, targetId)
+        return composePublicProfile(targetId)
+    }
 
+    /** 접근 검사 없이 공개 프로필을 만든다. 검사는 부르는 쪽 몫이다(퀴즈 결과 댓글 작성자 프로필). */
+    @Transactional(readOnly = true)
+    fun composePublicProfile(targetId: Long): PublicProfileResponse {
         val member = memberRepository.findById(targetId).orElseThrow {
             WarnException(ErrorCode.NOT_FOUND)
         }

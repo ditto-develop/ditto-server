@@ -42,6 +42,7 @@
                         <tr th:each="r : ${reports}">
                             <td th:text="${r.id}">1</td>
                             <td>
+                                <span class="badge quiz" th:if="${r.isQuizCommentReport}">댓글 신고</span>
                                 <span th:text="${#strings.listJoin(r.reasonDescriptions, ', ')}">사유</span>
                                 <span class="badge danger" th:if="${r.isSevere}">심각 사유</span>
                             </td>

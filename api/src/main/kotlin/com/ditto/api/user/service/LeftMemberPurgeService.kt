@@ -1,6 +1,7 @@
 package com.ditto.api.user.service
 
 import com.ditto.api.config.SchedulerLockDurations
+import com.ditto.api.quizcomment.service.QuizCommentEraser
 import com.ditto.api.system.ServerTimeProvider
 import com.ditto.domain.member.entity.MemberStatus
 import com.ditto.domain.member.repository.MemberRepository
@@ -34,6 +35,7 @@ class LeftMemberPurgeService(
     private val notificationRepository: NotificationRepository,
     private val memberDeviceRepository: MemberDeviceRepository,
     private val pushSendHistoryRepository: PushSendHistoryRepository,
+    private val quizCommentEraser: QuizCommentEraser,
     private val serverTimeProvider: ServerTimeProvider,
     @Value("\${ditto.member.purge.dry-run:true}") private val dryRun: Boolean,
     @Value("\${ditto.member.purge.batch-limit:100}") private val batchLimit: Int,
@@ -82,6 +84,7 @@ class LeftMemberPurgeService(
             notificationRepository.deleteAllByMemberId(member.id)
             memberDeviceRepository.deleteAllByMemberId(member.id)
             pushSendHistoryRepository.deleteAllByMemberId(member.id)
+            quizCommentEraser.eraseByMembers(listOf(member.id))
             socialAccountRepository.findByMemberId(member.id)?.let { socialAccountRepository.delete(it) }
             memberRepository.delete(member)
         }

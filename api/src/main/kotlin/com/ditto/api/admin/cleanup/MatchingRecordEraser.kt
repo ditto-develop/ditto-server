@@ -71,6 +71,7 @@ class MatchingRecordTargets(
             NotificationTarget.GROUP_MATCH -> groupMatchIds
             NotificationTarget.REMATCH -> rematchIds
             NotificationTarget.MEMBER_REPORT, NotificationTarget.SANCTION,
-            NotificationTarget.QUIZ_SET, NotificationTarget.SYSTEM_NOTICE -> emptySet()
+            NotificationTarget.QUIZ_SET, NotificationTarget.SYSTEM_NOTICE,
+            NotificationTarget.QUIZ_COMMENT -> emptySet()
         }
 }

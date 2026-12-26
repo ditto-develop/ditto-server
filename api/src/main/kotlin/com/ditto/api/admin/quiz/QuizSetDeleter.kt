@@ -1,5 +1,6 @@
 package com.ditto.api.admin.quiz
 
+import com.ditto.api.quizcomment.service.QuizCommentEraser
 import com.ditto.common.exception.ErrorCode
 import com.ditto.common.exception.WarnException
 import com.ditto.domain.match.repository.GroupMatchRepository
@@ -35,6 +36,7 @@ class QuizSetDeleter(
     private val quizSetStatRepository: QuizSetStatRepository,
     private val quizChoiceStatRepository: QuizChoiceStatRepository,
     private val quizMemberStatRepository: QuizMemberStatRepository,
+    private val quizCommentEraser: QuizCommentEraser,
 ) {
 
     @Transactional
@@ -49,6 +51,7 @@ class QuizSetDeleter(
             )
         }
         deleteMatchingNotifications(quizSetId)
+        quizCommentEraser.deleteByQuizSet(quizSetId)
         deleteStatSnapshot(quizSetId)
         deleteQuizzesWithAnswers(quizSetId)
         quizProgressRepository.deleteByQuizSetId(quizSetId)

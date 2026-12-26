@@ -8,6 +8,8 @@ import com.ditto.domain.notification.entity.NotificationTarget
 import com.ditto.domain.notification.repository.SystemNoticeRepository
 import com.ditto.domain.quiz.entity.MatchingType
 import com.ditto.domain.quiz.repository.QuizSetRepository
+import com.ditto.domain.quizcomment.entity.QuizComment
+import com.ditto.domain.quizcomment.repository.QuizCommentRepository
 import com.ditto.domain.rematch.repository.RematchRepository
 import org.springframework.stereotype.Component
 
@@ -22,6 +24,7 @@ class NotificationDeepLinks(
     private val quizSetRepository: QuizSetRepository,
     private val rematchRepository: RematchRepository,
     private val systemNoticeRepository: SystemNoticeRepository,
+    private val quizCommentRepository: QuizCommentRepository,
 ) {
 
     /** 푸시 한 건용. 대상을 그때그때 조회한다. */
@@ -49,6 +52,7 @@ class NotificationDeepLinks(
             DeepLinkTarget.CURRENT_QUIZ -> CURRENT_QUIZ_PATH
             DeepLinkTarget.SANCTION -> SANCTION_PATH
             DeepLinkTarget.SYSTEM_NOTICE_LINK -> targetId?.let(lookup.noticeDeepLinkOf)
+            DeepLinkTarget.QUIZ_COMMENT -> targetId?.let(lookup.quizCommentOf)?.let(::quizCommentPath)
             DeepLinkTarget.NONE -> null
         }
     }
@@ -67,6 +71,9 @@ class NotificationDeepLinks(
         return chatRoomPath(sourceType, roomId)
     }
 
+    private fun quizCommentPath(comment: QuizComment): String =
+        "$QUIZ_COMMENTS_PATH?quizSetId=${comment.quizSetId}&quizId=${comment.quizId}&commentId=${comment.id}"
+
     /** FE 방 목록과 같은 이분법이라 재매칭 방도 1:1 화면으로 연다. */
     private fun chatRoomPath(sourceType: ChatRoomType, roomId: Long): String =
         if (sourceType == ChatRoomType.GROUP) "/chat/group/$roomId/" else "/chat/one-on-one/$roomId/"
@@ -76,6 +83,7 @@ class NotificationDeepLinks(
         matchingTypeOf = { quizSetId -> quizSetRepository.findById(quizSetId).orElse(null)?.matchingType },
         sourceChatRoomIdOf = { rematchId -> rematchRepository.findById(rematchId).orElse(null)?.sourceChatRoomId },
         noticeDeepLinkOf = { noticeId -> systemNoticeRepository.findById(noticeId).orElse(null)?.deepLink },
+        quizCommentOf = { commentId -> quizCommentRepository.findById(commentId).orElse(null) },
     )
 
     private fun batchLookup(notifications: List<Notification>): TargetLookup {
@@ -96,12 +104,16 @@ class NotificationDeepLinks(
         val deepLinkByNoticeId = targetIdsByKind[NotificationTarget.SYSTEM_NOTICE]
             ?.let { ids -> systemNoticeRepository.findAllById(ids.distinct()).associate { it.id to it.deepLink } }
             .orEmpty()
+        val quizCommentById = targetIdsByKind[NotificationTarget.QUIZ_COMMENT]
+            ?.let { ids -> quizCommentRepository.findAllById(ids.distinct()).associateBy { it.id } }
+            .orEmpty()
 
         return TargetLookup(
             chatRoomTypeOf = chatRoomTypeById::get,
             matchingTypeOf = matchingTypeByQuizSetId::get,
             sourceChatRoomIdOf = sourceChatRoomIdByRematchId::get,
             noticeDeepLinkOf = deepLinkByNoticeId::get,
+            quizCommentOf = quizCommentById::get,
         )
     }
 
@@ -110,6 +122,7 @@ class NotificationDeepLinks(
         val matchingTypeOf: (Long) -> MatchingType?,
         val sourceChatRoomIdOf: (Long) -> Long?,
         val noticeDeepLinkOf: (Long) -> String?,
+        val quizCommentOf: (Long) -> QuizComment?,
     )
 
     companion object {
@@ -119,5 +132,6 @@ class NotificationDeepLinks(
         private const val CURRENT_QUIZ_PATH = "/quiz/current/"
         private const val SANCTION_PATH = "/sanction/"
         private const val RATING_PATH = "rate/"
+        private const val QUIZ_COMMENTS_PATH = "/records/comments/"
     }
 }

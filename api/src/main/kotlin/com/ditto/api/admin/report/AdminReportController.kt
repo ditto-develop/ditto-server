@@ -80,6 +80,43 @@ class AdminReportController(
         return "redirect:/admin/reports/$id"
     }
 
+    @PostMapping("/admin/reports/{id}/comment-visibility")
+    fun changeCommentVisibility(
+        @PathVariable id: Long,
+        @RequestParam hidden: Boolean,
+        @AuthenticationPrincipal admin: AdminPrincipal,
+        redirectAttributes: RedirectAttributes,
+    ): String {
+        runCatching { adminReportService.changeCommentVisibility(id, hidden) }
+            .onSuccess {
+                log.info { "어드민[${admin.displayName}] 이 신고 #$id 의 댓글을 ${if (hidden) "가림" else "다시 보이게 함"}" }
+                redirectAttributes.addFlashAttribute("message", if (hidden) "댓글을 가렸습니다." else "댓글을 다시 보이게 했습니다.")
+            }
+            .onFailure { e ->
+                if (e !is WarnException) throw e
+                redirectAttributes.addFlashAttribute("error", e.message)
+            }
+        return "redirect:/admin/reports/$id"
+    }
+
+    @PostMapping("/admin/reports/{id}/comment-deletion")
+    fun deleteComment(
+        @PathVariable id: Long,
+        @AuthenticationPrincipal admin: AdminPrincipal,
+        redirectAttributes: RedirectAttributes,
+    ): String {
+        runCatching { adminReportService.deleteComment(id) }
+            .onSuccess {
+                log.info { "어드민[${admin.displayName}] 이 신고 #$id 의 댓글을 지움" }
+                redirectAttributes.addFlashAttribute("message", "신고 #$id 의 댓글을 지웠습니다.")
+            }
+            .onFailure { e ->
+                if (e !is WarnException) throw e
+                redirectAttributes.addFlashAttribute("error", e.message)
+            }
+        return "redirect:/admin/reports/$id"
+    }
+
     private fun reviewedMessage(reportId: Long, decision: ReviewDecision): String {
         val reviewed = "신고 #$reportId 처리를 마쳤습니다: ${decision.description}"
         if (decision != ReviewDecision.REJECT_ABUSIVE) return reviewed

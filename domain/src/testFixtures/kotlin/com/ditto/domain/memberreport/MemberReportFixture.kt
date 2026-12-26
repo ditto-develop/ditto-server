@@ -3,6 +3,7 @@ package com.ditto.domain.memberreport
 import com.ditto.domain.memberreport.entity.MemberReport
 import com.ditto.domain.memberreport.entity.MemberReportReason
 import com.ditto.domain.memberreport.entity.MemberReportSource
+import com.ditto.domain.memberreport.entity.ReportedQuizComment
 import com.ditto.domain.withId
 
 object MemberReportFixture {
@@ -14,6 +15,7 @@ object MemberReportFixture {
         reasons: Set<MemberReportReason> = setOf(reason),
         source: MemberReportSource = MemberReportSource.PROFILE,
         detail: String? = null,
+        reportedComment: ReportedQuizComment? = null,
         id: Long = 0L,
     ): MemberReport = MemberReport.receive(
         reporterId = reporterId,
@@ -21,5 +23,6 @@ object MemberReportFixture {
         reasons = reasons,
         source = source,
         detail = detail,
+        reportedComment = reportedComment,
     ).withId(id)
 }

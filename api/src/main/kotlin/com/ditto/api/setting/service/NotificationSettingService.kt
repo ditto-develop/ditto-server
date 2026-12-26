@@ -30,11 +30,7 @@ class NotificationSettingService(
         val setting = repository.findByMemberId(memberId)
             ?: repository.save(MemberNotificationSetting.defaultOf(memberId))
 
-        setting.update(
-            matching = request.matching,
-            chat = request.chat,
-            marketing = request.marketing,
-        )
+        setting.update(request.toChanges())
         return setting.toResponse()
     }
 }

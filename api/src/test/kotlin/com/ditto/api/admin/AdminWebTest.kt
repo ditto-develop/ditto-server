@@ -31,6 +31,8 @@ import com.ditto.domain.member.entity.MemberRole
 import com.ditto.domain.member.entity.MemberStatus
 import com.ditto.domain.member.repository.MemberRepository
 import com.ditto.domain.memberreport.MemberReportFixture
+import com.ditto.domain.memberreport.entity.MemberReportSource
+import com.ditto.domain.memberreport.entity.ReportedQuizComment
 import com.ditto.domain.memberreport.repository.MemberReportRepository
 import com.ditto.domain.notification.entity.NotificationType
 import com.ditto.domain.notification.repository.NotificationRepository
@@ -46,6 +48,9 @@ import com.ditto.domain.quiz.repository.QuizChoiceRepository
 import com.ditto.domain.quiz.repository.QuizProgressRepository
 import com.ditto.domain.quiz.repository.QuizRepository
 import com.ditto.domain.quiz.repository.QuizSetRepository
+import com.ditto.domain.quizcomment.QuizCommentFixture
+import com.ditto.domain.quizcomment.entity.QuizCommentStatus
+import com.ditto.domain.quizcomment.repository.QuizCommentRepository
 import com.ditto.domain.socialaccount.entity.SocialAccount
 import com.ditto.domain.socialaccount.entity.SocialProvider
 import com.ditto.domain.socialaccount.repository.SocialAccountRepository
@@ -115,6 +120,9 @@ class AdminWebTest {
 
     @Autowired
     lateinit var memberReportRepository: MemberReportRepository
+
+    @Autowired
+    lateinit var quizCommentRepository: QuizCommentRepository
 
     @Autowired
     lateinit var groupMatchRepository: GroupMatchRepository
@@ -1183,6 +1191,83 @@ class AdminWebTest {
         mockMvc.perform(get("/admin/reports/{id}", report.id).with(authentication(admin())))
             .andExpect(status().isOk)
             .andExpect(content().string(containsString("<span class=\"badge neutral\">탈퇴</span>")))
+    }
+
+    @Test
+    @DisplayName("댓글 신고 상세는 신고 시점 원문을 보여 주고 댓글을 가렸다가 풀 수 있다")
+    fun reportDetailQuizComment() {
+        val reporter = memberRepository.save(MemberFixture.create(nickname = "댓글신고자", status = MemberStatus.ACTIVE))
+        val author = memberRepository.save(MemberFixture.create(nickname = "댓글작성자", status = MemberStatus.ACTIVE))
+        val comment = quizCommentRepository.save(QuizCommentFixture.create(memberId = author.id, content = "신고된 원문"))
+        val report = memberReportRepository.save(
+            MemberReportFixture.create(
+                reporterId = reporter.id,
+                reportedMemberId = author.id,
+                source = MemberReportSource.QUIZ_COMMENT,
+                reportedComment = ReportedQuizComment(comment.id, comment.content),
+            ),
+        )
+
+        mockMvc.perform(get("/admin/reports").with(authentication(admin())))
+            .andExpect(content().string(containsString("<span class=\"badge quiz\">댓글 신고</span>")))
+        mockMvc.perform(get("/admin/reports/{id}", report.id).with(authentication(admin())))
+            .andExpect(status().isOk)
+            .andExpect(content().string(containsString("신고된 원문")))
+            .andExpect(content().string(containsString("보이는 중")))
+
+        mockMvc.perform(
+            post("/admin/reports/{id}/comment-visibility", report.id)
+                .with(authentication(admin())).with(csrf())
+                .param("hidden", "true"),
+        )
+            .andExpect(redirectedUrl("/admin/reports/" + report.id))
+            .andExpect(flash().attribute("message", "댓글을 가렸습니다."))
+        quizCommentRepository.findById(comment.id).get().status shouldBe QuizCommentStatus.HIDDEN
+        mockMvc.perform(get("/admin/reports/{id}", report.id).with(authentication(admin())))
+            .andExpect(content().string(containsString("댓글 다시 보이기")))
+    }
+
+    @Test
+    @DisplayName("댓글 신고 상세에서 댓글을 지우면 원문은 신고에 남고 댓글은 삭제된 댓글이 되며, 다시 지우면 오류를 안내한다")
+    fun deleteReportedQuizComment() {
+        val reporter = memberRepository.save(MemberFixture.create(nickname = "댓글신고자2", status = MemberStatus.ACTIVE))
+        val author = memberRepository.save(MemberFixture.create(nickname = "댓글작성자2", status = MemberStatus.ACTIVE))
+        val comment = quizCommentRepository.save(QuizCommentFixture.create(memberId = author.id, content = "지울 원문"))
+        val report = memberReportRepository.save(
+            MemberReportFixture.create(
+                reporterId = reporter.id,
+                reportedMemberId = author.id,
+                source = MemberReportSource.QUIZ_COMMENT,
+                reportedComment = ReportedQuizComment(comment.id, comment.content),
+            ),
+        )
+
+        mockMvc.perform(post("/admin/reports/{id}/comment-deletion", report.id).with(authentication(admin())).with(csrf()))
+            .andExpect(redirectedUrl("/admin/reports/" + report.id))
+            .andExpect(flash().attribute("message", "신고 #${report.id} 의 댓글을 지웠습니다."))
+
+        quizCommentRepository.findById(comment.id).get().status shouldBe QuizCommentStatus.DELETED
+        mockMvc.perform(get("/admin/reports/{id}", report.id).with(authentication(admin())))
+            .andExpect(content().string(containsString("지울 원문")))
+            .andExpect(content().string(containsString("지워짐")))
+            .andExpect(content().string(not(containsString("댓글 지우기"))))
+        mockMvc.perform(post("/admin/reports/{id}/comment-deletion", report.id).with(authentication(admin())).with(csrf()))
+            .andExpect(flash().attribute("error", "이미 지워진 댓글입니다: #${comment.id}"))
+    }
+
+    @Test
+    @DisplayName("댓글 신고가 아닌 신고에 댓글 가리기를 보내면 오류를 안내한다")
+    fun changeCommentVisibilityOnMemberReport() {
+        val reporter = memberRepository.save(MemberFixture.create(nickname = "신고자5", status = MemberStatus.ACTIVE))
+        val reported = memberRepository.save(MemberFixture.create(nickname = "피신고자5", status = MemberStatus.ACTIVE))
+        val report = memberReportRepository.save(MemberReportFixture.create(reporterId = reporter.id, reportedMemberId = reported.id))
+
+        mockMvc.perform(
+            post("/admin/reports/{id}/comment-visibility", report.id)
+                .with(authentication(admin())).with(csrf())
+                .param("hidden", "true"),
+        )
+            .andExpect(flash().attribute("error", "댓글 신고가 아닙니다: #${report.id}"))
     }
 
     @Test

@@ -55,11 +55,16 @@ class IntroNoteService(
         if (matchAccessChecker.isMatchCandidate(viewerId, targetId) &&
             !memberBlockRepository.existsBetween(viewerId, targetId)
         ) {
-            return buildPreviewResponse(viewerId, targetId)
+            return buildPreviewResponse(targetId, previewSeed(viewerId, targetId))
         }
 
         throw WarnException(ErrorCode.FORBIDDEN)
     }
+
+    /** 퀴즈 결과 댓글 작성자 프로필용 미리보기. 누가 어느 회차에서 봐도 같은 문항이 나오게 작성자로만 고른다. 접근 검사는 부르는 쪽 몫이다. */
+    @Transactional(readOnly = true)
+    fun composeQuizCommentAuthorPreview(authorId: Long): IntroNotesResponse =
+        buildPreviewResponse(authorId, previewSeed(authorId, authorId))
 
     private fun buildResponse(memberId: Long): IntroNotesResponse =
         toResponse(answersOf(memberId), IntroQuestion.entries)
@@ -73,13 +78,13 @@ class IntroNoteService(
      * 무작위 대상은 **작성된 답변**뿐이다(빈 카드를 뽑아 슬롯을 낭비하지 않는다).
      * 고정 문항은 미작성이어도 항상 포함해 FE 의 마지막 칸 계약을 지킨다.
      */
-    private fun buildPreviewResponse(viewerId: Long, targetId: Long): IntroNotesResponse {
+    private fun buildPreviewResponse(targetId: Long, seed: Long): IntroNotesResponse {
         val answerByQuestion = answersOf(targetId)
         val answered = IntroQuestion.entries.filter { question ->
             question != PREVIEW_FIXED_QUESTION && !answerByQuestion[question].isNullOrBlank()
         }
         val picked = answered
-            .shuffled(Random(previewSeed(viewerId, targetId)))
+            .shuffled(Random(seed))
             .take(PREVIEW_RANDOM_COUNT)
             .toSet()
 
@@ -87,7 +92,7 @@ class IntroNoteService(
         return toResponse(answerByQuestion, questions)
     }
 
-    private fun previewSeed(viewerId: Long, targetId: Long): Long = viewerId * PREVIEW_SEED_PRIME + targetId
+    private fun previewSeed(scopeId: Long, targetId: Long): Long = scopeId * PREVIEW_SEED_PRIME + targetId
 
     private fun answersOf(memberId: Long): Map<IntroQuestion, String> =
         introNoteRepository.findAllByMemberId(memberId)

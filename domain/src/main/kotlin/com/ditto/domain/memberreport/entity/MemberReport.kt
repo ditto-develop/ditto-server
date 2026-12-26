@@ -30,6 +30,7 @@ import org.hibernate.annotations.Comment
         Index(name = "member_report_index_1", columnList = "status, created_at"),
         Index(name = "member_report_index_2", columnList = "reported_member_id"),
         Index(name = "member_report_index_3", columnList = "reporter_id, reported_member_id, status"),
+        Index(name = "member_report_index_4", columnList = "quiz_comment_id"),
     ],
 )
 class MemberReport private constructor(
@@ -85,10 +86,22 @@ class MemberReport private constructor(
     @Comment("검토 메모")
     @Column(name = "review_note", length = 500)
     val reviewNote: String? = null,
+
+    @Comment("신고한 퀴즈 결과 댓글 ID (댓글 신고가 아니면 NULL)")
+    @Column(name = "quiz_comment_id")
+    val quizCommentId: Long? = null,
+
+    @Comment("신고 시점의 댓글 원문 (댓글 신고가 아니면 NULL)")
+    @Column(name = "reported_content", length = REPORTED_CONTENT_MAX_LENGTH)
+    val reportedContent: String? = null,
 ) : BaseEntity() {
+
+    val isQuizCommentReport: Boolean
+        get() = quizCommentId != null
 
     companion object {
         const val DETAIL_MAX_LENGTH = 500
+        private const val REPORTED_CONTENT_MAX_LENGTH = 200
 
         /**
          * 신고를 접수한다. 사유는 하나 이상이며, 상세 설명이 필요한 사유(기타)가 하나라도 있으면 상세가 필수다.
@@ -100,6 +113,7 @@ class MemberReport private constructor(
             reasons: Set<MemberReportReason>,
             source: MemberReportSource,
             detail: String? = null,
+            reportedComment: ReportedQuizComment? = null,
         ): MemberReport {
             if (reporterId == reportedMemberId) {
                 throw WarnException(ErrorCode.CANNOT_REPORT_SELF)
@@ -117,6 +131,8 @@ class MemberReport private constructor(
                 reasons = reasons,
                 source = source,
                 detail = detail,
+                quizCommentId = reportedComment?.commentId,
+                reportedContent = reportedComment?.content,
             )
         }
     }

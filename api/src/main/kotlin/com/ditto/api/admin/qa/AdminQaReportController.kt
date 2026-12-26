@@ -53,11 +53,17 @@ class AdminQaReportController(
         runCatching { userReportController.createUserReport(request, qaDummies.requireActiveDummyPrincipal(dummyId)) }
             .getOrElse { failure ->
                 if (failure !is WarnException) throw failure
-                throw failure.withDuplicateReportHint()
+                throw failure.withQaHint()
             }
 
-    private fun WarnException.withDuplicateReportHint(): WarnException {
-        if (errorCode != ErrorCode.DUPLICATE_REPORT) return this
-        return WarnException(errorCode, "$message 검토를 끝내거나 다른 더미로 신고하세요.")
+    private fun WarnException.withQaHint(): WarnException {
+        val hint = when (errorCode) {
+            ErrorCode.DUPLICATE_REPORT -> "검토를 끝내거나 다른 더미로 신고하세요."
+            ErrorCode.QUIZ_COMMENT_ALREADY_REPORTED -> "이 더미는 이 댓글을 이미 신고했습니다. 다른 더미를 고르세요."
+            ErrorCode.QUIZ_COMMENT_NOT_OPEN, ErrorCode.QUIZ_COMMENT_NOT_PARTICIPANT ->
+                "신고하는 더미가 이 댓글의 퀴즈셋을 끝까지 풀었는지 더미 관리에서 확인하세요."
+            else -> return this
+        }
+        return WarnException(errorCode, "$message $hint")
     }
 }

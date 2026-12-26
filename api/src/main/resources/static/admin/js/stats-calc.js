@@ -52,6 +52,7 @@ const StatsCalc = (() => {
         SYSTEM_NOTICE: '시스템 공지',
         REPORT_ACTIONED: '신고 조치 완료',
         SANCTION_IMPOSED: '제재 안내',
+        QUIZ_COMMENT_REPLY: '퀴즈 댓글 답글',
     };
 
     // 로그인 수단 라벨은 어드민 화면에서만 써서 서버 enum 이 아니라 여기 둔다.

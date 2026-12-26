@@ -432,6 +432,15 @@ h2 .text-link, .muted + .text-link { margin-left: 10px; }
 .alert-close:hover { background: rgba(20, 23, 40, 0.06); }
 
 .muted { color: var(--text-muted); }
+.quoted-label { font-size: 12px; margin-bottom: 6px; }
+.quoted-content { white-space: pre-wrap; font-size: 15px; padding: 12px 14px; margin-bottom: 14px; border: 1px solid rgba(108, 92, 231, 0.25); background: rgba(108, 92, 231, 0.06); border-radius: 8px; }
+.quoted-content.off { border-style: dashed; border-color: var(--text-muted); background: rgba(154, 160, 180, 0.1); color: var(--text-sub); }
+.qa-report-comment-field { display: none; }
+.qa-report-form:has(input[name="source"][value="quiz-comment"]:checked) .qa-report-comment-field { display: block; }
+.comment-action { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 10px; }
+.comment-action .muted { font-size: 12px; }
+.comment-action .btn { min-width: 112px; justify-content: center; }
+.comment-deletion { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border); }
 .link-preview { margin: 0 0 12px; overflow-wrap: anywhere; }
 .link-preview-text { white-space: pre-line; }
 .link-preview-open:not([hidden]) { display: block; }

@@ -49,6 +49,13 @@ class MemberBlock private constructor(
     val blockedMemberId: Long,
 ) : BaseEntity() {
 
+    /** 이 차단 관계에서 memberId 의 상대. 관계에 없는 회원이면 null. */
+    fun counterpartOf(memberId: Long): Long? = when (memberId) {
+        blockerId -> blockedMemberId
+        blockedMemberId -> blockerId
+        else -> null
+    }
+
     companion object {
         fun create(blockerId: Long, blockedMemberId: Long): MemberBlock = MemberBlock(
             blockerId = blockerId,

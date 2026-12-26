@@ -12,7 +12,7 @@ import jakarta.persistence.UniqueConstraint
 import org.hibernate.annotations.Comment
 
 /**
- * 설정 화면(피그마 6.2)의 알림 토글 3종.
+ * 설정 화면(피그마 6.2)의 알림 토글. 매칭·채팅·답글·마케팅.
  *
  * 행이 없으면 [defaultOf]가 주는 기본값으로 간주한다 — 가입 시 미리 만들지 않고,
  * 회원이 토글을 처음 건드릴 때 생성된다. 그래서 조회는 항상 성공하며 404가 없다.
@@ -47,6 +47,10 @@ class MemberNotificationSetting(
     @Comment("마케팅 정보 수신 여부")
     @Column(nullable = false)
     var marketing: Boolean = false,
+
+    @Comment("퀴즈 결과 댓글 답글 알림 수신 여부")
+    @Column(name = "comment_reply", nullable = false)
+    var commentReply: Boolean = true,
 ) : BaseEntity() {
 
     /**
@@ -57,13 +61,15 @@ class MemberNotificationSetting(
         NotificationCategory.MATCHING -> matching
         NotificationCategory.CHAT -> chat
         NotificationCategory.SYSTEM -> true
+        NotificationCategory.COMMENT -> commentReply
     }
 
     /** 부분 패치 — null인 항목은 변경하지 않는다. */
-    fun update(matching: Boolean?, chat: Boolean?, marketing: Boolean?) {
-        if (matching != null) this.matching = matching
-        if (chat != null) this.chat = chat
-        if (marketing != null) this.marketing = marketing
+    fun update(changes: NotificationSettingChanges) {
+        changes.matching?.let { matching = it }
+        changes.chat?.let { chat = it }
+        changes.marketing?.let { marketing = it }
+        changes.commentReply?.let { commentReply = it }
     }
 
     companion object {
@@ -76,6 +82,7 @@ class MemberNotificationSetting(
             matching = true,
             chat = true,
             marketing = false,
+            commentReply = true,
         )
     }
 }

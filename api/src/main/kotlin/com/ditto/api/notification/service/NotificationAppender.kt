@@ -33,6 +33,10 @@ class NotificationAppender(
         return true
     }
 
+    /** 알림함에만 남기고 푸시는 보내지 않는다. 행이 생겼으면 true. */
+    fun appendWithoutPush(memberId: Long, content: NotificationContent, targetId: Long? = null): Boolean =
+        writeQuietly(memberId, content, targetId) != null
+
     /**
      * 여러 사람에게 같은 내용을 남긴다. 문구가 사람마다 달라야 하면 [append]를 사람마다 부른다.
      * 사람마다 격리된다 — 한 사람의 적재 실패가 나머지를 막지 않는다.

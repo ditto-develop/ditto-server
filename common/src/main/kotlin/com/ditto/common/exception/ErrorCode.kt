@@ -89,5 +89,14 @@ enum class ErrorCode(
     GROUP_ROOM_ONLY(400, "8208", "투표는 그룹 채팅방에서만 쓸 수 있습니다."),
     // 83xx는 푸시 디바이스 대역이다.
     DEVICE_NOT_FOUND(404, "8301", "등록되지 않은 디바이스입니다."),
+    // 84xx는 퀴즈 결과 댓글 대역이다.
+    QUIZ_COMMENT_NOT_OPEN(403, "8401", "결과가 공개된 뒤에 댓글을 볼 수 있어요."),
+    QUIZ_COMMENT_NOT_PARTICIPANT(403, "8402", "이 퀴즈를 끝까지 푼 사람만 댓글을 볼 수 있어요."),
+    QUIZ_COMMENT_NOT_FOUND(404, "8403", "없는 댓글이에요."),
+    QUIZ_COMMENT_NOT_SHOWN(409, "8404", "삭제됐거나 가려진 댓글이에요."),
+    QUIZ_COMMENT_TOO_FREQUENT(429, "8405", "조금 뒤에 다시 남겨주세요."),
+    QUIZ_COMMENT_NOT_REPLYABLE(400, "8406", "답글에는 답글을 달 수 없어요."),
+    QUIZ_COMMENT_UNAVAILABLE(403, "8407", "볼 수 없는 댓글이에요."),
+    QUIZ_COMMENT_ALREADY_REPORTED(409, "8408", "이미 신고한 댓글이에요."),
     INTERNAL_ERROR(500, "9999", "알 수 없는 오류가 발생했습니다."),
 }

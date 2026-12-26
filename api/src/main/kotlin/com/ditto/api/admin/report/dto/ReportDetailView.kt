@@ -23,7 +23,21 @@ data class ReportDetailView(
     val reported: ReportedSummary,
     val imageUrls: List<String>,
     val review: ReviewSummary?,
+    /** 퀴즈 결과 댓글 신고일 때만 있다. */
+    val reportedComment: ReportedCommentView? = null,
 )
+
+/** content 는 신고 시점 원문이라 작성자가 지운 뒤에도 남는다. */
+data class ReportedCommentView(
+    val commentId: Long,
+    val content: String,
+    val isHidden: Boolean,
+    val isDeleted: Boolean,
+    val reportCount: Long,
+) {
+    val isShownToMembers: Boolean
+        get() = !isHidden && !isDeleted
+}
 
 /** 신고자 요약 — 허위 신고 이력 판단용. */
 data class ReporterSummary(

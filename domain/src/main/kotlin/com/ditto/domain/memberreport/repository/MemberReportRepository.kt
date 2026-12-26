@@ -26,6 +26,11 @@ interface MemberReportRepository : JpaRepository<MemberReport, Long>, MemberRepo
         status: MemberReportStatus,
     ): Boolean
 
+    fun existsByReporterIdAndQuizCommentId(reporterId: Long, quizCommentId: Long): Boolean
+
+    /** 댓글 하나는 한 사람이 한 번만 신고하므로 행 수가 신고한 사람 수다. */
+    fun countByQuizCommentId(quizCommentId: Long): Long
+
     /** 어드민 검토 목록 — 접수 오래된 순 (SLA 대기열) */
     fun findAllByStatusOrderByCreatedAtAsc(status: MemberReportStatus): List<MemberReport>
 

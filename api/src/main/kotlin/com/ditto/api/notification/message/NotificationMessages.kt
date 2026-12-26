@@ -268,6 +268,17 @@ object NotificationMessages {
             )
         }
 
+    /** 내 댓글이나 내가 답글을 단 댓글에 답글이 달렸다. 한 시간 안에 여러 명이 달면 [othersCount]명을 "외 N명"으로 묶는다. */
+    fun quizCommentReply(replierNickname: String, othersCount: Int): NotificationContent = NotificationContent(
+        type = NotificationType.QUIZ_COMMENT_REPLY,
+        title = if (othersCount > 0) {
+            "${replierNickname}님 외 ${othersCount}명이 답글을 남겼어요"
+        } else {
+            "${replierNickname}님이 답글을 남겼어요"
+        },
+        body = "같은 질문에서 이야기를 이어가 보세요.",
+    )
+
     // 라운드 시각(SecretMatchingSchedule, 20:00)을 바꾸면 "저녁 8시"도 함께 고친다.
     private fun roundTimeText(secretRoundAt: LocalDateTime): String =
         "${secretRoundAt.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.KOREAN)} 저녁 8시"
