@@ -23,6 +23,7 @@ import org.springframework.restdocs.mockmvc.RestDocumentationRequestBuilders.pos
 import org.springframework.restdocs.operation.preprocess.Preprocessors.preprocessRequest
 import org.springframework.restdocs.operation.preprocess.Preprocessors.preprocessResponse
 import org.springframework.restdocs.operation.preprocess.Preprocessors.prettyPrint
+import org.springframework.restdocs.payload.JsonFieldType
 import org.springframework.restdocs.payload.PayloadDocumentation.fieldWithPath
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
@@ -98,6 +99,8 @@ class SettingControllerTest : RestDocsTest() {
                                 fieldWithPath("matching").description("매칭 알림 수신 여부. 생략 시 변경 없음").optional(),
                                 fieldWithPath("chat").description("채팅 알림 수신 여부. 생략 시 변경 없음").optional(),
                                 fieldWithPath("marketing").description("마케팅 정보 수신 여부. 생략 시 변경 없음").optional(),
+                                fieldWithPath("commentReply").type(JsonFieldType.BOOLEAN)
+                                    .description("퀴즈 결과 댓글 답글 알림 수신 여부. 생략 시 변경 없음").optional(),
                             )
                             .responseFields(*settingsResponseFields())
                             .build(),
@@ -281,6 +284,7 @@ class SettingControllerTest : RestDocsTest() {
         fieldWithPath("data.matching").description("매칭 알림 수신 여부"),
         fieldWithPath("data.chat").description("채팅 알림 수신 여부"),
         fieldWithPath("data.marketing").description("마케팅 정보 수신 여부"),
+        fieldWithPath("data.commentReply").description("퀴즈 결과 댓글 답글 알림 수신 여부 (기본 켜짐)"),
         fieldWithPath("error").description("에러 정보 (성공 시 null)"),
     )
 }
