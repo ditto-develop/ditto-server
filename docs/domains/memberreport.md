@@ -23,6 +23,7 @@
 - 검토 기한(`REVIEW_SLA`): 접수 후 24시간 안에 수동 검토 (기획). 어드민 목록·상세가 24시간이 지난 대기 건에 "24시간 지남"을 표시한다.
 - 검토자 기록은 표시명 스냅샷(`reviewer_name`) — 어드민 계정이 삭제돼도 감사 기록이 남는다.
 - 동일 (신고자, 피신고자) 쌍의 RECEIVED 신고가 있으면 재신고 불가 (`DUPLICATE_REPORT`).
+  - 퀴즈 결과 댓글 신고는 이 검사 대신 댓글마다 한 번만 받는다. 자세한 규칙은 `docs/domains/quizcomment.md`.
 - 이미지는 신고당 최대 `MAX_COUNT`(3)장·중복 키 금지 (`MemberReportImage.attachAll`이 강제), `(member_report_id, display_order)` 유니크.
 - 이미지 키는 본인이 발급받아 업로드를 마친 `pending/user-reports/{memberId}/` 키만 접수 가능 (`INVALID_ATTACHMENT_IMAGE_KEY`), 접수 시 `user-reports/`(확정 영역)로 이동.
 - enum(`Reason`/`Source`)은 값 추가만 허용 — 배포된 값의 이름/`code` 변경·삭제 금지. 채팅 출시 시 `Source.CHAT_ROOM` 추가 예정.

@@ -9,7 +9,7 @@
 
 - `Notification` — 알림 한 행. **수신자 1명당 1행**이다(같은 사건이라도 받는 사람마다 문구가 다르고 읽음도 따로다).
 - `NotificationType` — 알림 유형. 카테고리·`target_id`의 대상·중복 정책을 이 enum이 정한다.
-- `NotificationCategory` — 화면 필터 칩(`MATCHING`/`CHAT`/`SYSTEM`). **컬럼이 아니라 유형에서 파생**된다. "전체" 칩은 값이 아니라 필터 없음이다.
+- `NotificationCategory` — 화면 필터 칩(`MATCHING`/`CHAT`/`SYSTEM`). **컬럼이 아니라 유형에서 파생**된다. "전체" 칩은 값이 아니라 필터 없음이다. `COMMENT`(퀴즈 결과 댓글 답글)는 칩이 없어 "전체"에서만 보인다. 푸시는 설정의 답글 알림 스위치를 따른다.
 - `NotificationTarget` — `target_id`가 가리키는 대상 종류(`CHAT_ROOM`·`PERSONAL_MATCH` 등). 유형마다 `NotificationType.target`으로 하나씩 정한다. 아래 표의 `target_id` 열과 같은 정보를 코드가 판단에 쓸 수 있게 둔 것이다. 대상이 지워질 때 그 대상을 가리키는 알림을 고르는 기준이다(`NotificationType.pointingTo`, 어드민 더미 정리가 쓴다. 퀴즈셋 삭제는 이 중 deepLink 가 셋 행을 읽는 유형만 지운다). 새 유형을 추가하면 생성자 인자라 빠뜨릴 수 없다.
 - `DuplicatePolicy` — 같은 대상에 다시 발생했을 때의 처리(`ALLOW`/`ONCE_PER_TARGET`/`COLLAPSE_UNREAD`).
 - `NotificationAppender` — 알림을 남기는 유일한 입구. 실패를 삼킨다.
@@ -50,6 +50,7 @@
 | `SYSTEM_NOTICE` | SYSTEM | `system_notice.id` | 제한 없음 | `AdminNoticeController` → `SystemNoticeFacade` → `SystemNoticeNotifier` — 활성 회원 전원 |
 | `REPORT_ACTIONED` | SYSTEM | `member_report.id` | 대상당 1회 | `AdminReportController.review` → `ReportSanctionNotifier` — 검토가 제재로 끝난 신고의 신고자 |
 | `SANCTION_IMPOSED` | SYSTEM | `sanction.id` | 대상당 1회 | 같은 지점 — 제재받은 피신고자 |
+| `QUIZ_COMMENT_REPLY` | COMMENT | `quiz_comment.id`(첫 댓글) | 안읽은 것 접기 | `QuizCommentFacade.write` → `QuizCommentReplyNotifier` — 첫 댓글 작성자와 앞서 답글 단 사람. 묶음·밤 미룸은 [ADR 0068](../adr/0068-quiz-comment-visibility-and-reply-notification.md) |
 
 `QUIZ_OPENED`·`QUIZ_CLOSING_SOON`·`MATCH_RESULT`·`NO_MATCH`의 대상이 퀴즈셋인 것은 **"주마다 한 번"을 세기 위해서**다. `MATCH_RESULT`·`NO_MATCH`는 그 셋의 매칭 유형으로 이동할 결과 화면도 고른다. `QUIZ_OPENED`·`QUIZ_CLOSING_SOON`은 한 주에 1:1·그룹 셋이 나란히 열려도 알림은 하나라 **문항이 있는 셋 중** id 가 가장 작은 셋을 대표로 삼는다(문항 수 문구도 그 셋 기준). 문항 있는 셋이 없으면 보내지 않는다. 오픈은 활성 회원 전원, 마감 임박은 그중 어느 셋도 `COMPLETED`하지 않은 회원에게 간다(하나라도 끝냈으면 참여자다 — 문구가 하나라 회원당 한 번). 회원+유형만으로 막으면 평생 한 번만 알린다. `MATCH_REQUESTED`·`MATCH_REJECTED`의 대상이 매칭 건인 것도 같은 이유다 — 한 주에 여러 명에게 신청하고 여러 명에게서 받을 수 있어 회원+유형으로 막으면 첫 건만 알린다.
 
@@ -95,8 +96,8 @@
 적재와 같은 입구에서 나간다: `NotificationAppender` → 행 생성 시 `PushNotifier.push` → `PushSender`(FCM).
 발송은 비동기(fire-and-forget)라 적재·비즈니스 흐름을 기다리게 하지 않고, 준비 실패도 삼킨다.
 
-- **토글 게이트** — `MemberNotificationSetting.allowsPush`: MATCHING→`matching`, CHAT→`chat`.
-  SYSTEM 은 막지 않는다(설정 화면의 세 토글 어디에도 속하지 않고, `marketing`은 마케팅 수신 동의라 공지와
+- **토글 게이트** — `MemberNotificationSetting.allowsPush`: MATCHING→`matching`, CHAT→`chat`, COMMENT→`comment_reply`(기본 켜짐).
+  SYSTEM 은 막지 않는다(설정 화면의 토글 어디에도 속하지 않고, `marketing`은 마케팅 수신 동의라 공지와
   다른 개념 — 어드민 공지가 생길 때 재검토). 행이 없는 회원은 기본값으로 판단한다.
 - **방별 알림 끄기** — `chat_room_member.muted_at`이 찍힌 회원에게는 그 방의 **CHAT 카테고리 6종**(새 메시지·방 오픈·첫 메시지
   리마인드·종료 임박·투표 생성/마감) 푸시를 보내지 않는다. 모두 `target_id = chat_room.id`라 같은 사건의 알림은 방 멤버를 한 번만 읽는다.
@@ -104,7 +105,7 @@
 - **payload** — `notification`(title·body는 저장 문구 그대로) + `data`(전부 문자열: `notificationId`·`type`·`deepLink`).
 - **deepLink** — FE 라우트 경로, **끝 슬래시 필수**(`trailingSlash: true`, 쿼리는 슬래시 뒤). 채팅 계열은 방 종류로 갈린다
   (GROUP→`/chat/group/{id}/`, PERSONAL·REMATCH→`/chat/one-on-one/{id}/` — FE 방 목록과 같은 이분법).
-  `MATCH_RESULT`·`NO_MATCH`→그 주 퀴즈셋의 매칭 유형으로 갈린다(1:1→`/matching/`, 그룹→`/matching/group/` — 채팅과 같은 이분법. 퀴즈셋이 없으면 유형을 몰라 deepLink 없이), `MATCH_REQUESTED`→`/matching/?tab=accept`, `MATCH_ACCEPTED`·`MATCH_REJECTED`·`SECRET_MATCH_RESULT`→`/matching/`(1:1 전용이라 분기 없음), `SECRET_MATCH_REMINDER`→없음(목~일에는 이번 주 퀴즈 화면이 비어 있어 홈 카드에서 퀴즈로 들어간다), `GROUP_NOT_FORMED`→`/matching/group/`, `QUIZ_OPENED`·`QUIZ_CLOSING_SOON`→`/quiz/current/`, `REVIEW_REQUEST`·`REVIEW_REMINDER`→방 경로+`rate/`, `REMATCH_REQUESTED`·`REMATCH_REJECTED`→쌍이 나온 그룹 방 경로+`rate/`(의사를 제출하는 화면), `SYSTEM_NOTICE`→공지에 저장된 링크(`system_notice.deep_link`, 앱 경로나 https 외부 주소, 없으면 없음), `REPORT_ACTIONED`→없음(탭하면 앱만 열림 — `target_id`는 추적용), `SANCTION_IMPOSED`→`/sanction/`(제재 회원이 열 수 있는 유일한 안내 화면).
+  `MATCH_RESULT`·`NO_MATCH`→그 주 퀴즈셋의 매칭 유형으로 갈린다(1:1→`/matching/`, 그룹→`/matching/group/` — 채팅과 같은 이분법. 퀴즈셋이 없으면 유형을 몰라 deepLink 없이), `MATCH_REQUESTED`→`/matching/?tab=accept`, `MATCH_ACCEPTED`·`MATCH_REJECTED`·`SECRET_MATCH_RESULT`→`/matching/`(1:1 전용이라 분기 없음), `SECRET_MATCH_REMINDER`→없음(목~일에는 이번 주 퀴즈 화면이 비어 있어 홈 카드에서 퀴즈로 들어간다), `GROUP_NOT_FORMED`→`/matching/group/`, `QUIZ_OPENED`·`QUIZ_CLOSING_SOON`→`/quiz/current/`, `REVIEW_REQUEST`·`REVIEW_REMINDER`→방 경로+`rate/`, `REMATCH_REQUESTED`·`REMATCH_REJECTED`→쌍이 나온 그룹 방 경로+`rate/`(의사를 제출하는 화면), `SYSTEM_NOTICE`→공지에 저장된 링크(`system_notice.deep_link`, 앱 경로나 https 외부 주소, 없으면 없음), `REPORT_ACTIONED`→없음(탭하면 앱만 열림 — `target_id`는 추적용), `SANCTION_IMPOSED`→`/sanction/`(제재 회원이 열 수 있는 유일한 안내 화면), `QUIZ_COMMENT_REPLY`→`/records/comments/?quizSetId=..&quizId=..&commentId=..`(대상 첫 댓글에서 회차·문항을 읽는다).
   방이 지워졌으면 deepLink 없이 보낸다.
   알림 목록 응답(`NotificationResponse.deepLink`)도 같은 값을 준다. 알림 센터가 `type`·`targetId`로 행선지를 따로 정하면
   푸시와 어긋나고, 방 목록에 없는 방(나간 방)은 찾지 못하기 때문이다. 유형마다 갈 화면의 종류는
@@ -132,7 +133,7 @@
 
 - 스케줄러가 부르는 경로(`MATCH_RESULT`·`NO_MATCH`·`CHAT_ROOM_OPENED`·`REVIEW_REQUEST`·`CHAT_ENDING_SOON`·`CHAT_NO_MESSAGE`)는 전이가 커밋된 뒤에 부르므로 롤백된 작업의 알림이 남지 않는다.
 - 시각이 트리거인 경로(`QUIZ_OPENED`·`QUIZ_CLOSING_SOON`·`REVIEW_REMINDER` — `WeeklyNotificationScheduler`)는 사건이 일어나는 코드 지점이 없다. `MatchingScheduler`처럼 실제 시각의 cron 으로 돌고, 그 시각에 활성 셋이 없으면(어드민이 늦게 만들면) 그 주 알림은 없다. 수렴 루프가 아니다.
-- 요청 경로(`MATCH_REQUESTED`·`MATCH_ACCEPTED`·`MATCH_REJECTED`·`VOTE_CREATED`·`VOTE_CLOSED`·`SYSTEM_NOTICE`·`REMATCH_REQUESTED`·`REMATCH_REJECTED`·`REPORT_ACTIONED`·`SANCTION_IMPOSED`)는 **컨트롤러(또는 트랜잭션 없는 facade)가 서비스 커밋 뒤에** 부른다. 서비스의 `@Transactional` 안에 두면 `REQUIRES_NEW` 적재가 먼저 커밋돼 롤백된 요청의 알림이 나가고, 커넥션을 잡은 채 푸시 준비 조회를 한다. 컨트롤러가 흐름을 알게 되는 대가는 감수한다 — 진입점이 늘면 `facade` 계층으로 모은다(아래 TODO).
+- 요청 경로(`MATCH_REQUESTED`·`MATCH_ACCEPTED`·`MATCH_REJECTED`·`VOTE_CREATED`·`VOTE_CLOSED`·`SYSTEM_NOTICE`·`REMATCH_REQUESTED`·`REMATCH_REJECTED`·`REPORT_ACTIONED`·`SANCTION_IMPOSED`·`QUIZ_COMMENT_REPLY`)는 **컨트롤러(또는 트랜잭션 없는 facade)가 서비스 커밋 뒤에** 부른다. 서비스의 `@Transactional` 안에 두면 `REQUIRES_NEW` 적재가 먼저 커밋돼 롤백된 요청의 알림이 나가고, 커넥션을 잡은 채 푸시 준비 조회를 한다. 컨트롤러가 흐름을 알게 되는 대가는 감수한다 — 진입점이 늘면 `facade` 계층으로 모은다(아래 TODO).
 - 트랜잭션 안에서 부르는 경로(`GROUP_FORMED`)는 그 사실을 아는 곳이 거기뿐이라 남겨 뒀다. 롤백 시 알림만 남을 수 있다는 것을 알고 택했다.
 - 실시간 경로(`CHAT_MESSAGE`)는 **브로드캐스트 뒤에** 둔다 — 전달이 적재를 기다리지 않아야 한다.
 
