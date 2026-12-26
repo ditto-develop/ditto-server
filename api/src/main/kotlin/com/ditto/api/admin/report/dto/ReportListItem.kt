@@ -16,6 +16,7 @@ data class ReportListItem(
     val createdAt: LocalDateTime,
     val elapsedText: String,
     val overdue: Boolean,
+    val isQuizCommentReport: Boolean = false,
 ) {
     val isReportedByQaDummy: Boolean = DummyMarker.isDummy(reporterNickname)
 }

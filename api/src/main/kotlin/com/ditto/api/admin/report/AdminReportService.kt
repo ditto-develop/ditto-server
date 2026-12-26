@@ -2,6 +2,7 @@ package com.ditto.api.admin.report
 
 import com.ditto.api.admin.report.dto.ReportDetailView
 import com.ditto.api.admin.report.dto.ReportListItem
+import com.ditto.api.admin.report.dto.ReportedCommentView
 import com.ditto.api.admin.report.dto.ReportedSummary
 import com.ditto.api.admin.report.dto.ReporterSummary
 import com.ditto.api.admin.report.dto.ReviewSummary
@@ -13,6 +14,7 @@ import com.ditto.domain.memberreport.entity.MemberReport
 import com.ditto.domain.memberreport.entity.MemberReportStatus
 import com.ditto.domain.memberreport.repository.MemberReportImageRepository
 import com.ditto.domain.memberreport.repository.MemberReportRepository
+import com.ditto.domain.quizcomment.repository.QuizCommentRepository
 import com.ditto.domain.sanction.repository.SanctionRepository
 import com.ditto.infrastructure.storage.ObjectStorage
 import java.time.Duration
@@ -28,6 +30,7 @@ class AdminReportService(
     private val memberRepository: MemberRepository,
     private val sanctionRepository: SanctionRepository,
     private val objectStorage: ObjectStorage,
+    private val quizCommentRepository: QuizCommentRepository,
 ) {
 
     @Transactional(readOnly = true)
@@ -59,6 +62,7 @@ class AdminReportService(
                 createdAt = report.createdAt,
                 elapsedText = formatElapsed(elapsed),
                 overdue = report.status == MemberReportStatus.RECEIVED && elapsed > REVIEW_SLA,
+                isQuizCommentReport = report.isQuizCommentReport,
             )
         }
     }
@@ -85,6 +89,30 @@ class AdminReportService(
             reported = reportedSummary(report, nicknames.getValue(report.reportedMemberId)),
             imageUrls = imageViewUrls(report.id),
             review = reviewSummary(report),
+            reportedComment = reportedCommentOf(report),
+        )
+    }
+
+    /** 신고된 댓글을 가리거나 다시 보이게 한다. 지운 댓글은 그대로 둔다. */
+    @Transactional
+    fun changeCommentVisibility(reportId: Long, hidden: Boolean) {
+        val report = memberReportRepository.findById(reportId).getOrNull()
+            ?: throw WarnException(ErrorCode.NOT_FOUND, "없는 신고입니다: #$reportId")
+        val commentId = report.quizCommentId ?: throw WarnException(ErrorCode.BAD_REQUEST, "댓글 신고가 아닙니다: #$reportId")
+        val comment = quizCommentRepository.findById(commentId).getOrNull()
+            ?: throw WarnException(ErrorCode.NOT_FOUND, "댓글이 이미 지워졌습니다: #$commentId")
+        if (hidden) comment.hide() else comment.unhide()
+    }
+
+    private fun reportedCommentOf(report: MemberReport): ReportedCommentView? {
+        val commentId = report.quizCommentId ?: return null
+        val comment = quizCommentRepository.findById(commentId).getOrNull()
+        return ReportedCommentView(
+            commentId = commentId,
+            content = report.reportedContent.orEmpty(),
+            isHidden = comment?.isHidden == true,
+            isDeleted = comment == null || comment.isDeleted,
+            reportCount = memberReportRepository.countByQuizCommentId(commentId),
         )
     }
 
