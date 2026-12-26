@@ -2,27 +2,32 @@ package com.ditto.api.quizcomment.service
 
 import com.ditto.api.quizcomment.dto.MyQuizCommentResponse
 import com.ditto.api.quizcomment.dto.QuizCommentAuthorResponse
+import com.ditto.api.quizcomment.dto.QuizCommentChoiceResponse
+import com.ditto.api.quizcomment.dto.QuizCommentLatestReplyResponse
 import com.ditto.api.quizcomment.dto.QuizCommentReactionCountResponse
 import com.ditto.api.quizcomment.dto.QuizCommentResponse
+import com.ditto.domain.quiz.entity.QuizChoice
 import com.ditto.domain.quizcomment.entity.QuizComment
 import com.ditto.domain.quizcomment.entity.QuizCommentReaction
 import com.ditto.domain.quizcomment.entity.QuizCommentReactionType
 
-/** NORMAL 이 아닌 댓글은 내용·작성자·공감을 내보내지 않는다. */
+/** NORMAL 이 아닌 댓글은 내용·작성자·고른 답·공감을 내보내지 않는다. */
 object QuizCommentResponses {
 
     fun threadResponseOf(
         thread: QuizCommentThread,
         viewer: QuizCommentViewer,
+        choices: QuizCommentChoices,
         rootReactions: List<QuizCommentReaction>,
     ): QuizCommentResponse =
-        commentResponseOf(thread.root, viewer, rootReactions).copy(
-            replies = thread.replies.map { commentResponseOf(it, viewer) },
+        commentResponseOf(thread.root, viewer, choices, rootReactions).copy(
+            replies = thread.replies.map { commentResponseOf(it, viewer, choices) },
         )
 
     fun commentResponseOf(
         comment: QuizComment,
         viewer: QuizCommentViewer,
+        choices: QuizCommentChoices,
         reactions: List<QuizCommentReaction> = emptyList(),
     ): QuizCommentResponse {
         val status = viewer.statusOf(comment)
@@ -35,28 +40,47 @@ object QuizCommentResponses {
             author = viewer.authorOf(comment)?.takeIf { isNormal }?.let {
                 QuizCommentAuthorResponse(memberId = it.id, nickname = it.nickname, profileImageUrl = it.caricature)
             },
+            authorChoice = choices.of(comment)?.takeIf { isNormal }?.let(::choiceResponseOf),
             isMine = comment.isWrittenBy(viewer.viewerId) && status != QuizCommentDisplayStatus.DELETED,
             createdAt = comment.createdAt,
-            reactions = if (isNormal) reactionCountsOf(reactions, viewer.viewerId) else emptyList(),
+            reactions = if (isNormal) {
+                reactionCountsOf(viewer.unblockedReactions(reactions), viewer.viewerId)
+            } else {
+                emptyList()
+            },
         )
     }
 
-    fun myCommentResponseOf(comment: QuizComment, question: String, activity: MyQuizCommentActivity): MyQuizCommentResponse {
+    fun myCommentResponseOf(
+        comment: QuizComment,
+        context: MyQuizCommentContext,
+        activity: MyQuizCommentActivity,
+    ): MyQuizCommentResponse {
         val status = activity.statusOf(comment)
         val isNormal = status == QuizCommentDisplayStatus.NORMAL
         val rootReactions = if (isNormal && !comment.isReply) activity.rootReactionsOf(comment) else emptyList()
+        val newActivity = activity.newActivityOf(comment)
+        val operationWeek = context.quizSet.operationWeek
         return MyQuizCommentResponse(
             commentId = comment.id,
             parentCommentId = comment.parentCommentId,
+            parentAuthorNickname = activity.parentAuthorOf(comment)?.nickname,
             quizSetId = comment.quizSetId,
+            year = operationWeek.year,
+            month = operationWeek.month,
+            week = operationWeek.weekOfMonth,
+            matchingType = context.quizSet.matchingType,
             quizId = comment.quizId,
-            question = question,
+            question = context.quiz.question,
+            myChoice = context.myChoice?.let(::choiceResponseOf),
             status = status,
             content = comment.content.takeIf { isNormal },
             createdAt = comment.createdAt,
             replyCount = activity.replyCountOf(comment),
+            latestReply = activity.latestReplyOf(comment)?.let { latestReplyResponseOf(it, activity) },
             reactions = reactionCountsOf(rootReactions, activity.memberId),
-            newReactionCount = activity.newReactionCountOf(comment),
+            newReplyCount = newActivity.replyCount,
+            newReactionCount = newActivity.reactionCount,
         )
     }
 
@@ -72,5 +96,18 @@ object QuizCommentResponses {
                 reactedByMe = reactionsOfType.any { it.memberId == viewerId },
             )
         }
+    }
+
+    private fun choiceResponseOf(choice: QuizChoice): QuizCommentChoiceResponse =
+        QuizCommentChoiceResponse(choiceId = choice.id, content = choice.content)
+
+    private fun latestReplyResponseOf(reply: QuizComment, activity: MyQuizCommentActivity): QuizCommentLatestReplyResponse? {
+        val author = activity.authorOf(reply) ?: return null
+        return QuizCommentLatestReplyResponse(
+            commentId = reply.id,
+            nickname = author.nickname,
+            content = reply.content,
+            createdAt = reply.createdAt,
+        )
     }
 }

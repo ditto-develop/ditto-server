@@ -1,5 +1,6 @@
 package com.ditto.api.quizcomment.service
 
+import com.ditto.domain.member.entity.Member
 import com.ditto.domain.quizcomment.entity.QuizComment
 import com.ditto.domain.quizcomment.entity.QuizCommentReaction
 import java.time.LocalDateTime
@@ -11,37 +12,68 @@ import java.time.LocalDateTime
 class MyQuizCommentActivity(
     val myComments: List<QuizComment>,
     private val viewer: QuizCommentViewer,
+    private val rootById: Map<Long, QuizComment>,
     private val repliesByRootId: Map<Long, List<QuizComment>>,
     private val reactionsByRootId: Map<Long, List<QuizCommentReaction>>,
     private val seenAtByRootId: Map<Long, LocalDateTime>,
 ) {
-    private val newReactionCountByRootId: Map<Long, Int> = myComments
+    private val newActivityByRootId: Map<Long, QuizCommentNewActivity> = myComments
         .groupBy { it.rootCommentId }
-        .mapValues { (rootId, myCommentsInConversation) -> countNewReactionsIn(rootId, myCommentsInConversation) }
+        .mapValues { (rootId, myCommentsInConversation) -> composeNewActivity(rootId, myCommentsInConversation) }
 
     val memberId: Long get() = viewer.viewerId
 
     fun statusOf(comment: QuizComment): QuizCommentDisplayStatus = viewer.statusOf(comment)
 
-    fun newReactionCountOf(comment: QuizComment): Int = newReactionCountByRootId[comment.rootCommentId] ?: 0
+    /** 같은 대화의 칸은 같은 새 답글 수를 갖고, 새 공감은 첫 댓글 칸에만 붙는다. */
+    fun newActivityOf(comment: QuizComment): QuizCommentNewActivity {
+        val conversationActivity = newActivityByRootId[comment.rootCommentId] ?: return QuizCommentNewActivity.NONE
+        return if (comment.isReply) conversationActivity.withoutReactions() else conversationActivity
+    }
 
-    fun totalNewReactionCount(): Int = newReactionCountByRootId.values.sum()
+    fun totalNewActivityCount(): Int = newActivityByRootId.values.sumOf { it.totalCount }
 
-    fun replyCountOf(comment: QuizComment): Int = repliesByRootId[comment.rootCommentId].orEmpty().count(viewer::isCounted)
+    fun replyCountOf(comment: QuizComment): Int = shownRepliesOf(comment.rootCommentId).size
 
-    fun rootReactionsOf(comment: QuizComment): List<QuizCommentReaction> = reactionsByRootId[comment.id].orEmpty()
+    fun latestReplyOf(comment: QuizComment): QuizComment? = shownRepliesOf(comment.rootCommentId).maxByOrNull { it.id }
 
-    private fun countNewReactionsIn(rootId: Long, myCommentsInConversation: List<QuizComment>): Int {
+    fun authorOf(comment: QuizComment): Member? = viewer.authorOf(comment)
+
+    /** 답글이면 원 댓글 작성자. 원 댓글이 보이지 않으면 null. */
+    fun parentAuthorOf(comment: QuizComment): Member? {
+        val parentId = comment.parentCommentId ?: return null
+        val parent = rootById[parentId] ?: return null
+        if (viewer.statusOf(parent) != QuizCommentDisplayStatus.NORMAL) {
+            return null
+        }
+        return viewer.authorOf(parent)
+    }
+
+    fun rootReactionsOf(comment: QuizComment): List<QuizCommentReaction> = unblockedReactionsOn(comment.id)
+
+    private fun shownRepliesOf(rootId: Long): List<QuizComment> = repliesByRootId[rootId].orEmpty().filter(viewer::isCounted)
+
+    private fun unblockedReactionsOn(rootId: Long): List<QuizCommentReaction> =
+        viewer.unblockedReactions(reactionsByRootId[rootId].orEmpty())
+
+    private fun composeNewActivity(rootId: Long, myCommentsInConversation: List<QuizComment>): QuizCommentNewActivity {
         val firstWrittenAt = myCommentsInConversation.minOf { it.createdAt }
         val countFrom = listOfNotNull(seenAtByRootId[rootId], firstWrittenAt).max()
-        val newReplies = repliesByRootId[rootId].orEmpty()
-            .count { it.memberId != memberId && it.createdAt > countFrom && viewer.isCounted(it) }
+        val newReplies = newRepliesAfter(rootId, countFrom)
         val ownsRoot = myCommentsInConversation.any { it.id == rootId }
-        if (!ownsRoot) {
-            return newReplies
-        }
-        val newReactions = reactionsByRootId[rootId].orEmpty()
-            .count { it.memberId != memberId && it.createdAt > countFrom && !viewer.isBlocked(it.memberId) }
-        return newReplies + newReactions
+        val newReactions = if (ownsRoot) newReactionsAfter(rootId, countFrom) else emptyList()
+        val lastReplyAt = newReplies.maxOfOrNull { it.createdAt }
+        return QuizCommentNewActivity(
+            replyCount = newReplies.size,
+            reactionCount = newReactions.size,
+            lastReplyAt = lastReplyAt,
+            lastActivityAt = listOfNotNull(lastReplyAt, newReactions.maxOfOrNull { it.createdAt }).maxOrNull(),
+        )
     }
+
+    private fun newRepliesAfter(rootId: Long, countFrom: LocalDateTime): List<QuizComment> =
+        shownRepliesOf(rootId).filter { it.memberId != memberId && it.createdAt > countFrom }
+
+    private fun newReactionsAfter(rootId: Long, countFrom: LocalDateTime): List<QuizCommentReaction> =
+        unblockedReactionsOn(rootId).filter { it.memberId != memberId && it.createdAt > countFrom }
 }

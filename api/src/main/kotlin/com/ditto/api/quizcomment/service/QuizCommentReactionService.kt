@@ -50,6 +50,9 @@ class QuizCommentReactionService(
     @Transactional(readOnly = true)
     fun getReactionCounts(memberId: Long, commentId: Long): List<QuizCommentReactionCountResponse> = reactionCountsOf(memberId, commentId)
 
-    private fun reactionCountsOf(memberId: Long, commentId: Long): List<QuizCommentReactionCountResponse> =
-        QuizCommentResponses.reactionCountsOf(quizCommentReactionRepository.findByCommentIdIn(listOf(commentId)), memberId)
+    private fun reactionCountsOf(memberId: Long, commentId: Long): List<QuizCommentReactionCountResponse> {
+        val viewer = viewerLoader.load(memberId, emptyList())
+        val reactions = viewer.unblockedReactions(quizCommentReactionRepository.findByCommentIdIn(listOf(commentId)))
+        return QuizCommentResponses.reactionCountsOf(reactions, memberId)
+    }
 }

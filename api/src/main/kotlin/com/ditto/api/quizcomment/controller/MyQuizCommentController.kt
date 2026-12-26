@@ -2,7 +2,7 @@ package com.ditto.api.quizcomment.controller
 
 import com.ditto.api.config.auth.MemberPrincipal
 import com.ditto.api.quizcomment.dto.MyQuizCommentsResponse
-import com.ditto.api.quizcomment.dto.QuizCommentNewReactionCountResponse
+import com.ditto.api.quizcomment.dto.QuizCommentNewActivityCountResponse
 import com.ditto.api.quizcomment.facade.QuizCommentFacade
 import com.ditto.api.quizcomment.service.MyQuizCommentService
 import com.ditto.api.quizcomment.service.QuizCommentPage
@@ -34,10 +34,10 @@ class MyQuizCommentController(
         )
 
     @GetMapping("/api/v1/users/me/quiz-comments/new-reaction-count")
-    fun countNewReactions(
+    fun countNewActivities(
         @AuthenticationPrincipal principal: MemberPrincipal,
-    ): ApiResponse<QuizCommentNewReactionCountResponse> =
-        ApiResponse.ok(myQuizCommentService.countNewReactions(principal.memberId))
+    ): ApiResponse<QuizCommentNewActivityCountResponse> =
+        ApiResponse.ok(myQuizCommentService.countNewActivities(principal.memberId))
 
     @PutMapping("/api/v1/users/me/quiz-comments/seen")
     fun markAllSeen(

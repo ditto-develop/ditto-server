@@ -3,12 +3,15 @@ package com.ditto.api.quizcomment
 import com.ditto.api.quizcomment.controller.MyQuizCommentController
 import com.ditto.api.quizcomment.dto.MyQuizCommentResponse
 import com.ditto.api.quizcomment.dto.MyQuizCommentsResponse
-import com.ditto.api.quizcomment.dto.QuizCommentNewReactionCountResponse
+import com.ditto.api.quizcomment.dto.QuizCommentChoiceResponse
+import com.ditto.api.quizcomment.dto.QuizCommentLatestReplyResponse
+import com.ditto.api.quizcomment.dto.QuizCommentNewActivityCountResponse
 import com.ditto.api.quizcomment.dto.QuizCommentReactionCountResponse
 import com.ditto.api.quizcomment.facade.QuizCommentFacade
 import com.ditto.api.quizcomment.service.MyQuizCommentService
 import com.ditto.api.quizcomment.service.QuizCommentDisplayStatus
 import com.ditto.api.support.ControllerUnitTest
+import com.ditto.domain.quiz.entity.MatchingType
 import com.epages.restdocs.apispec.MockMvcRestDocumentationWrapper.document
 import com.epages.restdocs.apispec.ResourceDocumentation.parameterWithName
 import com.epages.restdocs.apispec.ResourceDocumentation.resource
@@ -48,27 +51,48 @@ class MyQuizCommentControllerTest : ControllerUnitTest() {
                 MyQuizCommentResponse(
                     commentId = 510L,
                     parentCommentId = null,
+                    parentAuthorNickname = null,
                     quizSetId = 42L,
+                    year = 2026,
+                    month = 12,
+                    week = 4,
+                    matchingType = MatchingType.ONE_TO_ONE,
                     quizId = 101L,
                     question = "하루 동안 시간이 멈춘다면?",
+                    myChoice = QuizCommentChoiceResponse(choiceId = 201L, content = "혼자 쉰다"),
                     status = QuizCommentDisplayStatus.NORMAL,
                     content = "아무도 나를 찾지 않는 시간이라 좋아요",
                     createdAt = LocalDateTime.of(2026, 12, 24, 21, 30),
                     replyCount = 2,
+                    latestReply = QuizCommentLatestReplyResponse(
+                        commentId = 512L,
+                        nickname = "바다곰",
+                        content = "저도 그래요",
+                        createdAt = LocalDateTime.of(2026, 12, 25, 9, 10),
+                    ),
                     reactions = listOf(QuizCommentReactionCountResponse("ME_TOO", "🙌", "나도요", 3, reactedByMe = false)),
-                    newReactionCount = 2,
+                    newReplyCount = 1,
+                    newReactionCount = 1,
                 ),
                 MyQuizCommentResponse(
                     commentId = 498L,
                     parentCommentId = 480L,
+                    parentAuthorNickname = "고래",
                     quizSetId = 41L,
+                    year = 2026,
+                    month = 12,
+                    week = 3,
+                    matchingType = MatchingType.GROUP,
                     quizId = 95L,
                     question = "커튼을 열면 보이는 풍경은?",
+                    myChoice = QuizCommentChoiceResponse(choiceId = 188L, content = "바다"),
                     status = QuizCommentDisplayStatus.HIDDEN,
                     content = null,
                     createdAt = LocalDateTime.of(2026, 12, 18, 10, 0),
                     replyCount = 1,
+                    latestReply = null,
                     reactions = emptyList(),
+                    newReplyCount = 0,
                     newReactionCount = 0,
                 ),
             ),
@@ -77,7 +101,7 @@ class MyQuizCommentControllerTest : ControllerUnitTest() {
 
         mockMvc.perform(get("/api/v1/users/me/quiz-comments").param("page", "0").param("size", "20"))
             .andExpect(status().isOk)
-            .andExpect(jsonPath("$.data.comments[0].newReactionCount").value(2))
+            .andExpect(jsonPath("$.data.comments[0].newReplyCount").value(1))
             .andDo(
                 document(
                     "my-quiz-comments",
@@ -87,8 +111,9 @@ class MyQuizCommentControllerTest : ControllerUnitTest() {
                             .tag("QuizComment")
                             .summary("내 댓글 목록")
                             .description(
-                                "내가 쓴 댓글과 답글(지운 것 제외). 새 반응이 있는 것을 먼저, 그 안에서는 최근에 쓴 순입니다. " +
-                                    "새 반응은 마지막으로 확인한 뒤 그 대화에 다른 사람이 단 답글과 내 첫 댓글에 눌린 공감 수입니다. " +
+                                "내가 쓴 댓글과 답글(지운 것 제외). 새 반응이 있는 것을 먼저(최근 반응순), 나머지는 최근에 쓴 순입니다. " +
+                                    "새 반응은 마지막으로 확인한 뒤 그 대화에 다른 사람이 단 답글과 내 첫 댓글에 눌린 공감입니다. " +
+                                    "차단 관계인 사람의 답글·공감은 세지 않습니다. " +
                                     "가린 내 댓글은 status HIDDEN, content null 입니다.",
                             )
                             .queryParameters(
@@ -100,16 +125,31 @@ class MyQuizCommentControllerTest : ControllerUnitTest() {
                                 fieldWithPath("data.hasNext").description("다음 페이지가 있는지"),
                                 fieldWithPath("data.comments[].commentId").description("댓글 ID"),
                                 fieldWithPath("data.comments[].parentCommentId").description("답글이면 첫 댓글 ID").optional(),
+                                fieldWithPath("data.comments[].parentAuthorNickname")
+                                    .description("답글이면 원 댓글 작성자 닉네임('OO님 댓글에 남긴 답글'). 원 댓글이 보이지 않으면 null").optional(),
                                 fieldWithPath("data.comments[].quizSetId").description("퀴즈셋 ID"),
+                                fieldWithPath("data.comments[].year").description("운영 주 연도"),
+                                fieldWithPath("data.comments[].month").description("운영 주 월"),
+                                fieldWithPath("data.comments[].week").description("운영 주가 그 달의 몇째 주인지"),
+                                fieldWithPath("data.comments[].matchingType").description("매칭 유형 (ONE_TO_ONE, GROUP)"),
                                 fieldWithPath("data.comments[].quizId").description("문항 ID"),
                                 fieldWithPath("data.comments[].question").description("문항 질문"),
+                                fieldWithPath("data.comments[].myChoice").description("내가 이 문항에 고른 답. 가린 내 댓글에도 주고, 답이 없으면 null").optional(),
+                                fieldWithPath("data.comments[].myChoice.choiceId").description("선택지 ID").optional(),
+                                fieldWithPath("data.comments[].myChoice.content").description("선택지 내용").optional(),
                                 fieldWithPath("data.comments[].status").description("상태 (NORMAL, HIDDEN 등)"),
                                 fieldWithPath("data.comments[].content").description("내용. NORMAL 이 아니면 null").optional(),
                                 fieldWithPath("data.comments[].createdAt").description("작성 시각"),
                                 fieldWithPath("data.comments[].replyCount").description("그 대화의 보이는 답글 수"),
+                                fieldWithPath("data.comments[].latestReply").description("그 대화의 가장 최근 보이는 답글. 없으면 null").optional(),
+                                fieldWithPath("data.comments[].latestReply.commentId").description("답글 ID").optional(),
+                                fieldWithPath("data.comments[].latestReply.nickname").description("답글 작성자 닉네임").optional(),
+                                fieldWithPath("data.comments[].latestReply.content").description("답글 내용").optional(),
+                                fieldWithPath("data.comments[].latestReply.createdAt").description("답글 작성 시각").optional(),
                                 fieldWithPath("data.comments[].reactions").description("첫 댓글이면 한 번 이상 눌린 공감, 답글이면 빈 목록"),
                                 *reactionFields("data.comments[].reactions[]."),
-                                fieldWithPath("data.comments[].newReactionCount").description("그 대화의 새 반응 수. 같은 대화의 내 댓글은 같은 수"),
+                                fieldWithPath("data.comments[].newReplyCount").description("그 대화의 새 답글 수. 같은 대화의 내 댓글은 같은 수"),
+                                fieldWithPath("data.comments[].newReactionCount").description("내 첫 댓글에 새로 눌린 공감 수. 답글 칸은 0"),
                                 fieldWithPath("error").description("에러 정보 (성공 시 null)"),
                             )
                             .build(),
@@ -120,8 +160,8 @@ class MyQuizCommentControllerTest : ControllerUnitTest() {
 
     @Test
     @DisplayName("내 댓글의 새 반응 수를 조회한다")
-    fun countNewReactions() {
-        every { myQuizCommentService.countNewReactions(any()) } returns QuizCommentNewReactionCountResponse(count = 3)
+    fun countNewActivities() {
+        every { myQuizCommentService.countNewActivities(any()) } returns QuizCommentNewActivityCountResponse(count = 3)
 
         mockMvc.perform(get("/api/v1/users/me/quiz-comments/new-reaction-count"))
             .andExpect(status().isOk)
@@ -134,10 +174,10 @@ class MyQuizCommentControllerTest : ControllerUnitTest() {
                         ResourceSnippetParameters.builder()
                             .tag("QuizComment")
                             .summary("내 댓글 새 반응 수")
-                            .description("기록 탭 점 표시용입니다. 1 이상이면 점을 그립니다.")
+                            .description("기록 탭 점 표시용입니다. 1 이상이면 점을 그립니다. 경로 이름과 달리 새 답글과 새 공감을 함께 셉니다.")
                             .responseFields(
                                 fieldWithPath("success").description("성공 여부"),
-                                fieldWithPath("data.count").description("대화마다 센 새 반응 수의 합"),
+                                fieldWithPath("data.count").description("대화마다 한 번씩 센 새 답글·새 공감 수의 합"),
                                 fieldWithPath("error").description("에러 정보 (성공 시 null)"),
                             )
                             .build(),

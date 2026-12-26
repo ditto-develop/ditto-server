@@ -238,6 +238,42 @@ class QuizCommentServiceTest(
         }
     }
 
+    "고른 답과 공감 요약" - {
+        "댓글에 작성자가 그 문항에 고른 답을 붙이고, 가린 댓글에는 붙이지 않는다" {
+            val set = seeder.quizSet()
+            val me = participant(set)
+            val secondChoice = 2
+            val author = member().also { seeder.answer(it, set, List(set.quizIds.size) { secondChoice }) }
+            val shown = saveComment(author, set)
+            val hidden = saveComment(author, set).apply { hide() }.also { quizCommentRepository.save(it) }
+
+            list(me, set).comments.single().authorChoice?.choiceId shouldBe set.choiceIds[0][secondChoice - 1]
+
+            val authorView = list(author, set).comments.associateBy { it.commentId }
+            authorView.getValue(shown.id).authorChoice?.choiceId shouldBe set.choiceIds[0][secondChoice - 1]
+            authorView.getValue(hidden.id).status shouldBe QuizCommentDisplayStatus.HIDDEN
+            authorView.getValue(hidden.id).authorChoice shouldBe null
+        }
+
+        "문항별 공감 종류와 합계를 주고, 차단 관계인 사람이 누른 공감은 뺀다" {
+            val set = seeder.quizSet()
+            val me = participant(set)
+            val other = participant(set)
+            val blocked = participant(set)
+            val root = saveComment(other, set)
+            quizCommentReactionService.react(me, root.id, QuizCommentReactionType.ME_TOO, NOW)
+            quizCommentReactionService.react(other, root.id, QuizCommentReactionType.FUNNY, NOW)
+            quizCommentReactionService.react(blocked, root.id, QuizCommentReactionType.FUNNY, NOW)
+            block(me, blocked)
+
+            val summary = quizCommentService.getSummaries(me, set.quizSetId, NOW).summaries.first { it.quizId == set.quizIds[0] }
+
+            summary.reactionCount shouldBe 2
+            summary.reactions.map { it.type to it.count } shouldBe listOf("ME_TOO" to 1, "FUNNY" to 1)
+            list(me, set).comments.single().reactions.sumOf { it.count } shouldBe 2
+        }
+    }
+
     "삭제" - {
         "남의 댓글은 지울 수 없다" {
             val set = seeder.quizSet()

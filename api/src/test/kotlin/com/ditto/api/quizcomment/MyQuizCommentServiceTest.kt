@@ -8,7 +8,9 @@ import com.ditto.api.support.SeededQuizSet
 import com.ditto.common.exception.ErrorCode
 import com.ditto.common.exception.WarnException
 import com.ditto.domain.member.MemberFixture
+import com.ditto.domain.member.entity.MemberBlock
 import com.ditto.domain.member.entity.MemberStatus
+import com.ditto.domain.member.repository.MemberBlockRepository
 import com.ditto.domain.member.repository.MemberRepository
 import com.ditto.domain.quiz.repository.QuizAnswerRepository
 import com.ditto.domain.quiz.repository.QuizChoiceRepository
@@ -33,6 +35,7 @@ class MyQuizCommentServiceTest(
     private val quizCommentReactionRepository: QuizCommentReactionRepository,
     private val memberRepository: MemberRepository,
     private val quizCommentSeenRepository: QuizCommentSeenRepository,
+    private val memberBlockRepository: MemberBlockRepository,
     quizSetRepository: QuizSetRepository,
     quizRepository: QuizRepository,
     quizChoiceRepository: QuizChoiceRepository,
@@ -54,7 +57,7 @@ class MyQuizCommentServiceTest(
     // 생성 시각이 같은 밀리초에 찍히지 않게 띄운다.
     fun letClockTick() = Thread.sleep(5)
 
-    "확인한 뒤에 다른 사람이 단 답글과 내 첫 댓글에 눌린 공감을 새 반응으로 센다" {
+    "확인한 뒤에 다른 사람이 단 답글과 내 첫 댓글에 눌린 공감을 새 답글·새 공감으로 나눠 센다" {
         val set = seeder.quizSet()
         val me = participant(set)
         val other = participant(set)
@@ -67,26 +70,98 @@ class MyQuizCommentServiceTest(
 
         val comment = myQuizCommentService.getMyComments(me, page = 0, size = 20).comments.single()
 
-        comment.newReactionCount shouldBe 2
+        comment.newReplyCount shouldBe 1
+        comment.newReactionCount shouldBe 1
         comment.replyCount shouldBe 1
         comment.question shouldBe SEEDED_FIRST_QUESTION
-        myQuizCommentService.countNewReactions(me).count shouldBe 2
+        myQuizCommentService.countNewActivities(me).count shouldBe 2
     }
 
-    "새 반응이 있는 댓글을 먼저, 그 안에서는 최근에 쓴 순으로 준다" {
+    "한 칸에 회차, 내가 고른 답, 가장 최근 답글을 붙인다" {
+        val set = seeder.quizSet()
+        val me = participant(set)
+        val other = participant(set)
+        val root = saveComment(me, set)
+        saveComment(other, set, parent = root)
+        letClockTick()
+        val latestReply = saveComment(other, set, parent = root)
+
+        val comment = myQuizCommentService.getMyComments(me, page = 0, size = 20).comments.single()
+
+        comment.myChoice?.choiceId shouldBe set.choiceIds[0][0]
+        comment.latestReply?.commentId shouldBe latestReply.id
+        comment.latestReply?.nickname shouldBe memberRepository.findById(other).get().nickname
+        comment.year shouldBe QuizSeeder.CLOSED_WEEK.year
+        comment.month shouldBe QuizSeeder.CLOSED_WEEK.monthValue
+    }
+
+    "새 공감은 첫 댓글 칸에만 붙고, 같은 대화의 내 답글 칸은 새 답글만 센다" {
+        val set = seeder.quizSet()
+        val me = participant(set)
+        val other = participant(set)
+        val root = saveComment(me, set)
+        val myReply = saveComment(me, set, parent = root)
+        myQuizCommentService.markAllSeen(me)
+        letClockTick()
+        saveComment(other, set, parent = root)
+        quizCommentReactionRepository.save(QuizCommentFixture.reaction(commentId = root.id, memberId = other))
+
+        val commentById = myQuizCommentService.getMyComments(me, page = 0, size = 20).comments.associateBy { it.commentId }
+
+        commentById.getValue(root.id).newReactionCount shouldBe 1
+        commentById.getValue(root.id).newReplyCount shouldBe 1
+        commentById.getValue(myReply.id).newReactionCount shouldBe 0
+        commentById.getValue(myReply.id).newReplyCount shouldBe 1
+        myQuizCommentService.countNewActivities(me).count shouldBe 2
+    }
+
+    "내 답글에는 원 댓글 작성자 닉네임을 붙이고, 차단 관계면 비운다" {
+        val set = seeder.quizSet()
+        val me = participant(set)
+        val rootAuthor = participant(set)
+        val myReply = saveComment(me, set, parent = saveComment(rootAuthor, set))
+
+        myQuizCommentService.getMyComments(me, page = 0, size = 20).comments.single().parentAuthorNickname shouldBe
+            memberRepository.findById(rootAuthor).get().nickname
+
+        memberBlockRepository.save(MemberBlock.create(me, rootAuthor))
+        val afterBlock = myQuizCommentService.getMyComments(me, page = 0, size = 20).comments.single()
+        afterBlock.commentId shouldBe myReply.id
+        afterBlock.parentAuthorNickname shouldBe null
+    }
+
+    "차단 관계인 사람이 누른 공감은 공감 수와 새 공감에서 뺀다" {
+        val set = seeder.quizSet()
+        val me = participant(set)
+        val blocked = participant(set)
+        val root = saveComment(me, set)
+        memberBlockRepository.save(MemberBlock.create(me, blocked))
+        letClockTick()
+        quizCommentReactionRepository.save(QuizCommentFixture.reaction(commentId = root.id, memberId = blocked))
+
+        val comment = myQuizCommentService.getMyComments(me, page = 0, size = 20).comments.single()
+
+        comment.reactions.shouldBeEmpty()
+        comment.newReactionCount shouldBe 0
+    }
+
+    "새 반응이 있는 댓글을 최근 반응순으로 먼저, 나머지는 최근에 쓴 순으로 준다" {
         val set = seeder.quizSet()
         val me = participant(set)
         val other = participant(set)
         val quietRoot = saveComment(me, set)
-        val busyRoot = saveComment(me, set)
+        val lastRepliedRoot = saveComment(me, set)
+        val firstRepliedRoot = saveComment(me, set)
         val latestRoot = saveComment(me, set)
         myQuizCommentService.markAllSeen(me)
         letClockTick()
-        saveComment(other, set, parent = busyRoot)
+        saveComment(other, set, parent = firstRepliedRoot)
+        letClockTick()
+        saveComment(other, set, parent = lastRepliedRoot)
 
         val commentIds = myQuizCommentService.getMyComments(me, page = 0, size = 20).comments.map { it.commentId }
 
-        commentIds shouldBe listOf(busyRoot.id, latestRoot.id, quietRoot.id)
+        commentIds shouldBe listOf(lastRepliedRoot.id, firstRepliedRoot.id, latestRoot.id, quietRoot.id)
     }
 
     "전부 확인하면 새 반응 합계가 0이 된다" {
@@ -95,11 +170,11 @@ class MyQuizCommentServiceTest(
         val root = saveComment(me, set)
         letClockTick()
         saveComment(participant(set), set, parent = root)
-        myQuizCommentService.countNewReactions(me).count shouldBe 1
+        myQuizCommentService.countNewActivities(me).count shouldBe 1
 
         myQuizCommentService.markAllSeen(me)
 
-        myQuizCommentService.countNewReactions(me).count shouldBe 0
+        myQuizCommentService.countNewActivities(me).count shouldBe 0
     }
 
     "페이지 번호가 아주 커도 빈 목록을 준다" {

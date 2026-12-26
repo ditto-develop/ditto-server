@@ -36,6 +36,7 @@ class QuizCommentFacadeTest : FreeSpec(
             status = QuizCommentDisplayStatus.NORMAL,
             content = "댓글",
             author = null,
+            authorChoice = null,
             isMine = true,
             createdAt = now,
         )

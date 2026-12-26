@@ -1,10 +1,11 @@
 package com.ditto.api.quizcomment.service
 
 import com.ditto.api.quizcomment.dto.MyQuizCommentsResponse
-import com.ditto.api.quizcomment.dto.QuizCommentNewReactionCountResponse
+import com.ditto.api.quizcomment.dto.QuizCommentNewActivityCountResponse
 import com.ditto.common.exception.ErrorCode
 import com.ditto.common.exception.WarnException
 import com.ditto.domain.quiz.repository.QuizRepository
+import com.ditto.domain.quiz.repository.QuizSetRepository
 import com.ditto.domain.quizcomment.entity.QuizComment
 import com.ditto.domain.quizcomment.entity.QuizCommentSeen
 import com.ditto.domain.quizcomment.repository.QuizCommentReactionRepository
@@ -21,30 +22,32 @@ class MyQuizCommentService(
     private val quizCommentReactionRepository: QuizCommentReactionRepository,
     private val quizCommentSeenRepository: QuizCommentSeenRepository,
     private val quizRepository: QuizRepository,
+    private val quizSetRepository: QuizSetRepository,
     private val viewerLoader: QuizCommentViewerLoader,
+    private val choiceLoader: QuizCommentChoiceLoader,
 ) {
 
     @Transactional(readOnly = true)
     fun getMyComments(memberId: Long, page: Int, size: Int): MyQuizCommentsResponse {
         val activity = loadActivity(memberId)
         val sorted = activity.myComments.sortedWith(
-            compareByDescending<QuizComment> { activity.newReactionCountOf(it) > 0 }.thenByDescending { it.id },
+            compareBy<QuizComment, LocalDateTime?>(nullsLast(reverseOrder())) { activity.newActivityOf(it).lastActivityAt }
+                .thenByDescending { it.id },
         )
         val offset = (page.toLong() * size).coerceAtMost(sorted.size.toLong()).toInt()
         val pageComments = sorted.drop(offset).take(size)
-        val questionByQuizId = quizRepository.findAllById(pageComments.map { it.quizId }.toSet())
-            .associate { it.id to it.question }
+        val contextByCommentId = loadContextByCommentId(pageComments)
         return MyQuizCommentsResponse(
-            comments = pageComments.map {
-                QuizCommentResponses.myCommentResponseOf(it, questionByQuizId[it.quizId].orEmpty(), activity)
+            comments = pageComments.mapNotNull { comment ->
+                contextByCommentId[comment.id]?.let { QuizCommentResponses.myCommentResponseOf(comment, it, activity) }
             },
             hasNext = sorted.size > offset + size,
         )
     }
 
     @Transactional(readOnly = true)
-    fun countNewReactions(memberId: Long): QuizCommentNewReactionCountResponse =
-        QuizCommentNewReactionCountResponse(loadActivity(memberId).totalNewReactionCount())
+    fun countNewActivities(memberId: Long): QuizCommentNewActivityCountResponse =
+        QuizCommentNewActivityCountResponse(loadActivity(memberId).totalNewActivityCount())
 
     /** 답글을 넘겨도 그 대화의 첫 댓글 기준으로 남긴다. 내가 참여하지 않은 대화면 거부한다. */
     @Transactional
@@ -86,10 +89,23 @@ class MyQuizCommentService(
         return MyQuizCommentActivity(
             myComments = myComments,
             viewer = viewerLoader.load(memberId, conversations),
+            rootById = roots.associateBy { it.id },
             repliesByRootId = replies.groupBy { it.rootCommentId },
             reactionsByRootId = quizCommentReactionRepository.findByCommentIdIn(rootIds).groupBy { it.commentId },
             seenAtByRootId = quizCommentSeenRepository.findByMemberIdAndCommentIdIn(memberId, rootIds)
                 .associate { it.commentId to it.seenAt },
         )
+    }
+
+    /** 퀴즈셋을 지울 때 댓글도 함께 지우므로 퀴즈셋·문항이 없는 댓글은 보통 없다. 있으면 그 칸만 뺀다. */
+    private fun loadContextByCommentId(comments: List<QuizComment>): Map<Long, MyQuizCommentContext> {
+        val quizSetById = quizSetRepository.findAllById(comments.map { it.quizSetId }.toSet()).associateBy { it.id }
+        val quizById = quizRepository.findAllById(comments.map { it.quizId }.toSet()).associateBy { it.id }
+        val choices = choiceLoader.load(comments)
+        return comments.mapNotNull { comment ->
+            val quizSet = quizSetById[comment.quizSetId] ?: return@mapNotNull null
+            val quiz = quizById[comment.quizId] ?: return@mapNotNull null
+            comment.id to MyQuizCommentContext(quizSet, quiz, choices.of(comment))
+        }.toMap()
     }
 }

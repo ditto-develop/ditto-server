@@ -9,6 +9,7 @@ import com.ditto.common.exception.ErrorCode
 import com.ditto.common.exception.WarnException
 import com.ditto.domain.quiz.repository.QuizRepository
 import com.ditto.domain.quizcomment.entity.QuizComment
+import com.ditto.domain.quizcomment.entity.QuizCommentReaction
 import com.ditto.domain.quizcomment.repository.QuizCommentReactionRepository
 import com.ditto.domain.quizcomment.repository.QuizCommentRepository
 import org.springframework.stereotype.Service
@@ -23,6 +24,7 @@ class QuizCommentService(
     private val quizRepository: QuizRepository,
     private val accessGuard: QuizCommentAccessGuard,
     private val viewerLoader: QuizCommentViewerLoader,
+    private val choiceLoader: QuizCommentChoiceLoader,
 ) {
 
     @Transactional(readOnly = true)
@@ -30,9 +32,17 @@ class QuizCommentService(
         accessGuard.validateQuizSetOpenTo(memberId, quizSetId, now)
         val comments = quizCommentRepository.findByQuizSetId(quizSetId)
         val viewer = viewerLoader.load(memberId, comments)
-        val countByQuizId = comments.filter(viewer::isCounted).groupingBy { it.quizId }.eachCount()
+        val countedComments = comments.filter(viewer::isCounted)
+        val countByQuizId = countedComments.groupingBy { it.quizId }.eachCount()
+        val reactionsByQuizId = reactionsOnCountedRootsByQuizId(countedComments, viewer)
         val summaries = quizRepository.findByQuizSetIdOrderByDisplayOrderAsc(quizSetId).map { quiz ->
-            QuizCommentSummaryResponse(quizId = quiz.id, commentCount = countByQuizId[quiz.id] ?: 0)
+            val reactions = reactionsByQuizId[quiz.id].orEmpty()
+            QuizCommentSummaryResponse(
+                quizId = quiz.id,
+                commentCount = countByQuizId[quiz.id] ?: 0,
+                reactions = QuizCommentResponses.reactionCountsOf(reactions, memberId),
+                reactionCount = reactions.size,
+            )
         }
         return QuizCommentSummariesResponse(summaries)
     }
@@ -47,9 +57,10 @@ class QuizCommentService(
         val reactionsByRootId = quizCommentReactionRepository
             .findByCommentIdIn(slice.threads.map { it.root.id })
             .groupBy { it.commentId }
+        val choices = choiceLoader.load(slice.threads.flatMap { listOf(it.root) + it.replies })
         return QuizCommentsResponse(
             comments = slice.threads.map {
-                QuizCommentResponses.threadResponseOf(it, viewer, reactionsByRootId[it.root.id].orEmpty())
+                QuizCommentResponses.threadResponseOf(it, viewer, choices, reactionsByRootId[it.root.id].orEmpty())
             },
             commentCount = comments.count(viewer::isCounted),
             nextCursor = slice.nextCursor,
@@ -114,7 +125,23 @@ class QuizCommentService(
     }
 
     private fun toResponse(memberId: Long, comment: QuizComment): QuizCommentResponse =
-        QuizCommentResponses.commentResponseOf(comment, viewerLoader.load(memberId, listOf(comment)))
+        QuizCommentResponses.commentResponseOf(
+            comment,
+            viewerLoader.load(memberId, listOf(comment)),
+            choiceLoader.load(listOf(comment)),
+        )
+
+    private fun reactionsOnCountedRootsByQuizId(
+        countedComments: List<QuizComment>,
+        viewer: QuizCommentViewer,
+    ): Map<Long, List<QuizCommentReaction>> {
+        val quizIdByRootId = countedComments.filterNot { it.isReply }.associate { it.id to it.quizId }
+        if (quizIdByRootId.isEmpty()) {
+            return emptyMap()
+        }
+        return viewer.unblockedReactions(quizCommentReactionRepository.findByCommentIdIn(quizIdByRootId.keys.toList()))
+            .groupBy { quizIdByRootId.getValue(it.commentId) }
+    }
 
     companion object {
         private const val RATE_LIMIT_WINDOW_SECONDS = 60L

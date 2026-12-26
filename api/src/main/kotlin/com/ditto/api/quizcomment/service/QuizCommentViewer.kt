@@ -4,6 +4,7 @@ import com.ditto.common.exception.ErrorCode
 import com.ditto.common.exception.WarnException
 import com.ditto.domain.member.entity.Member
 import com.ditto.domain.quizcomment.entity.QuizComment
+import com.ditto.domain.quizcomment.entity.QuizCommentReaction
 
 /** 보는 사람 기준 표시 규칙은 여기에만 둔다. 규칙 표는 docs/domains/quizcomment.md 에 있다. */
 class QuizCommentViewer(
@@ -26,6 +27,9 @@ class QuizCommentViewer(
     }
 
     fun isBlocked(otherMemberId: Long): Boolean = otherMemberId in blockedMemberIds
+
+    fun unblockedReactions(reactions: List<QuizCommentReaction>): List<QuizCommentReaction> =
+        reactions.filterNot { isBlocked(it.memberId) }
 
     /** 답글·공감·프로필처럼 내용이 보여야 할 수 있는 일 앞에서 부른다. */
     fun validateNormal(comment: QuizComment) {

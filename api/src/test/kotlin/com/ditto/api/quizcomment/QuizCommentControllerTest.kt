@@ -6,6 +6,7 @@ import com.ditto.api.quizcomment.controller.QuizCommentController
 import com.ditto.api.quizcomment.dto.CreateQuizCommentRequest
 import com.ditto.api.quizcomment.dto.QuizCommentAuthorProfileResponse
 import com.ditto.api.quizcomment.dto.QuizCommentAuthorResponse
+import com.ditto.api.quizcomment.dto.QuizCommentChoiceResponse
 import com.ditto.api.quizcomment.dto.QuizCommentReactionCountResponse
 import com.ditto.api.quizcomment.dto.QuizCommentResponse
 import com.ditto.api.quizcomment.dto.QuizCommentSummariesResponse
@@ -86,6 +87,7 @@ class QuizCommentControllerTest : ControllerUnitTest() {
             status = status,
             content = "아무도 나를 찾지 않는 시간이라 좋아요".takeIf { shown },
             author = QuizCommentAuthorResponse(memberId = 7L, nickname = "바다곰", profileImageUrl = "caricature/7.png").takeIf { shown },
+            authorChoice = QuizCommentChoiceResponse(choiceId = 201L, content = "혼자 쉰다").takeIf { shown },
             isMine = false,
             createdAt = LocalDateTime.of(2026, 12, 24, 21, 30),
             reactions = reactions,
@@ -94,10 +96,21 @@ class QuizCommentControllerTest : ControllerUnitTest() {
     }
 
     @Test
-    @DisplayName("결과 화면의 문항별 댓글 수를 조회한다")
+    @DisplayName("결과 화면의 문항별 댓글 수와 공감 요약을 조회한다")
     fun getSummaries() {
         every { quizCommentService.getSummaries(any(), 42L, any()) } returns QuizCommentSummariesResponse(
-            listOf(QuizCommentSummaryResponse(quizId = 101L, commentCount = 12), QuizCommentSummaryResponse(quizId = 102L, commentCount = 0)),
+            listOf(
+                QuizCommentSummaryResponse(
+                    quizId = 101L,
+                    commentCount = 12,
+                    reactions = listOf(
+                        QuizCommentReactionCountResponse("ME_TOO", "🙌", "나도요", 5, reactedByMe = true),
+                        QuizCommentReactionCountResponse("FUNNY", "😂", "웃겨요", 2, reactedByMe = false),
+                    ),
+                    reactionCount = 7,
+                ),
+                QuizCommentSummaryResponse(quizId = 102L, commentCount = 0, reactions = emptyList(), reactionCount = 0),
+            ),
         )
 
         mockMvc.perform(get("/api/v1/quiz-history/{quizSetId}/comment-summaries", 42L))
@@ -111,16 +124,20 @@ class QuizCommentControllerTest : ControllerUnitTest() {
                     resource(
                         ResourceSnippetParameters.builder()
                             .tag("QuizComment")
-                            .summary("문항별 댓글 수")
+                            .summary("문항별 댓글 수와 공감")
                             .description(
                                 "결과가 공개된(마감 뒤 첫 자정) 회차를 끝까지 푼 사람만 볼 수 있습니다. 공개 전이면 8401, 끝까지 풀지 않았으면 8402. " +
-                                    "답글까지 세고, 지운·가린 댓글과 차단 관계인 사람의 댓글은 뺍니다. 퀴즈셋의 모든 문항을 화면 순서로 줍니다.",
+                                    "답글까지 세고, 지운·가린 댓글과 차단 관계인 사람의 댓글은 뺍니다. 퀴즈셋의 모든 문항을 화면 순서로 줍니다. " +
+                                    "공감은 보이는 첫 댓글에 눌린 것만, 차단 관계인 사람이 누른 것은 빼고 셉니다.",
                             )
                             .pathParameters(parameterWithName("quizSetId").description("퀴즈셋 ID"))
                             .responseFields(
                                 fieldWithPath("success").description("성공 여부"),
                                 fieldWithPath("data.summaries[].quizId").description("문항 ID"),
                                 fieldWithPath("data.summaries[].commentCount").description("보이는 댓글·답글 수"),
+                                fieldWithPath("data.summaries[].reactions").description("한 번 이상 눌린 공감 종류, 화면 순서. 댓글이 없으면 빈 목록"),
+                                *reactionFields("data.summaries[].reactions[]."),
+                                fieldWithPath("data.summaries[].reactionCount").description("공감 합계"),
                                 fieldWithPath("error").description("에러 정보 (성공 시 null)"),
                             )
                             .build(),
@@ -382,6 +399,9 @@ class QuizCommentControllerTest : ControllerUnitTest() {
         fieldWithPath("${prefix}author.memberId").description("작성자 회원 ID").optional(),
         fieldWithPath("${prefix}author.nickname").description("닉네임").optional(),
         fieldWithPath("${prefix}author.profileImageUrl").description("프로필 이미지 경로").optional(),
+        fieldWithPath("${prefix}authorChoice").description("작성자가 이 문항에 고른 답. NORMAL 이 아니거나 답이 없으면 null").optional(),
+        fieldWithPath("${prefix}authorChoice.choiceId").description("선택지 ID").optional(),
+        fieldWithPath("${prefix}authorChoice.content").description("선택지 내용").optional(),
         fieldWithPath("${prefix}isMine").description("내가 쓴 댓글인지"),
         fieldWithPath("${prefix}createdAt").description("작성 시각"),
     ) + if (withThread) threadFields(prefix) else emptyArray()
