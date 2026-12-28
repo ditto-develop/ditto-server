@@ -9,7 +9,7 @@ import com.ditto.api.quizcomment.dto.QuizCommentAuthorResponse
 import com.ditto.api.quizcomment.dto.QuizCommentChoiceResponse
 import com.ditto.api.quizcomment.dto.QuizCommentReactionCountResponse
 import com.ditto.api.quizcomment.dto.QuizCommentReactorResponse
-import com.ditto.api.quizcomment.dto.QuizCommentReactorsResponse
+import com.ditto.api.quizcomment.dto.QuizCommentReactorGroupResponse
 import com.ditto.api.quizcomment.dto.QuizCommentResponse
 import com.ditto.api.quizcomment.dto.QuizCommentSummariesResponse
 import com.ditto.api.quizcomment.dto.QuizCommentSummaryResponse
@@ -315,7 +315,7 @@ class QuizCommentControllerTest : ControllerUnitTest() {
     @DisplayName("댓글에 공감을 누른 사람을 종류별로 조회한다")
     fun getReactors() {
         every { quizCommentReactionService.getReactors(any(), 510L, any()) } returns listOf(
-            QuizCommentReactorsResponse(
+            QuizCommentReactorGroupResponse(
                 type = "ME_TOO",
                 emoji = "🙌",
                 label = "나도요",
@@ -324,7 +324,7 @@ class QuizCommentControllerTest : ControllerUnitTest() {
                     QuizCommentReactorResponse(nickname = null, profileImageUrl = null, isMe = false),
                 ),
             ),
-            QuizCommentReactorsResponse(
+            QuizCommentReactorGroupResponse(
                 type = "FUNNY",
                 emoji = "😂",
                 label = "웃겨요",
@@ -347,7 +347,7 @@ class QuizCommentControllerTest : ControllerUnitTest() {
                             .description(
                                 "공감 칩을 길게 눌렀을 때 보여 줄 목록입니다. 한 번 이상 눌린 종류만 화면 순서로, 종류 안에서는 최근에 누른 순으로 줍니다. " +
                                     "공감 수와 같은 기준이라 보는 사람과 차단 관계인 사람은 빠집니다. 탈퇴 보존 기간 중인 회원은 닉네임·사진 없이 자리만 남습니다. " +
-                                    "첫 댓글이 보이는 동안만 엽니다(답글이면 0001, 차단 관계면 8407, 지웠거나 가렸으면 8404).",
+                                    "공개 전이면 8401, 끝까지 풀지 않았으면 8402, 없는 댓글이면 8403, 답글이면 0001, 차단 관계면 8407, 지웠거나 가렸으면 8404.",
                             )
                             .pathParameters(parameterWithName("commentId").description("첫 댓글 ID"))
                             .responseFields(
@@ -355,9 +355,9 @@ class QuizCommentControllerTest : ControllerUnitTest() {
                                 fieldWithPath("data[].type").description("공감 종류 (ME_TOO, FUNNY, TOUCHING, CURIOUS)"),
                                 fieldWithPath("data[].emoji").description("이모지"),
                                 fieldWithPath("data[].label").description("화면 라벨"),
-                                fieldWithPath("data[].reactors[].nickname").description("닉네임. 탈퇴한 회원이면 null").optional(),
-                                fieldWithPath("data[].reactors[].profileImageUrl").description("프로필 이미지 경로. 없거나 탈퇴한 회원이면 null").optional(),
-                                fieldWithPath("data[].reactors[].isMe").description("나인지"),
+                                fieldWithPath("data[].reactors[].nickname").description("닉네임. 탈퇴 보존 기간 중인 회원이면 null").optional(),
+                                fieldWithPath("data[].reactors[].profileImageUrl").description("프로필 이미지 경로. 없거나 탈퇴 보존 기간 중인 회원이면 null").optional(),
+                                fieldWithPath("data[].reactors[].isMe").description("내가 누른 공감인지"),
                                 fieldWithPath("error").description("에러 정보 (성공 시 null)"),
                             )
                             .build(),

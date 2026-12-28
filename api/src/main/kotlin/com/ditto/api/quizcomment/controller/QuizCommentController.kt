@@ -4,7 +4,7 @@ import com.ditto.api.config.auth.MemberPrincipal
 import com.ditto.api.quizcomment.dto.CreateQuizCommentRequest
 import com.ditto.api.quizcomment.dto.QuizCommentAuthorProfileResponse
 import com.ditto.api.quizcomment.dto.QuizCommentReactionCountResponse
-import com.ditto.api.quizcomment.dto.QuizCommentReactorsResponse
+import com.ditto.api.quizcomment.dto.QuizCommentReactorGroupResponse
 import com.ditto.api.quizcomment.dto.QuizCommentResponse
 import com.ditto.api.quizcomment.dto.QuizCommentSummariesResponse
 import com.ditto.api.quizcomment.dto.QuizCommentsResponse
@@ -109,7 +109,7 @@ class QuizCommentController(
     fun getReactors(
         @AuthenticationPrincipal principal: MemberPrincipal,
         @PathVariable commentId: Long,
-    ): ApiResponse<List<QuizCommentReactorsResponse>> =
+    ): ApiResponse<List<QuizCommentReactorGroupResponse>> =
         ApiResponse.ok(quizCommentReactionService.getReactors(principal.memberId, commentId, serverTimeProvider.now()))
 
     @GetMapping("/api/v1/quiz-comments/{commentId}/author-profile")

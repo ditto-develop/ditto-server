@@ -6,7 +6,7 @@ import com.ditto.api.quizcomment.dto.QuizCommentChoiceResponse
 import com.ditto.api.quizcomment.dto.QuizCommentLatestReplyResponse
 import com.ditto.api.quizcomment.dto.QuizCommentReactionCountResponse
 import com.ditto.api.quizcomment.dto.QuizCommentReactorResponse
-import com.ditto.api.quizcomment.dto.QuizCommentReactorsResponse
+import com.ditto.api.quizcomment.dto.QuizCommentReactorGroupResponse
 import com.ditto.api.quizcomment.dto.QuizCommentResponse
 import com.ditto.domain.member.entity.Member
 import com.ditto.domain.quiz.entity.QuizChoice
@@ -105,25 +105,28 @@ object QuizCommentResponses {
         reactions: List<QuizCommentReaction>,
         reactorById: Map<Long, Member>,
         viewerId: Long,
-    ): List<QuizCommentReactorsResponse> {
+    ): List<QuizCommentReactorGroupResponse> {
         val reactionsByType = reactions.groupBy { it.type }
         return QuizCommentReactionType.entries.mapNotNull { type ->
             val reactionsOfType = reactionsByType[type] ?: return@mapNotNull null
-            QuizCommentReactorsResponse(
+            QuizCommentReactorGroupResponse(
                 type = type.name,
                 emoji = type.emoji,
                 label = type.label,
-                reactors = reactionsOfType.sortedByDescending { it.id }.map { reactorResponseOf(it, reactorById[it.memberId], viewerId) },
+                reactors = reactionsOfType
+                    .sortedByDescending { it.id }
+                    .map { reactorResponseOf(reactorById[it.memberId], isMe = it.memberId == viewerId) },
             )
         }
     }
 
-    private fun reactorResponseOf(reaction: QuizCommentReaction, reactor: Member?, viewerId: Long): QuizCommentReactorResponse {
-        val shownReactor = reactor?.takeUnless { it.isLeft() }
+    // 탈퇴 보존 기간 중인 회원도 공감 수에 들어가서 자리는 남기고 닉네임·사진만 비운다.
+    private fun reactorResponseOf(reactor: Member?, isMe: Boolean): QuizCommentReactorResponse {
+        val activeReactor = reactor?.takeUnless { it.isLeft() }
         return QuizCommentReactorResponse(
-            nickname = shownReactor?.nickname,
-            profileImageUrl = shownReactor?.caricature,
-            isMe = reaction.memberId == viewerId,
+            nickname = activeReactor?.nickname,
+            profileImageUrl = activeReactor?.caricature,
+            isMe = isMe,
         )
     }
 
