@@ -5,7 +5,10 @@ import com.ditto.api.quizcomment.dto.QuizCommentAuthorResponse
 import com.ditto.api.quizcomment.dto.QuizCommentChoiceResponse
 import com.ditto.api.quizcomment.dto.QuizCommentLatestReplyResponse
 import com.ditto.api.quizcomment.dto.QuizCommentReactionCountResponse
+import com.ditto.api.quizcomment.dto.QuizCommentReactorResponse
+import com.ditto.api.quizcomment.dto.QuizCommentReactorsResponse
 import com.ditto.api.quizcomment.dto.QuizCommentResponse
+import com.ditto.domain.member.entity.Member
 import com.ditto.domain.quiz.entity.QuizChoice
 import com.ditto.domain.quizcomment.entity.QuizComment
 import com.ditto.domain.quizcomment.entity.QuizCommentReaction
@@ -96,6 +99,32 @@ object QuizCommentResponses {
                 reactedByMe = reactionsOfType.any { it.memberId == viewerId },
             )
         }
+    }
+
+    fun reactorsOf(
+        reactions: List<QuizCommentReaction>,
+        reactorById: Map<Long, Member>,
+        viewerId: Long,
+    ): List<QuizCommentReactorsResponse> {
+        val reactionsByType = reactions.groupBy { it.type }
+        return QuizCommentReactionType.entries.mapNotNull { type ->
+            val reactionsOfType = reactionsByType[type] ?: return@mapNotNull null
+            QuizCommentReactorsResponse(
+                type = type.name,
+                emoji = type.emoji,
+                label = type.label,
+                reactors = reactionsOfType.sortedByDescending { it.id }.map { reactorResponseOf(it, reactorById[it.memberId], viewerId) },
+            )
+        }
+    }
+
+    private fun reactorResponseOf(reaction: QuizCommentReaction, reactor: Member?, viewerId: Long): QuizCommentReactorResponse {
+        val shownReactor = reactor?.takeUnless { it.isLeft() }
+        return QuizCommentReactorResponse(
+            nickname = shownReactor?.nickname,
+            profileImageUrl = shownReactor?.caricature,
+            isMe = reaction.memberId == viewerId,
+        )
     }
 
     private fun choiceResponseOf(choice: QuizChoice): QuizCommentChoiceResponse =

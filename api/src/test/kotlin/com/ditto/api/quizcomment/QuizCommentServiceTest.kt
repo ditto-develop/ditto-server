@@ -299,6 +299,40 @@ class QuizCommentServiceTest(
             unreacted.shouldBeEmpty()
         }
 
+        "누른 사람을 종류별로 최근 순으로 주고, 차단 관계인 사람은 빼고 탈퇴한 사람은 이름 없이 남긴다" {
+            val set = seeder.quizSet()
+            val me = participant(set)
+            val first = participant(set)
+            val blocked = participant(set)
+            val left = participant(set)
+            val root = saveComment(participant(set), set)
+            quizCommentReactionService.react(first, root.id, QuizCommentReactionType.ME_TOO, NOW)
+            quizCommentReactionService.react(me, root.id, QuizCommentReactionType.ME_TOO, NOW)
+            quizCommentReactionService.react(blocked, root.id, QuizCommentReactionType.FUNNY, NOW)
+            quizCommentReactionService.react(left, root.id, QuizCommentReactionType.CURIOUS, NOW)
+            block(blocked, me)
+            memberRepository.save(memberRepository.findById(left).get().apply { leave(reason = null, now = NOW) })
+
+            val reactors = quizCommentReactionService.getReactors(me, root.id, NOW)
+
+            reactors.map { it.type } shouldBe listOf("ME_TOO", "CURIOUS")
+            reactors[0].reactors.map { it.nickname to it.isMe } shouldBe
+                listOf(memberRepository.findById(me).get().nickname to true, memberRepository.findById(first).get().nickname to false)
+            reactors[1].reactors.single().nickname shouldBe null
+            reactors.sumOf { it.reactors.size } shouldBe quizCommentReactionService.getReactionCounts(me, root.id).sumOf { it.count }
+        }
+
+        "지웠거나 가린 댓글이면 누른 사람을 보여 주지 않는다" {
+            val set = seeder.quizSet()
+            val me = participant(set)
+            val root = saveComment(participant(set), set)
+            quizCommentReactionService.react(me, root.id, QuizCommentReactionType.ME_TOO, NOW)
+            quizCommentRepository.save(root.apply { hide() })
+
+            shouldThrow<WarnException> { quizCommentReactionService.getReactors(me, root.id, NOW) }
+                .errorCode shouldBe ErrorCode.QUIZ_COMMENT_NOT_SHOWN
+        }
+
         "답글에는 공감을 누를 수 없다" {
             val set = seeder.quizSet()
             val me = participant(set)
