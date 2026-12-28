@@ -27,7 +27,8 @@ interface NotificationRepositoryCustom {
     ): List<Notification>
 
     /**
-     * 안읽은 알림을 모두 읽음으로 표시한다 — 화면 우상단 "모두 읽음".
+     * 안읽은 알림을 모두 읽음으로 표시한다. [upToId]가 있으면 그 id 이하만 — 화면이 목록을 받은 뒤
+     * 생긴 알림은 안읽음으로 남긴다.
      *
      * 벌크 UPDATE 로 처리한다. 회원의 안읽은 알림을 전부 로드해 하나씩 바꾸면 30일치를 메모리에
      * 올리게 되고, 목적이 "read_at 하나를 채우는 것"이라 엔티티를 거칠 이유가 없다. 지운 알림은 건드리지 않는다.
@@ -35,7 +36,7 @@ interface NotificationRepositoryCustom {
      *
      * @return 이번 호출로 읽음이 된 건수
      */
-    fun markAllRead(memberId: Long, at: LocalDateTime): Long
+    fun markAllRead(memberId: Long, upToId: Long?, at: LocalDateTime): Long
 
     /**
      * 같은 `(회원, 유형, 대상)`의 **안읽은** 알림을 지운다 — 새 메시지 알림 접기용.
