@@ -116,18 +116,31 @@ class NotificationRepositoryTest(
             notificationRepository.save(alreadyRead)
             val others = save(memberId = OTHER)
 
-            val readCount = notificationRepository.markAllRead(ME, LocalDateTime.now())
+            val readCount = notificationRepository.markAllRead(ME, upToId = null, LocalDateTime.now())
 
             readCount shouldBe 1
             notificationRepository.findByIdAndMemberIdAndDeletedAtIsNull(mine.id, ME)!!.isRead shouldBe true
             notificationRepository.findByIdAndMemberIdAndDeletedAtIsNull(others.id, OTHER)!!.isRead shouldBe false
         }
 
+        "upToId 를 주면 그 id 이하만 읽음이 된다" {
+            val seen = (1..2).map { save(memberId = ME) }
+            val arrivedLater = save(memberId = ME)
+
+            val readCount = notificationRepository.markAllRead(ME, upToId = seen.last().id, LocalDateTime.now())
+
+            readCount shouldBe 2
+            seen.forEach {
+                notificationRepository.findByIdAndMemberIdAndDeletedAtIsNull(it.id, ME)!!.isRead shouldBe true
+            }
+            notificationRepository.findByIdAndMemberIdAndDeletedAtIsNull(arrivedLater.id, ME)!!.isRead shouldBe false
+        }
+
         "이미 다 읽었으면 0을 반환한다 — 멱등하다" {
             save(memberId = ME)
-            notificationRepository.markAllRead(ME, LocalDateTime.now())
+            notificationRepository.markAllRead(ME, upToId = null, LocalDateTime.now())
 
-            notificationRepository.markAllRead(ME, LocalDateTime.now()) shouldBe 0
+            notificationRepository.markAllRead(ME, upToId = null, LocalDateTime.now()) shouldBe 0
         }
     }
 

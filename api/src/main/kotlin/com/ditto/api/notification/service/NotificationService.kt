@@ -71,7 +71,7 @@ class NotificationService(
     }
 
     /**
-     * 안읽은 알림을 모두 읽음으로 표시한다 — 화면 우상단 "모두 읽음".
+     * 안읽은 알림을 모두 읽음으로 표시한다. [upToId]가 있으면 그 id 이하만 바꾼다.
      *
      * 보관 기간 밖의 알림까지 함께 읽음으로 만든다. 화면에 안 보이는 알림이 안읽음으로 남아 있으면
      * 배지가 0이 되지 않는 것처럼 보일 수 있는데, 배지도 같은 창을 쓰므로 실제로는 문제가 없다.
@@ -80,7 +80,8 @@ class NotificationService(
      * @return 이번 호출로 읽음이 된 건수
      */
     @Transactional
-    fun markAllRead(memberId: Long): Long = notificationRepository.markAllRead(memberId, LocalDateTime.now())
+    fun markAllRead(memberId: Long, upToId: Long?): Long =
+        notificationRepository.markAllRead(memberId, upToId, LocalDateTime.now())
 
     /**
      * 알림 하나를 지운다. 남의 알림·이미 지운 알림은 [ErrorCode.NOT_FOUND]다.

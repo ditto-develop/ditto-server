@@ -44,7 +44,8 @@ class NotificationController(
         ApiResponse.ok(UnreadNotificationCountResponse(notificationService.getUnreadCount(principal.memberId)))
 
     /**
-     * 전체 읽음 — 화면 우상단 "모두 읽음". 이미 다 읽었어도 성공하며 `readCount`가 0이다.
+     * 전체 읽음. 이미 다 읽었어도 성공하며 `readCount`가 0이다.
+     * [upToId]를 주면 그 id 이하만 읽음으로 넘긴다. 생략하면 전부다.
      *
      * 개별 읽음(`/{id}/read`)과 세그먼트 수가 달라 경로가 겹치지 않는다.
      */
@@ -52,8 +53,9 @@ class NotificationController(
     @PutMapping("/api/v1/notifications/read-all")
     fun readAll(
         @AuthenticationPrincipal principal: MemberPrincipal,
+        @RequestParam(required = false) upToId: Long?,
     ): ApiResponse<ReadAllNotificationsResponse> =
-        ApiResponse.ok(ReadAllNotificationsResponse(notificationService.markAllRead(principal.memberId)))
+        ApiResponse.ok(ReadAllNotificationsResponse(notificationService.markAllRead(principal.memberId, upToId)))
 
     /** 개별 읽음. 이미 읽은 알림에 다시 요청해도 성공한다(멱등). */
     @Loggable

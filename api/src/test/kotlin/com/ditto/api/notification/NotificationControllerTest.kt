@@ -293,8 +293,16 @@ class NotificationControllerTest : RestDocsTest() {
                             .tag("Notification")
                             .summary("알림 모두 읽음")
                             .description(
-                                "안읽은 알림을 모두 읽음으로 표시합니다(화면 우상단 '모두 읽음'). " +
+                                "안읽은 알림을 모두 읽음으로 표시합니다. " +
+                                    "upToId 를 주면 그 id 이하만 읽음이 되고, 목록을 받은 뒤 생긴 알림은 안읽음으로 남습니다. " +
                                     "이미 다 읽었으면 readCount 가 0 이며 성공합니다.",
+                            )
+                            .queryParameters(
+                                queryParameterWithName("upToId")
+                                    .description(
+                                        "여기까지 읽음 처리할 알림 ID. category·cursor 없이 받은 목록의 첫 알림 ID를 보낸다. " +
+                                            "목록이 비었으면 호출하지 않는다. 생략 시 전부",
+                                    ).optional(),
                             )
                             .responseFields(
                                 fieldWithPath("success").description("성공 여부"),
@@ -314,6 +322,31 @@ class NotificationControllerTest : RestDocsTest() {
         )
             .andExpect(status().isOk)
             .andExpect(jsonPath("$.data.readCount").value(0))
+    }
+
+    @Test
+    @DisplayName("모두 읽음에 upToId 를 주면 그 뒤에 온 알림은 안읽음으로 남는다")
+    fun readAllNotificationsUpToId() {
+        val member = saveMember("여기까지읽음회원")
+        val lastSeen = save(member.id, NotificationType.MATCH_RESULT, "본 알림", targetId = 1L)
+        save(member.id, NotificationType.CHAT_MESSAGE, "나중에 온 알림", targetId = 2L)
+
+        mockMvc.perform(
+            put("/api/v1/notifications/read-all")
+                .withApiKey()
+                .withBearerToken(member.id)
+                .param("upToId", lastSeen.id.toString()),
+        )
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.readCount").value(1))
+
+        mockMvc.perform(
+            get("/api/v1/notifications/unread-count")
+                .withApiKey()
+                .withBearerToken(member.id),
+        )
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.count").value(1))
     }
 
     @Test

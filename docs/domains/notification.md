@@ -163,7 +163,7 @@
 | GET | `/api/v1/notifications` | 최신순 커서 페이징. `category`·`cursor`·`size`(기본 20, 최대 100) |
 | GET | `/api/v1/notifications/unread-count` | 홈 헤더 벨 배지용 |
 | PUT | `/api/v1/notifications/{id}/read` | 개별 읽음(멱등). 남의 알림은 404 |
-| PUT | `/api/v1/notifications/read-all` | 전체 읽음. `readCount` 반환 |
+| PUT | `/api/v1/notifications/read-all` | 전체 읽음. `upToId`를 주면 그 id 이하만(목록을 받은 뒤 생긴 알림은 안읽음으로 남는다). `readCount` 반환 |
 | DELETE | `/api/v1/notifications/{id}` | 개별 삭제. 남의 알림·이미 지운 알림은 404. `deletedCount`는 항상 1(전체 삭제와 형식을 맞춘 값) |
 | DELETE | `/api/v1/notifications` | 전체 삭제. `category`를 주면 그 칩만, 보관 창 안만. `deletedCount` 반환 |
 | POST | `/api/v1/notifications/devices` | 푸시 디바이스 토큰 등록(멱등·소유권 이전). 앱 전용 |

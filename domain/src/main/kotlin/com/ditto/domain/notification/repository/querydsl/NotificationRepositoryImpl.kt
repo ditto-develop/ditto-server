@@ -46,7 +46,7 @@ class NotificationRepositoryImpl(
             .fetch()
 
     @Transactional
-    override fun markAllRead(memberId: Long, at: LocalDateTime): Long =
+    override fun markAllRead(memberId: Long, upToId: Long?, at: LocalDateTime): Long =
         queryFactory
             .update(notification)
             .set(notification.readAt, at)
@@ -55,6 +55,7 @@ class NotificationRepositoryImpl(
                 notification.memberId.eq(memberId),
                 notification.readAt.isNull,
                 notification.deletedAt.isNull,
+                upToId?.let { notification.id.loe(it) },
             )
             .execute()
 
