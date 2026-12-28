@@ -71,6 +71,9 @@ class QuizCommentReplyNotifierTest(
     val daytime = LocalDateTime.now().withHour(12)
     val night = LocalDateTime.now().withHour(22)
 
+    // 묶음은 답글·알림의 실제 생성 시각과 비교해서 시각을 옮기면 한 시간 밖으로 밀린다.
+    fun realNow() = LocalDateTime.now()
+
     "첫 댓글 작성자와 앞서 답글 단 사람에게 보내고, 답글 쓴 사람과 그와 차단 관계인 사람은 뺀다" {
         val set = seeder.quizSet()
         val rootAuthor = member()
@@ -99,10 +102,10 @@ class QuizCommentReplyNotifierTest(
         val firstReplier = member()
         val secondReplier = member()
         val root = saveComment(rootAuthor, set)
-        quizCommentReplyNotifier.notifyReply(saveComment(firstReplier, set, parent = root).id, daytime)
+        quizCommentReplyNotifier.notifyReply(saveComment(firstReplier, set, parent = root).id, realNow())
         pushSendHistoryRepository.deleteAll()
 
-        quizCommentReplyNotifier.notifyReply(saveComment(secondReplier, set, parent = root).id, daytime)
+        quizCommentReplyNotifier.notifyReply(saveComment(secondReplier, set, parent = root).id, realNow())
 
         replyNotificationsOf(rootAuthor).single().title shouldBe "${nicknameOf(secondReplier)}님 외 1명이 답글을 남겼어요"
         pushedTo(rootAuthor) shouldBe false
@@ -116,10 +119,10 @@ class QuizCommentReplyNotifierTest(
         val root = saveComment(rootAuthor, set)
         val firstReplier = member()
         memberBlockRepository.save(MemberBlock.create(rootAuthor, blockedByAuthor))
-        quizCommentReplyNotifier.notifyReply(saveComment(firstReplier, set, parent = root).id, daytime)
+        quizCommentReplyNotifier.notifyReply(saveComment(firstReplier, set, parent = root).id, realNow())
         saveComment(blockedByAuthor, set, parent = root)
 
-        quizCommentReplyNotifier.notifyReply(saveComment(secondReplier, set, parent = root).id, daytime)
+        quizCommentReplyNotifier.notifyReply(saveComment(secondReplier, set, parent = root).id, realNow())
 
         replyNotificationsOf(rootAuthor).single().title shouldBe "${nicknameOf(secondReplier)}님 외 1명이 답글을 남겼어요"
     }

@@ -8,6 +8,8 @@ import com.ditto.api.quizcomment.dto.QuizCommentAuthorProfileResponse
 import com.ditto.api.quizcomment.dto.QuizCommentAuthorResponse
 import com.ditto.api.quizcomment.dto.QuizCommentChoiceResponse
 import com.ditto.api.quizcomment.dto.QuizCommentReactionCountResponse
+import com.ditto.api.quizcomment.dto.QuizCommentReactorResponse
+import com.ditto.api.quizcomment.dto.QuizCommentReactorGroupResponse
 import com.ditto.api.quizcomment.dto.QuizCommentResponse
 import com.ditto.api.quizcomment.dto.QuizCommentSummariesResponse
 import com.ditto.api.quizcomment.dto.QuizCommentSummaryResponse
@@ -307,6 +309,61 @@ class QuizCommentControllerTest : ControllerUnitTest() {
         mockMvc.perform(delete("/api/v1/quiz-comments/{commentId}/reactions/{type}", 510L, "FUNNY"))
             .andExpect(status().isOk)
             .andDo(document("quiz-comment-unreact", preprocessResponse(prettyPrint()), reactionResource("공감 취소", "누르지 않았으면 그대로 둡니다.")))
+    }
+
+    @Test
+    @DisplayName("댓글에 공감을 누른 사람을 종류별로 조회한다")
+    fun getReactors() {
+        every { quizCommentReactionService.getReactors(any(), 510L, any()) } returns listOf(
+            QuizCommentReactorGroupResponse(
+                type = "ME_TOO",
+                emoji = "🙌",
+                label = "나도요",
+                reactors = listOf(
+                    QuizCommentReactorResponse(nickname = "바다곰", profileImageUrl = "caricature/7.png", isMe = false),
+                    QuizCommentReactorResponse(nickname = null, profileImageUrl = null, isMe = false),
+                ),
+            ),
+            QuizCommentReactorGroupResponse(
+                type = "FUNNY",
+                emoji = "😂",
+                label = "웃겨요",
+                reactors = listOf(QuizCommentReactorResponse(nickname = "구름", profileImageUrl = null, isMe = true)),
+            ),
+        )
+
+        mockMvc.perform(get("/api/v1/quiz-comments/{commentId}/reactions", 510L))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data[0].reactors[0].nickname").value("바다곰"))
+            .andExpect(jsonPath("$.data[1].reactors[0].isMe").value(true))
+            .andDo(
+                document(
+                    "quiz-comment-reactors",
+                    preprocessResponse(prettyPrint()),
+                    resource(
+                        ResourceSnippetParameters.builder()
+                            .tag("QuizComment")
+                            .summary("공감 누른 사람 목록")
+                            .description(
+                                "공감 칩을 길게 눌렀을 때 보여 줄 목록입니다. 한 번 이상 눌린 종류만 화면 순서로, 종류 안에서는 최근에 누른 순으로 줍니다. " +
+                                    "공감 수와 같은 기준이라 보는 사람과 차단 관계인 사람은 빠집니다. 탈퇴 보존 기간 중인 회원은 닉네임·사진 없이 자리만 남습니다. " +
+                                    "공개 전이면 8401, 끝까지 풀지 않았으면 8402, 없는 댓글이면 8403, 답글이면 0001, 차단 관계면 8407, 지웠거나 가렸으면 8404.",
+                            )
+                            .pathParameters(parameterWithName("commentId").description("첫 댓글 ID"))
+                            .responseFields(
+                                fieldWithPath("success").description("성공 여부"),
+                                fieldWithPath("data[].type").description("공감 종류 (ME_TOO, FUNNY, TOUCHING, CURIOUS)"),
+                                fieldWithPath("data[].emoji").description("이모지"),
+                                fieldWithPath("data[].label").description("화면 라벨"),
+                                fieldWithPath("data[].reactors[].nickname").description("닉네임. 탈퇴 보존 기간 중인 회원이면 null").optional(),
+                                fieldWithPath("data[].reactors[].profileImageUrl").description("프로필 이미지 경로. 없거나 탈퇴 보존 기간 중인 회원이면 null").optional(),
+                                fieldWithPath("data[].reactors[].isMe").description("내가 누른 공감인지"),
+                                fieldWithPath("error").description("에러 정보 (성공 시 null)"),
+                            )
+                            .build(),
+                    ),
+                ),
+            )
     }
 
     @Test

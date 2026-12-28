@@ -1,8 +1,10 @@
 package com.ditto.api.quizcomment.service
 
 import com.ditto.api.quizcomment.dto.QuizCommentReactionCountResponse
+import com.ditto.api.quizcomment.dto.QuizCommentReactorGroupResponse
 import com.ditto.common.exception.ErrorCode
 import com.ditto.common.exception.WarnException
+import com.ditto.domain.member.repository.MemberRepository
 import com.ditto.domain.quizcomment.entity.QuizComment
 import com.ditto.domain.quizcomment.entity.QuizCommentReaction
 import com.ditto.domain.quizcomment.entity.QuizCommentReactionType
@@ -12,13 +14,14 @@ import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.time.LocalDateTime
 
-/** 공감 켜기·끄기. 둘 다 여러 번 불러도 결과가 같고, 바뀐 뒤 그 댓글의 공감 수를 돌려준다. */
+/** 공감 켜기·끄기와 누른 사람 조회. 켜기·끄기는 여러 번 불러도 결과가 같다. */
 @Service
 class QuizCommentReactionService(
     private val quizCommentRepository: QuizCommentRepository,
     private val quizCommentReactionRepository: QuizCommentReactionRepository,
     private val accessGuard: QuizCommentAccessGuard,
     private val viewerLoader: QuizCommentViewerLoader,
+    private val memberRepository: MemberRepository,
 ) {
 
     @Transactional
@@ -37,6 +40,14 @@ class QuizCommentReactionService(
         return reactionCountsOf(memberId, commentId)
     }
 
+    @Transactional(readOnly = true)
+    fun getReactors(memberId: Long, commentId: Long, now: LocalDateTime): List<QuizCommentReactorGroupResponse> {
+        findReactable(memberId, commentId, now)
+        val reactions = unblockedReactionsOf(memberId, commentId)
+        val reactorById = memberRepository.findAllById(reactions.map { it.memberId }.toSet()).associateBy { it.id }
+        return QuizCommentResponses.reactorsOf(reactions, reactorById, memberId)
+    }
+
     private fun findReactable(memberId: Long, commentId: Long, now: LocalDateTime): QuizComment {
         val comment = quizCommentRepository.findById(commentId).orElseThrow { WarnException(ErrorCode.QUIZ_COMMENT_NOT_FOUND) }
         accessGuard.validateQuizSetOpenTo(memberId, comment.quizSetId, now)
@@ -50,9 +61,11 @@ class QuizCommentReactionService(
     @Transactional(readOnly = true)
     fun getReactionCounts(memberId: Long, commentId: Long): List<QuizCommentReactionCountResponse> = reactionCountsOf(memberId, commentId)
 
-    private fun reactionCountsOf(memberId: Long, commentId: Long): List<QuizCommentReactionCountResponse> {
-        val viewer = viewerLoader.load(memberId, emptyList())
-        val reactions = viewer.unblockedReactions(quizCommentReactionRepository.findByCommentIdIn(listOf(commentId)))
-        return QuizCommentResponses.reactionCountsOf(reactions, memberId)
-    }
+    private fun reactionCountsOf(memberId: Long, commentId: Long): List<QuizCommentReactionCountResponse> =
+        QuizCommentResponses.reactionCountsOf(unblockedReactionsOf(memberId, commentId), memberId)
+
+    // 공감 수와 누른 사람 목록이 같은 기준을 쓰게 여기서만 거른다.
+    private fun unblockedReactionsOf(memberId: Long, commentId: Long): List<QuizCommentReaction> =
+        viewerLoader.load(memberId, emptyList())
+            .unblockedReactions(quizCommentReactionRepository.findByCommentIdIn(listOf(commentId)))
 }
