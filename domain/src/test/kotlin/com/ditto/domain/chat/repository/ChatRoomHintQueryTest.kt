@@ -1,6 +1,5 @@
 package com.ditto.domain.chat.repository
 
-import com.ditto.domain.chat.ChatMessageFixture
 import com.ditto.domain.chat.ChatRoomFixture
 import com.ditto.domain.chat.entity.ChatMessage
 import com.ditto.domain.chat.entity.ChatQuizHint
@@ -49,14 +48,5 @@ class ChatRoomHintQueryTest(
         chatMessageRepository.save(ChatMessage.quizHint(room.id, "{}"))
 
         chatRoomRepository.findAllIdsSilentOpenedBetween(OPENS_AT.minusHours(6), OPENS_AT) shouldBe listOf(room.id)
-    }
-
-    "방 목록 안 읽음 수는 첫 대화 힌트를 빼고 센다" {
-        val room = chatRoomRepository.save(ChatRoomFixture.personal())
-        val hint = chatMessageRepository.save(ChatMessage.quizHint(room.id, "{}"))
-        chatMessageRepository.save(ChatMessageFixture.create(roomId = room.id))
-
-        chatMessageRepository.countByRoomIdAndMessageTypeNot(room.id, hint.messageType) shouldBe 1L
-        chatMessageRepository.countByRoomIdAndIdGreaterThanAndMessageTypeNot(room.id, 0L, hint.messageType) shouldBe 1L
     }
 })

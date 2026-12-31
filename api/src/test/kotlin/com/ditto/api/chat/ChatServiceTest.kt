@@ -157,7 +157,7 @@ class ChatServiceTest(
         val response = rooms[0]
         response.counterpartMemberIds shouldBe listOf(2L)
         response.lastMessage?.id shouldBe last.id
-        response.unreadCount shouldBe 2L
+        response.unreadCount shouldBe 1L // 내가 보낸 셋째는 세지 않는다
         response.hasLeft shouldBe false
         // 1:1 방은 이름을 두지 않는다 — 상대가 한 명이라 화면이 닉네임으로 그린다.
         response.roomName shouldBe null
@@ -592,6 +592,14 @@ class ChatServiceTest(
         chatService.getMyRooms(1L).single().unreadCount shouldBe 1L
     }
 
+    "내가 보낸 메시지는 읽음 처리를 안 해도 내 안 읽음 수에 들어가지 않고 상대에게만 센다" {
+        val room = saveOpenedRoom(100L, 1L, 2L)
+        chatService.sendMessage(senderId = 1L, roomId = room.id, content = "안녕")
+
+        chatService.getMyRooms(1L).single().unreadCount shouldBe 0L
+        chatService.getMyRooms(2L).single().unreadCount shouldBe 1L
+    }
+
     "빈 내용을 보내면 BAD_REQUEST 예외가 발생한다" {
         // given
         val room = saveOpenedRoom(100L, 1L, 2L)
@@ -730,7 +738,7 @@ class ChatServiceTest(
                 chatService.sendMessage(senderId = 1L, roomId = room.id, content = "답장", parentMessageId = parentMessageId)
             }.errorCode shouldBe ErrorCode.CHAT_MESSAGE_NOT_REPLYABLE
         }
-        chatMessageRepository.countByRoomIdAndMessageTypeNot(room.id, ChatMessageType.SYSTEM) shouldBe 1L // 힌트뿐
+        chatMessageRepository.countByRoomId(room.id) shouldBe 2L // SYSTEM 과 힌트뿐
     }
 
     "업로드하지 않은(내 소유가 아닌) key 로 IMAGE 전송하면 INVALID_CHAT_IMAGE_KEY 예외가 발생한다" {
