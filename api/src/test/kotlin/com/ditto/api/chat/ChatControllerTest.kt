@@ -162,7 +162,8 @@ class ChatControllerTest : ControllerUnitTest() {
                                     .description("이 메시지를 아직 읽지 않은, 발신자를 뺀 현재 참여자 수 (SYSTEM 은 항상 0)").optional(),
                                 fieldWithPath("data[].lastMessage.parentMessage").type(JsonFieldType.OBJECT)
                                     .description("방 목록에서는 원문을 싣지 않아 항상 null").optional(),
-                                fieldWithPath("data[].unreadCount").description("안읽음 수"),
+                                fieldWithPath("data[].unreadCount")
+                                    .description("내가 안 읽은 메시지 수 (내가 보낸 메시지와 첫 대화 힌트는 세지 않는다)"),
                                 fieldWithPath("data[].createdAt").description("채팅방 생성일시"),
                                 fieldWithPath("data[].opensAt").description("채팅 개방 시각 (금요일 00:00)"),
                                 fieldWithPath("data[].expiresAt").description("자동 종료 예정 시각 (월요일 00:00). 남은 시간 카운트다운 기준"),

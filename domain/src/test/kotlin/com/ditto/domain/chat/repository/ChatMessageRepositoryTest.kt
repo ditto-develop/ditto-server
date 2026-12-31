@@ -1,5 +1,6 @@
 package com.ditto.domain.chat.repository
 
+import com.ditto.domain.chat.ChatMessageFixture
 import com.ditto.domain.chat.entity.ChatMessage
 import com.ditto.domain.support.IntegrationTest
 import io.kotest.matchers.shouldBe
@@ -62,6 +63,31 @@ class ChatMessageRepositoryTest(
                     result.map { it.content } shouldBe listOf("a")
                 }
             }
+        }
+    }
+
+    "countUnread — 회원이 안 읽은 메시지 수" - {
+        "읽은 적이 없으면 방의 처음부터, 있으면 커서 뒤부터 센다" {
+            val saved = (1..3).map { chatMessageRepository.save(ChatMessageFixture.create(roomId = 1L, senderId = 2L)) }
+
+            chatMessageRepository.countUnread(roomId = 1L, memberId = 1L, lastReadMessageId = null) shouldBe 3L
+            chatMessageRepository.countUnread(roomId = 1L, memberId = 1L, lastReadMessageId = saved[0].id) shouldBe 2L
+        }
+
+        "내가 보낸 메시지와 첫 대화 힌트, 다른 방 메시지는 세지 않는다" {
+            chatMessageRepository.save(ChatMessage.quizHint(roomId = 1L, content = "{}"))
+            chatMessageRepository.save(ChatMessageFixture.create(roomId = 1L, senderId = 1L))
+            chatMessageRepository.save(ChatMessageFixture.create(roomId = 1L, senderId = 2L))
+            chatMessageRepository.save(ChatMessageFixture.create(roomId = 2L, senderId = 2L))
+
+            chatMessageRepository.countUnread(roomId = 1L, memberId = 1L, lastReadMessageId = null) shouldBe 1L
+        }
+
+        "SYSTEM 메시지는 남이 일으킨 것만 센다" {
+            chatMessageRepository.save(ChatMessage.system(roomId = 1L, senderId = 1L, content = "VOTE_CREATED:1"))
+            chatMessageRepository.save(ChatMessage.system(roomId = 1L, senderId = 2L, content = "USER_LEFT"))
+
+            chatMessageRepository.countUnread(roomId = 1L, memberId = 1L, lastReadMessageId = null) shouldBe 1L
         }
     }
 })

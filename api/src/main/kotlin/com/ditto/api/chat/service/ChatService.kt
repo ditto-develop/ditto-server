@@ -442,25 +442,17 @@ class ChatService(
             room = room,
             counterpartMemberIds = counterpartMemberIds,
             lastMessage = lastMessage?.let { toMessageResponse(it, roomMembers) },
-            unreadCount = unreadCount(room.id, myRoomMember.lastReadMessageId),
+            unreadCount = chatMessageRepository.countUnread(
+                roomId = room.id,
+                memberId = memberId,
+                lastReadMessageId = myRoomMember.lastReadMessageId,
+            ),
             hasLeft = myRoomMember.hasLeft,
             roomName = roomName,
             myReview = myReview,
             isMuted = myRoomMember.isMuted,
         )
     }
-
-    /** 첫 대화 힌트는 세지 않는다 — 서버가 남긴 안내라 "안 읽은 대화"가 아니다(SYSTEM 은 기존대로 센다). */
-    private fun unreadCount(roomId: Long, lastReadMessageId: Long?): Long =
-        if (lastReadMessageId == null) {
-            chatMessageRepository.countByRoomIdAndMessageTypeNot(roomId, ChatMessageType.QUIZ_HINT)
-        } else {
-            chatMessageRepository.countByRoomIdAndIdGreaterThanAndMessageTypeNot(
-                roomId,
-                lastReadMessageId,
-                ChatMessageType.QUIZ_HINT,
-            )
-        }
 
     companion object {
         private const val MAX_PAGE_SIZE = 100
