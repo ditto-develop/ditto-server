@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments :: head('회원 평가·신고')}"></head>
+<body>
+<div class="layout">
+    <aside th:replace="~{fragments :: sidebar('member')}"></aside>
+    <div class="main-wrap">
+        <header th:replace="~{fragments :: topbar}"></header>
+        <main class="content" th:with="member=${view.member}">
+            <a class="muted" th:href="${backQuery.isEmpty()} ? @{/admin/members} : @{/admin/members(q=${backQuery})}">← 회원 관리</a>
+            <h1 class="page-title member-heading" style="margin-top:8px">
+                <span th:text="${member.nickname}">닉네임</span>
+                <span class="member-id" th:text="|#${member.memberId}|">#1</span>
+                <span class="badge info" th:unless="${member.isDummy}">실회원</span>
+                <span th:replace="~{member/parts :: memberStatusBadge(${member.status})}"></span>
+            </h1>
+            <p class="page-desc">
+                <span th:text="${member.gender?.description} ?: '성별 없음'">남성</span> ·
+                <span th:text="${member.age != null} ? |${member.age}세| : '나이 없음'">27세</span> ·
+                <span th:text="${member.joinedAt != null} ? |${#temporals.format(member.joinedAt, 'yyyy-MM-dd')} 가입| : '가입 미완료'">2026-10-05 가입</span>
+            </p>
+            <nav th:replace="~{member/parts :: memberTabs(${member.memberId}, ${backQuery}, 'reviews')}"></nav>
+            <div th:replace="~{fragments :: alerts}"></div>
+
+            <div class="card">
+                <h2>받은 평가
+                    <span class="count" th:text="|${view.received.rows.size()}건|">0건</span>
+                    <span class="count" th:if="${view.received.rating.text != null}" th:text="|평균 ${view.received.rating.text}점|">평균 4.5점</span>
+                    <th:block th:replace="~{fragments :: info('info-received-reviews', '받은 평가', '상대가 이 회원에게 낸 평가입니다. 아직 대화 중인 방의 평가도 세고 1건부터 보여 줘서 앱 프로필의 평균과 다를 수 있습니다. 회원은 누가 어떤 평가를 했는지 볼 수 없으니 밖으로 알리지 마세요.')}"></th:block>
+                </h2>
+                <p class="muted" th:if="${view.received.rows.isEmpty()}">받은 평가가 없습니다.</p>
+                <th:block th:unless="${view.received.rows.isEmpty()}">
+                    <div th:replace="~{member/parts :: reviewTable(${view.received}, '쓴 사람')}"></div>
+                </th:block>
+                <p class="muted review-pending" th:if="${view.received.pendingCount > 0}" th:text="|상대가 아직 내지 않은 평가가 ${view.received.pendingCount}건 있습니다.|">아직 내지 않은 평가</p>
+            </div>
+
+            <div class="card">
+                <h2>쓴 평가
+                    <span class="count" th:text="|${view.written.rows.size()}건|">0건</span>
+                    <span class="count" th:if="${view.written.rating.text != null}" th:text="|평균 ${view.written.rating.text}점|">평균 4.5점</span>
+                </h2>
+                <p class="muted" th:if="${view.written.rows.isEmpty()}">쓴 평가가 없습니다.</p>
+                <th:block th:unless="${view.written.rows.isEmpty()}">
+                    <div th:replace="~{member/parts :: reviewTable(${view.written}, '평가 대상')}"></div>
+                </th:block>
+                <p class="muted review-pending" th:if="${view.written.pendingCount > 0}" th:text="|이 회원이 아직 내지 않은 평가가 ${view.written.pendingCount}건 있습니다.|">아직 내지 않은 평가</p>
+            </div>
+
+            <div class="card">
+                <h2>받은 신고 <span class="count" th:text="|${reports.received.size()}건|">0건</span></h2>
+                <p class="muted" th:if="${reports.received.isEmpty()}">받은 신고가 없습니다.</p>
+                <th:block th:unless="${reports.received.isEmpty()}">
+                    <div th:replace="~{member/parts :: memberReportTable(${reports.received}, true)}"></div>
+                </th:block>
+            </div>
+
+            <div class="card">
+                <h2>한 신고 <span class="count" th:text="|${reports.filed.size()}건|">0건</span></h2>
+                <p class="muted" th:if="${reports.filed.isEmpty()}">한 신고가 없습니다.</p>
+                <th:block th:unless="${reports.filed.isEmpty()}">
+                    <div th:replace="~{member/parts :: memberReportTable(${reports.filed}, false)}"></div>
+                </th:block>
+            </div>
+        </main>
+    </div>
+</div>
+</body>
+</html>

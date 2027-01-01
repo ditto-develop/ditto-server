@@ -1053,6 +1053,14 @@ table.tbl tr.qa-row-ended td { color: var(--text-muted); }
 .member-search-link:hover { color: var(--primary); text-decoration: underline; }
 .answer-cell { min-width: 3em; }
 
+/* 회원 목록과 회원별 평가·신고 */
+.member-table .nowrap { white-space: nowrap; }
+.member-status-filter { margin-bottom: 16px; }
+.member-pager { margin-top: 16px; }
+.member-tabs { margin-bottom: 18px; }
+.review-comment { min-width: 12em; }
+.review-pending { margin: 12px 0 0; }
+
 /* 회원별 퀴즈 현황 */
 .member-heading .member-id { color: var(--text-muted); font-weight: 700; }
 .member-quiz-table table.tbl { font-size: 13px; }

@@ -57,6 +57,29 @@ class ReviewAnswerRepositoryImpl(
         )
         .fetchOne() ?: 0L
 
+    override fun summarizeReceivedRatings(reviewedMemberIds: Collection<Long>): List<ReceivedRatingSummary> {
+        val countExpression = reviewAnswer.count()
+        val averageExpression = reviewAnswer.rating.avg()
+        return queryFactory
+            .select(reviewAnswer.reviewedMemberId, countExpression, averageExpression)
+            .from(reviewAnswer)
+            .where(
+                reviewAnswer.reviewedMemberId.`in`(reviewedMemberIds),
+                reviewAnswer.answeredAt.isNotNull,
+            )
+            .groupBy(reviewAnswer.reviewedMemberId)
+            .fetch()
+            .map { row ->
+                ReceivedRatingSummary(
+                    memberId = row.get(reviewAnswer.reviewedMemberId)
+                        ?: throw IllegalStateException("group by 키 reviewedMemberId 가 비었다"),
+                    count = row.get(countExpression) ?: 0L,
+                    averageRating = row.get(averageExpression)
+                        ?: throw IllegalStateException("확정된 답인데 rating 이 비었다"),
+                )
+            }
+    }
+
     override fun countAnsweredInWeek(
         weekStartedOn: LocalDate,
         matchType: ChatRoomType?,

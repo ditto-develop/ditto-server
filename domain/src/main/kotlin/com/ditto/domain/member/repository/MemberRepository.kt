@@ -39,6 +39,9 @@ interface MemberRepository : JpaRepository<Member, Long>, MemberRepositoryCustom
     /** 주어진 ID 중 해당 상태인 회원 수 — 탈퇴자가 섞였는지 확인하는 데 쓴다. */
     fun countByIdInAndStatus(ids: Collection<Long>, status: MemberStatus): Long
 
+    /** 관리자와 가입을 마치지 않은 회원까지 모두 센다. */
+    fun countByStatus(status: MemberStatus): Long
+
     /** 운영 지표에서 빠지는 관리자 계정 수를 보여 주는 데 쓴다. */
     fun countByRoleAndStatusNot(role: MemberRole, status: MemberStatus): Long
 

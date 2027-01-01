@@ -2,6 +2,7 @@ package com.ditto.api.admin
 
 import com.ditto.api.admin.auth.AdminPrincipal
 import com.ditto.api.admin.match.OneToOneCandidateCounts
+import com.ditto.api.admin.member.AdminMemberListService
 import com.ditto.api.admin.notice.SystemNoticeLinkOption
 import com.ditto.api.match.matching.MatchScore
 import com.ditto.api.match.matching.ScoredMatch
@@ -51,6 +52,12 @@ import com.ditto.domain.quiz.repository.QuizSetRepository
 import com.ditto.domain.quizcomment.QuizCommentFixture
 import com.ditto.domain.quizcomment.entity.QuizCommentStatus
 import com.ditto.domain.quizcomment.repository.QuizCommentRepository
+import com.ditto.domain.review.MemberReviewFixture
+import com.ditto.domain.review.ReviewAnswerFixture
+import com.ditto.domain.review.entity.MeetingStatus
+import com.ditto.domain.review.entity.ReviewAnswerContent
+import com.ditto.domain.review.repository.MemberReviewRepository
+import com.ditto.domain.review.repository.ReviewAnswerRepository
 import com.ditto.domain.socialaccount.entity.SocialAccount
 import com.ditto.domain.socialaccount.entity.SocialProvider
 import com.ditto.domain.socialaccount.repository.SocialAccountRepository
@@ -120,6 +127,12 @@ class AdminWebTest {
 
     @Autowired
     lateinit var memberReportRepository: MemberReportRepository
+
+    @Autowired
+    lateinit var memberReviewRepository: MemberReviewRepository
+
+    @Autowired
+    lateinit var reviewAnswerRepository: ReviewAnswerRepository
 
     @Autowired
     lateinit var quizCommentRepository: QuizCommentRepository
@@ -894,6 +907,96 @@ class AdminWebTest {
             .andExpect(content().string(containsString("/admin/members/$memberId/quizzes?q=%EB%A7%81%ED%81%AC")))
         mockMvc.perform(get("/admin/quiz-sets/{id}/participants", quizSet.id).with(authentication(admin())))
             .andExpect(content().string(containsString("/admin/members/$memberId/quizzes")))
+    }
+
+    @Test
+    @DisplayName("검색어가 없으면 전체 회원을 이메일 없이 그리고, 상태 필터로 좁힌다")
+    fun memberListShowsAllMembers() {
+        val active = memberRepository.save(
+            MemberFixture.create(nickname = "전체회원", email = "all@ditto.pics", status = MemberStatus.ACTIVE),
+        )
+        val banned = memberRepository.save(MemberFixture.create(nickname = "차단회원", status = MemberStatus.BANNED))
+
+        mockMvc.perform(get("/admin/members").with(authentication(admin())))
+            .andExpect(status().isOk)
+            .andExpect(content().string(stringContainsInOrder("전체 회원", "정상 1", "영구 차단 1", ">차단회원<", ">전체회원<")))
+            .andExpect(content().string(containsString("href=\"/admin/members/${active.id}\"")))
+            .andExpect(content().string(containsString("href=\"/admin/members/${banned.id}/sanctions\"")))
+            .andExpect(content().string(not(containsString("all@ditto.pics"))))
+            .andExpect(content().string(not(containsString("더 보기"))))
+        mockMvc.perform(get("/admin/members").param("status", "BANNED").with(authentication(admin())))
+            .andExpect(content().string(containsString(">차단회원<")))
+            .andExpect(content().string(not(containsString(">전체회원<"))))
+        mockMvc.perform(get("/admin/members").param("q", "전체").with(authentication(admin())))
+            .andExpect(content().string(not(containsString("member-status-filter"))))
+    }
+
+    @Test
+    @DisplayName("전체 회원이 한 쪽을 넘으면 고른 상태를 유지한 채 다음 쪽으로 넘어간다")
+    fun memberListPaging() {
+        val members = (0..AdminMemberListService.PAGE_SIZE).map {
+            memberRepository.save(MemberFixture.create(nickname = "쪽회원$it", status = MemberStatus.ACTIVE))
+        }
+        val nextPagePath = "/admin/members?status=ACTIVE&amp;cursor=${members[1].id}"
+
+        mockMvc.perform(get("/admin/members").param("status", "ACTIVE").with(authentication(admin())))
+            .andExpect(content().string(containsString("href=\"$nextPagePath\"")))
+            .andExpect(content().string(not(containsString(">쪽회원0<"))))
+            .andExpect(content().string(not(containsString("맨 처음으로"))))
+        mockMvc.perform(
+            get("/admin/members").param("status", "ACTIVE").param("cursor", "${members[1].id}").with(authentication(admin())),
+        )
+            .andExpect(content().string(containsString(">쪽회원0<")))
+            .andExpect(content().string(containsString("맨 처음으로")))
+            .andExpect(content().string(not(containsString("더 보기"))))
+        // 상태를 고르지 않은 쪽 링크는 status 가 빈 값으로 온다.
+        mockMvc.perform(get("/admin/members").param("status", "").param("cursor", "${members[1].id}").with(authentication(admin())))
+            .andExpect(status().isOk)
+            .andExpect(content().string(containsString(">쪽회원0<")))
+    }
+
+    @Test
+    @DisplayName("회원 평가·신고 화면은 받은 평가 원문과 신고를 그리고 신고 검토·제재 관리·퀴즈 현황으로 이어진다")
+    fun memberDetailPage() {
+        val member = memberRepository.save(MemberFixture.create(nickname = "상세회원", status = MemberStatus.ACTIVE))
+        val author = memberRepository.save(MemberFixture.create(nickname = "평가쓴회원", status = MemberStatus.ACTIVE))
+        val review = memberReviewRepository.save(MemberReviewFixture.create(authorMemberId = author.id))
+        val answer = ReviewAnswerFixture.pending(memberReviewId = review.id, reviewedMemberId = member.id)
+        answer.answer(
+            ReviewAnswerContent.of(MeetingStatus.NO_REPLY, 2, "<b>답장</b>이 없어요"),
+            LocalDateTime.of(2026, 4, 13, 9, 30),
+        )
+        reviewAnswerRepository.save(answer)
+        val report = memberReportRepository.save(MemberReportFixture.create(reporterId = author.id, reportedMemberId = member.id))
+
+        mockMvc.perform(get("/admin/members/{id}", member.id).param("q", "상세").with(authentication(admin())))
+            .andExpect(status().isOk)
+            .andExpect(
+                content().string(
+                    stringContainsInOrder(
+                        "받은 평가", "평균 2.0점", "2026-04-13 09:30", "평가쓴회원", "2점", "답장이 없었어요", "쓴 평가가 없습니다.",
+                        "받은 신고", "검토 대기", "검토하기", "한 신고가 없습니다.",
+                    ),
+                ),
+            )
+            .andExpect(content().string(containsString("&lt;b&gt;답장&lt;/b&gt;이 없어요")))
+            .andExpect(content().string(containsString("href=\"/admin/reports/${report.id}\"")))
+            .andExpect(content().string(containsString("href=\"/admin/members/${author.id}\"")))
+            .andExpect(content().string(containsString("href=\"/admin/members/${member.id}/sanctions\"")))
+            .andExpect(content().string(containsString("href=\"/admin/members/${member.id}/quizzes?q=%EC%83%81%EC%84%B8\"")))
+            .andExpect(content().string(containsString("href=\"/admin/members?q=%EC%83%81%EC%84%B8\"")))
+    }
+
+    @Test
+    @DisplayName("전체 목록에서 들어온 회원 화면은 전체 목록으로 돌아가고, 없는 회원이면 안내와 함께 목록으로 보낸다")
+    fun memberDetailBackToListAndMissingMember() {
+        val member = memberRepository.save(MemberFixture.create(nickname = "목록회원"))
+
+        mockMvc.perform(get("/admin/members/{id}", member.id).with(authentication(admin())))
+            .andExpect(content().string(containsString("href=\"/admin/members\">← 회원 관리</a>")))
+        mockMvc.perform(get("/admin/members/{id}", 99999L).with(authentication(admin())))
+            .andExpect(redirectedUrl("/admin/members"))
+            .andExpect(flash().attribute("error", "없는 회원입니다: #99999"))
     }
 
     @Test

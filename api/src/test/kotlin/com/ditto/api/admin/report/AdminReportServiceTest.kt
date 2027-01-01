@@ -203,4 +203,33 @@ class AdminReportServiceTest(
             exception.errorCode shouldBe ErrorCode.NOT_FOUND
         }
     }
+
+    "회원별 신고" - {
+        "받은 신고와 한 신고를 처리 상태와 상관없이 최근 순으로 나눠 담는다" {
+            val member = saveActiveMember("대상회원")
+            val other = saveActiveMember("상대회원")
+            val older = memberReportRepository.save(MemberReportFixture.create(reporterId = other.id, reportedMemberId = member.id))
+            memberReportRepository.completeReview(older.id, MemberReportStatus.REJECTED, 99L, "관리자", older.createdAt, null)
+            val newer = memberReportRepository.save(MemberReportFixture.create(reporterId = other.id, reportedMemberId = member.id))
+            val filed = memberReportRepository.save(MemberReportFixture.create(reporterId = member.id, reportedMemberId = other.id))
+            memberReportRepository.save(
+                MemberReportFixture.create(reporterId = other.id, reportedMemberId = saveActiveMember("남남회원").id),
+            )
+
+            val reports = adminReportService.listReportsOfMember(member.id, newer.createdAt.plusHours(1))
+
+            reports.received.map { it.id } shouldBe listOf(newer.id, older.id)
+            reports.received.map { it.received } shouldBe listOf(true, false)
+            reports.received.first().reporterId shouldBe other.id
+            reports.filed.map { it.id } shouldBe listOf(filed.id)
+            reports.filed.single().reportedNickname shouldBe "상대회원"
+        }
+
+        "신고가 없으면 둘 다 비어 있다" {
+            val reports = adminReportService.listReportsOfMember(saveActiveMember("조용회원").id, LocalDateTime.of(2026, 6, 1, 0, 0))
+
+            reports.received.size shouldBe 0
+            reports.filed.size shouldBe 0
+        }
+    }
 })

@@ -1,5 +1,6 @@
 package com.ditto.api.admin.report
 
+import com.ditto.api.admin.report.dto.MemberReportsView
 import com.ditto.api.admin.report.dto.ReportDetailView
 import com.ditto.api.admin.report.dto.ReportListItem
 import com.ditto.api.admin.report.dto.ReportedCommentView
@@ -47,7 +48,20 @@ class AdminReportService(
 
     @Transactional(readOnly = true)
     fun listReports(status: MemberReportStatus, now: LocalDateTime): List<ReportListItem> {
-        val reports = memberReportRepository.findAllByStatusOrderByCreatedAtAsc(status)
+        return toListItems(memberReportRepository.findAllByStatusOrderByCreatedAtAsc(status), now)
+    }
+
+    /** 회원이 받은 신고와 한 신고를 처리 상태와 상관없이 최근 접수 순으로. */
+    @Transactional(readOnly = true)
+    fun listReportsOfMember(memberId: Long, now: LocalDateTime): MemberReportsView {
+        val memberIds = listOf(memberId)
+        val reports = memberReportRepository.findByReporterIdInOrReportedMemberIdIn(memberIds, memberIds)
+            .sortedByDescending { it.id }
+        val (received, filed) = toListItems(reports, now).partition { it.reportedMemberId == memberId }
+        return MemberReportsView(received = received, filed = filed)
+    }
+
+    private fun toListItems(reports: List<MemberReport>, now: LocalDateTime): List<ReportListItem> {
         val nicknames = nicknamesOf(reports.flatMap { listOf(it.reporterId, it.reportedMemberId) })
 
         return reports.map { report ->
@@ -56,7 +70,9 @@ class AdminReportService(
                 id = report.id,
                 reasonDescriptions = report.reasons.map { it.description },
                 isSevere = report.reasons.any { it.isSevere },
+                reporterId = report.reporterId,
                 reporterNickname = nicknames.getValue(report.reporterId),
+                reportedMemberId = report.reportedMemberId,
                 reportedNickname = nicknames.getValue(report.reportedMemberId),
                 statusDescription = report.status.description,
                 received = report.status == MemberReportStatus.RECEIVED,

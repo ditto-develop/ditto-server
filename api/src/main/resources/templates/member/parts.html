@@ -12,12 +12,13 @@
         <tbody>
         <tr th:each="m : ${rows}">
             <td class="num" th:text="${m.id}">-</td>
-            <td th:text="${m.nickname}">nick</td>
+            <td><a class="member-search-link" th:href="@{/admin/members/{id}(id=${m.id},q=${q})}" th:text="${m.nickname}">nick</a></td>
             <td th:text="${m.email}">email</td>
             <td><span th:replace="~{member/parts :: memberStatusBadge(${m.status})}"></span></td>
             <td><span th:replace="~{member/parts :: roleBadge(${m.role})}"></span></td>
             <td><th:block th:replace="~{member/parts :: roleChangeForm(${m.id}, ${m.nickname}, ${m.role})}"></th:block></td>
             <td class="actions">
+                <a class="btn secondary sm" th:href="@{/admin/members/{id}(id=${m.id},q=${q})}">평가·신고</a>
                 <a class="btn secondary sm" th:href="@{/admin/members/{id}/quizzes(id=${m.id},q=${q})}">퀴즈 현황</a>
                 <a class="btn secondary sm" th:href="@{/admin/members/{id}/sanctions(id=${m.id})}">제재 관리</a>
             </td>
@@ -50,14 +51,83 @@
 </th:block>
 
 <!-- 회원 상태 배지(재사용). 회원 행이 지워져 status 가 null 이면 탈퇴로 보여 준다. -->
-<th:block th:fragment="memberStatusBadge(status)">
-    <th:block th:switch="${status?.name()}">
-        <span class="badge neutral" th:case="'ACTIVE'">정상</span>
-        <span class="badge neutral" th:case="'PENDING'">가입 미완료</span>
-        <span class="badge danger" th:case="'SUSPENDED'">이용 정지</span>
-        <span class="badge danger" th:case="'BANNED'">영구 차단</span>
-        <span class="badge neutral" th:case="*">탈퇴</span>
+<span th:fragment="memberStatusBadge(status)" class="badge"
+      th:classappend="${status?.name() == 'SUSPENDED' or status?.name() == 'BANNED'} ? 'danger' : 'neutral'"
+      th:text="${@memberStatusLabel.of(status)}">정상</span>
+
+<!-- 회원 이름 칸(재사용). member 는 MemberSummary. 누르면 그 회원의 평가·신고로 간다. -->
+<th:block th:fragment="memberCell(member)">
+    <a class="member-name member-search-link" th:href="@{/admin/members/{id}(id=${member.memberId},q=${q})}" th:text="${member.nickname}">닉네임</a>
+    <span class="member-id" th:text="|#${member.memberId}|">#1</span>
+    <span class="badge info" th:unless="${member.isDummy}">실회원</span>
+    <th:block th:if="${member.status.name() != 'ACTIVE'}">
+        <span th:replace="~{member/parts :: memberStatusBadge(${member.status})}"></span>
     </th:block>
 </th:block>
+
+<!-- 회원 한 명의 화면 세 개를 오간다. backQuery 는 회원 관리로 돌아갈 때 쓸 검색어다. -->
+<nav th:fragment="memberTabs(memberId, backQuery, current)" class="btn-row member-tabs" aria-label="회원 화면">
+    <a th:href="@{/admin/members/{id}(id=${memberId},q=${backQuery})}" th:attr="aria-current=${current == 'reviews'} ? 'page'"
+       th:classappend="${current == 'reviews'} ? 'btn sm' : 'btn secondary sm'">평가·신고</a>
+    <a th:href="@{/admin/members/{id}/sanctions(id=${memberId})}" th:attr="aria-current=${current == 'sanctions'} ? 'page'"
+       th:classappend="${current == 'sanctions'} ? 'btn sm' : 'btn secondary sm'">제재 관리</a>
+    <a th:href="@{/admin/members/{id}/quizzes(id=${memberId},q=${backQuery})}" th:attr="aria-current=${current == 'quizzes'} ? 'page'"
+       th:classappend="${current == 'quizzes'} ? 'btn sm' : 'btn secondary sm'">퀴즈 현황</a>
+</nav>
+
+<!-- 받은 평가·쓴 평가 표. reviews 는 MemberReviewList, counterpartLabel 은 상대 칸 제목. -->
+<div th:fragment="reviewTable(reviews, counterpartLabel)" class="member-table tbl-scroll">
+    <table class="tbl">
+        <thead>
+        <tr><th>낸 시각</th><th th:text="${counterpartLabel}">상대</th><th>매칭</th><th>별점</th><th>많이 친해졌나요?</th><th>코멘트</th></tr>
+        </thead>
+        <tbody>
+        <tr th:each="row : ${reviews.rows}">
+            <td class="num nowrap" th:text="${#temporals.format(row.answeredAt, 'yyyy-MM-dd HH:mm')}">2026-10-05 12:00</td>
+            <td class="nowrap">
+                <a class="member-search-link" th:if="${row.counterpartNickname != null}"
+                   th:href="@{/admin/members/{id}(id=${row.counterpartId})}" th:text="${row.counterpartNickname}">닉네임</a>
+                <span class="muted" th:text="${row.counterpartNickname != null} ? |#${row.counterpartId}| : |탈퇴한 회원 #${row.counterpartId}|">#1</span>
+            </td>
+            <td>
+                <span th:text="${row.matchType.name() == 'GROUP'} ? '그룹' : '1:1'">1:1</span>
+                <span class="badge neutral" th:unless="${row.isRoomEnded}">대화 중</span>
+                <div class="muted nowrap" th:text="${@weekLabel.of(row.weekStartedOn)}">2026.10.05 ~ 2026.10.11</div>
+            </td>
+            <td><span class="badge" th:classappend="${row.content.rating <= 2} ? 'danger' : 'neutral'" th:text="|${row.content.rating}점|">5점</span></td>
+            <td th:text="${row.content.meetingStatus.description}">채팅만 했어요</td>
+            <td class="review-comment" th:classappend="${row.content.comment == null} ? 'muted'" th:text="${row.content.comment} ?: '코멘트 없음'">코멘트</td>
+        </tr>
+        </tbody>
+    </table>
+</div>
+
+<!-- 회원이 받은 신고·한 신고 표. rows 는 ReportListItem, isReceived 면 상대가 신고자다. -->
+<div th:fragment="memberReportTable(rows, isReceived)" class="member-table tbl-scroll">
+    <table class="tbl">
+        <thead>
+        <tr><th>#</th><th>사유</th><th th:text="${isReceived} ? '신고자' : '피신고자'">상대</th><th>상태</th><th>접수</th><th></th></tr>
+        </thead>
+        <tbody>
+        <tr th:each="r : ${rows}" th:with="counterpartId=${isReceived} ? ${r.reporterId} : ${r.reportedMemberId},
+                                           counterpartNickname=${isReceived} ? ${r.reporterNickname} : ${r.reportedNickname}">
+            <td class="num" th:text="${r.id}">1</td>
+            <td>
+                <span class="badge quiz" th:if="${r.isQuizCommentReport}">댓글 신고</span>
+                <span th:text="${#strings.listJoin(r.reasonDescriptions, ', ')}">사유</span>
+                <span class="badge danger" th:if="${r.isSevere}">심각 사유</span>
+            </td>
+            <td><a class="member-search-link" th:href="@{/admin/members/{id}(id=${counterpartId})}" th:text="${counterpartNickname}">닉네임</a></td>
+            <td>
+                <span class="badge" th:classappend="${r.received} ? 'caution' : 'neutral'" th:text="${r.statusDescription}">검토 대기</span>
+                <span class="badge danger" th:if="${r.overdue}">24시간 지남</span>
+            </td>
+            <td class="num nowrap" th:text="${#temporals.format(r.createdAt, 'yyyy-MM-dd HH:mm')}">2026-10-05 12:00</td>
+            <td class="actions"><a class="btn sm" th:classappend="${r.received} ? '' : 'secondary'" th:href="@{/admin/reports/{id}(id=${r.id})}"
+                                   th:text="${r.received} ? '검토하기' : '보기'">검토하기</a></td>
+        </tr>
+        </tbody>
+    </table>
+</div>
 </body>
 </html>

@@ -15,8 +15,8 @@
             <p class="page-desc">
                 <span class="with-info">누적 제재 <strong th:text="${view.strikeCount}">0</strong>건
                     <th:block th:replace="~{fragments :: info('info-strike-count', '누적 제재', '허위 신고자 제재와 해제한 제재는 세지 않습니다. 다음 신고 검토의 제재 차수가 이 수에 1을 더한 값입니다.')}"></th:block></span>
-                · <a class="text-link" th:href="@{/admin/members/{id}/quizzes(id=${view.memberId})}">퀴즈 현황 보기</a>
             </p>
+            <nav th:replace="~{member/parts :: memberTabs(${view.memberId}, '', 'sanctions')}"></nav>
             <div th:replace="~{fragments :: alerts}"></div>
 
             <!-- 어드민 직접 제재 -->

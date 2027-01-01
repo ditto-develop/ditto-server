@@ -47,10 +47,10 @@
                                 <span class="badge danger" th:if="${r.isSevere}">심각 사유</span>
                             </td>
                             <td>
-                                <span th:text="${r.reporterNickname}">신고자</span>
+                                <a class="member-search-link" th:href="@{/admin/members/{id}(id=${r.reporterId})}" th:text="${r.reporterNickname}">신고자</a>
                                 <span class="badge neutral" th:if="${r.reportedByQaDummy}">QA 더미</span>
                             </td>
-                            <td th:text="${r.reportedNickname}">피신고자</td>
+                            <td><a class="member-search-link" th:href="@{/admin/members/{id}(id=${r.reportedMemberId})}" th:text="${r.reportedNickname}">피신고자</a></td>
                             <td th:text="${#temporals.format(r.createdAt, 'MM-dd HH:mm')}">접수</td>
                             <td>
                                 <span th:text="${r.elapsedText}"

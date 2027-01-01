@@ -74,6 +74,7 @@
                     <span th:replace="~{member/parts :: memberStatusBadge(${report.reported.memberStatus})}"></span>
                     <span class="with-info" th:if="${report.received}"><span class="badge caution" th:text="'이번이 ' + ${report.reported.recommendedStrike} + '차 제재'">이번이 1차 제재</span>
                         <th:block th:replace="~{fragments :: info('info-strike', '제재 차수', '누적 제재 수에 1을 더한 참고값입니다. 허위 신고자 제재와 해제한 제재는 세지 않습니다.')}"></th:block></span>
+                    <a class="btn secondary sm" th:href="@{/admin/members/{id}(id=${report.reported.memberId})}">평가·신고</a>
                     <a class="btn secondary sm" th:href="@{/admin/members/{id}/sanctions(id=${report.reported.memberId})}">제재 관리</a>
                 </h2>
                 <p class="muted" th:if="${report.reported.sanctions.isEmpty()}">제재 이력이 없습니다.</p>
@@ -104,6 +105,7 @@
                 <h2>
                     신고자: <span th:text="${report.reporter.nickname}">닉네임</span>
                     <span class="badge neutral" th:if="${report.reporter.qaDummy}">QA 더미</span>
+                    <a class="btn secondary sm" th:href="@{/admin/members/{id}(id=${report.reporter.memberId})}">평가·신고</a>
                     <a class="btn secondary sm" th:href="@{/admin/members/{id}/sanctions(id=${report.reporter.memberId})}">제재 관리</a>
                 </h2>
                 <p class="muted" th:if="${report.reporter.qaDummy}">QA 콘솔에서 더미로 낸 신고입니다.<th:block th:if="${qaToolsEnabled}"> 더미를 제재하면 콘솔에서도 그 더미로 움직일 수 없고,

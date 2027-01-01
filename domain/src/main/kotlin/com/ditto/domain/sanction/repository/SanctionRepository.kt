@@ -46,6 +46,18 @@ interface SanctionRepository : JpaRepository<Sanction, Long> {
         status: SanctionStatus,
     ): Long
 
+    /** 회원마다 누적 제재 수. 세는 기준은 [countStrikes]와 같고, 셀 제재가 없는 회원은 키가 없다. */
+    fun countStrikesByMemberId(memberIds: Collection<Long>): Map<Long, Int> =
+        findAllByMemberIdInAndOriginNotAndStatusNot(memberIds, SanctionOrigin.FALSE_REPORT, SanctionStatus.LIFTED)
+            .groupingBy { it.memberId }
+            .eachCount()
+
+    fun findAllByMemberIdInAndOriginNotAndStatusNot(
+        memberIds: Collection<Long>,
+        origin: SanctionOrigin,
+        status: SanctionStatus,
+    ): List<Sanction>
+
     /**
      * 직권 해제 — ACTIVE일 때만 성공하는 조건부 UPDATE로 이중 해제를 방어한다 (반환 0이면 이미 종결됨).
      * 신고 검토의 completeReview와 같은 관용구.

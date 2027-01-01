@@ -1,6 +1,7 @@
 package com.ditto.domain.member.repository.querydsl
 
 import com.ditto.domain.intronote.entity.QIntroNote.introNote
+import com.ditto.domain.member.entity.Member
 import com.ditto.domain.member.entity.MemberStatus
 import com.ditto.domain.member.entity.QMember.member
 import com.ditto.domain.member.entity.QNicknameReservation.nicknameReservation
@@ -21,6 +22,17 @@ class MemberRepositoryImpl(
             .select(member.id)
             .from(member)
             .where(member.status.eq(status))
+            .fetch()
+
+    override fun findLatestMembersWithCursor(status: MemberStatus?, cursor: Long?, size: Int): List<Member> =
+        queryFactory
+            .selectFrom(member)
+            .where(
+                status?.let { member.status.eq(it) },
+                cursor?.let { member.id.lt(it) },
+            )
+            .orderBy(member.id.desc())
+            .limit(size.toLong())
             .fetch()
 
     override fun countMembersByStatus(filter: MemberFilter): Map<MemberStatus, Long> {
