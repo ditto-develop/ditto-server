@@ -7,9 +7,10 @@
     <div class="main-wrap">
         <header th:replace="~{fragments :: topbar}"></header>
         <main class="content">
-            <a class="muted" th:href="@{/admin/members(q=|#${view.memberId}|)}">← 회원 관리</a>
-            <h1 class="page-title">
+            <a class="muted" data-member-list-return th:href="@{/admin/members(q=|#${view.memberId}|)}">← 회원 관리</a>
+            <h1 class="page-title member-heading">
                 제재 관리: <span th:text="${view.nickname}">닉네임</span>
+                <span class="member-id" th:text="|#${view.memberId}|">#1</span>
                 <span th:replace="~{member/parts :: memberStatusBadge(${view.memberStatus})}"></span>
             </h1>
             <p class="page-desc">
@@ -24,7 +25,7 @@
                 <h2 class="with-info">어드민 직접 제재
                     <th:block th:replace="~{fragments :: info('info-manual-sanction', '어드민 직접 제재', '여기서 건 제재는 신고 검토와 달리 회원에게 제재 알림이 가지 않습니다. 이용 정지와 영구 차단은 바로 앱 사용을 막고, 경고는 다음 주 월요일부터 퀴즈 참여를 막습니다.')}"></th:block></h2>
                 <form th:action="@{/admin/members/{id}/sanctions(id=${view.memberId})}" method="post" class="field-row" style="align-items:flex-end"
-                      th:attr="data-nickname=${view.nickname}"
+                      th:attr="data-nickname=|${view.nickname} #${view.memberId}|"
                       onsubmit="return confirm(this.dataset.nickname + ' 회원에게 ' + this.level.selectedOptions[0].text + ' 제재를 겁니다. 회원에게 알림은 가지 않습니다. 계속할까요?');">
                     <div class="field">
                         <label for="level">제재 종류</label>
@@ -72,7 +73,7 @@
                             <td th:text="${s.note ?: '-'}">메모</td>
                             <td class="actions">
                                 <form th:if="${s.liftable}" th:action="@{/admin/sanctions/{id}/lift(id=${s.id})}" method="post" class="inline-form"
-                                      th:attr="data-confirm=|${view.nickname} 회원의 ${s.levelDescription} 제재(#${s.id})를 해제합니다. 계속할까요?|"
+                                      th:attr="data-confirm=|${view.nickname} #${view.memberId} 회원의 ${s.levelDescription} 제재(#${s.id})를 해제합니다. 계속할까요?|"
                                       onsubmit="return confirm(this.dataset.confirm);">
                                     <input type="hidden" name="memberId" th:value="${view.memberId}"/>
                                     <button class="btn secondary sm" type="submit">해제</button>
@@ -86,5 +87,6 @@
         </main>
     </div>
 </div>
+<script th:src="@{/admin/js/member-list-return.js}"></script>
 </body>
 </html>

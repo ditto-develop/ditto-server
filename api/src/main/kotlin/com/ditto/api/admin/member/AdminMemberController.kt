@@ -2,6 +2,7 @@ package com.ditto.api.admin.member
 
 import com.ditto.api.admin.auth.AdminPrincipal
 import com.ditto.api.admin.report.AdminReportService
+import com.ditto.api.admin.sanction.AdminSanctionService
 import com.ditto.api.system.ServerTimeProvider
 import com.ditto.common.exception.WarnException
 import com.ditto.domain.member.entity.MemberRole
@@ -27,6 +28,7 @@ class AdminMemberController(
     private val adminMemberReviewService: AdminMemberReviewService,
     private val adminMemberQuizService: AdminMemberQuizService,
     private val adminReportService: AdminReportService,
+    private val adminSanctionService: AdminSanctionService,
     private val serverTimeProvider: ServerTimeProvider,
 ) {
     @GetMapping("/admin/members")
@@ -74,6 +76,7 @@ class AdminMemberController(
             }
         model.addAttribute("view", view)
         model.addAttribute("reports", adminReportService.listReportsOfMember(id, serverTimeProvider.now()))
+        model.addAttribute("strikeCount", adminSanctionService.memberSanctions(id).strikeCount)
         model.addAttribute("backQuery", q.orEmpty())
         model.addAttribute("active", "member")
         return "member/detail"

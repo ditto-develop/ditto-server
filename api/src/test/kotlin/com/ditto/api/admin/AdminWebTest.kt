@@ -923,7 +923,7 @@ class AdminWebTest {
             .andExpect(content().string(containsString("href=\"/admin/members/${active.id}\"")))
             .andExpect(content().string(containsString("href=\"/admin/members/${banned.id}/sanctions\"")))
             .andExpect(content().string(not(containsString("all@ditto.pics"))))
-            .andExpect(content().string(not(containsString("더 보기"))))
+            .andExpect(content().string(not(containsString("다음 쪽"))))
         mockMvc.perform(get("/admin/members").param("status", "BANNED").with(authentication(admin())))
             .andExpect(content().string(containsString(">차단회원<")))
             .andExpect(content().string(not(containsString(">전체회원<"))))
@@ -948,7 +948,7 @@ class AdminWebTest {
         )
             .andExpect(content().string(containsString(">쪽회원0<")))
             .andExpect(content().string(containsString("맨 처음으로")))
-            .andExpect(content().string(not(containsString("더 보기"))))
+            .andExpect(content().string(not(containsString("다음 쪽"))))
         // 상태를 고르지 않은 쪽 링크는 status 가 빈 값으로 온다.
         mockMvc.perform(get("/admin/members").param("status", "").param("cursor", "${members[1].id}").with(authentication(admin())))
             .andExpect(status().isOk)
@@ -974,8 +974,8 @@ class AdminWebTest {
             .andExpect(
                 content().string(
                     stringContainsInOrder(
-                        "받은 평가", "평균 2.0점", "2026-04-13 09:30", "평가쓴회원", "2점", "답장이 없었어요", "쓴 평가가 없습니다.",
-                        "받은 신고", "검토 대기", "검토하기", "한 신고가 없습니다.",
+                        "누적 제재", "0건", "검토 대기 신고", "1건", "받은 평가", "평균 2.0점", "2점", "평가쓴회원", "답장이 없었어요",
+                        "2026-04-13 09:30", "쓴 평가가 없습니다.", "받은 신고", "검토 대기", "검토하기", "보낸 신고가 없습니다.",
                     ),
                 ),
             )
@@ -985,6 +985,33 @@ class AdminWebTest {
             .andExpect(content().string(containsString("href=\"/admin/members/${member.id}/sanctions\"")))
             .andExpect(content().string(containsString("href=\"/admin/members/${member.id}/quizzes?q=%EC%83%81%EC%84%B8\"")))
             .andExpect(content().string(containsString("href=\"/admin/members?q=%EC%83%81%EC%84%B8\"")))
+    }
+
+    @Test
+    @DisplayName("회원 평가·신고 화면은 쓴 평가와 보낸 신고도 그리고, 지워진 상대는 링크 없이 보여 준다")
+    fun memberDetailPageWrittenSideAndDeletedCounterpart() {
+        val deletedMemberId = 99999L
+        val member = memberRepository.save(MemberFixture.create(nickname = "작성회원", status = MemberStatus.ACTIVE))
+        val target = memberRepository.save(MemberFixture.create(nickname = "대상회원", status = MemberStatus.ACTIVE))
+        val review = memberReviewRepository.save(MemberReviewFixture.create(authorMemberId = member.id))
+        listOf(target.id, deletedMemberId).forEach { reviewedMemberId ->
+            val answer = ReviewAnswerFixture.pending(memberReviewId = review.id, reviewedMemberId = reviewedMemberId)
+            answer.answer(ReviewAnswerContent.of(MeetingStatus.CHAT_ONLY, 4, null), LocalDateTime.of(2026, 4, 13, 9, 30))
+            reviewAnswerRepository.save(answer)
+        }
+        memberReportRepository.save(MemberReportFixture.create(reporterId = member.id, reportedMemberId = deletedMemberId))
+
+        mockMvc.perform(get("/admin/members/{id}", member.id).with(authentication(admin())))
+            .andExpect(status().isOk)
+            .andExpect(
+                content().string(
+                    stringContainsInOrder(
+                        "받은 평가가 없습니다.", "쓴 평가", "평균 4.0점", "평가 대상", "코멘트 없음", ">대상회원<", "(탈퇴한 회원 #99999)",
+                        "받은 신고가 없습니다.", "보낸 신고", "피신고자", "(탈퇴한 회원 #99999)", "검토하기",
+                    ),
+                ),
+            )
+            .andExpect(content().string(not(containsString("/admin/members/$deletedMemberId"))))
     }
 
     @Test
@@ -1423,6 +1450,8 @@ class AdminWebTest {
             .andExpect(status().isOk)
             .andExpect(content().string(containsString("href=\"/admin/members?q=%23${member.id}\"")))
             .andExpect(content().string(containsString("회원에게 알림은 가지 않습니다")))
+            .andExpect(content().string(containsString("data-nickname=\"제재대상 #${member.id}\"")))
+            .andExpect(content().string(stringContainsInOrder("aria-label=\"회원 화면\"", "평가·신고", "aria-current=\"page\"", "제재 관리")))
 
         mockMvc.perform(
             post("/admin/members/{id}/sanctions", member.id)

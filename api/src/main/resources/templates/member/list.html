@@ -22,6 +22,7 @@
                     </div>
                     <div class="field"><button class="btn" type="submit">검색</button></div>
                 </form>
+                <p class="member-list-all" th:unless="${#strings.isEmpty(q)}"><a class="text-link" th:href="@{/admin/members}">← 전체 회원 보기</a></p>
                 <th:block th:if="${searchResult != null}">
                     <p class="muted" style="margin:0" th:if="${searchResult.members.isEmpty()}">
                         검색 결과가 없습니다. 회원 ID로 찾으려면 #123처럼 #을 붙이세요.
@@ -65,10 +66,12 @@
 
             <div class="card" th:if="${memberPage != null}">
                 <h2>전체 회원 <span class="badge neutral" th:text="|${#aggregates.sum(statusCounts.values())}명|">0명</span></h2>
+                <p class="muted">최근 가입 순으로 50명씩 보여 줍니다. 권한은 위에서 회원을 검색해 바꿉니다.</p>
                 <div class="btn-row member-status-filter">
                     <span class="muted">상태</span>
-                    <a th:href="@{/admin/members}" th:classappend="${selectedStatus == null} ? 'btn sm' : 'btn secondary sm'">전체</a>
+                    <a th:href="@{/admin/members}" th:attr="aria-current=${selectedStatus == null} ? 'true'" th:classappend="${selectedStatus == null} ? 'btn sm' : 'btn secondary sm'">전체</a>
                     <a th:each="count : ${statusCounts}" th:href="@{/admin/members(status=${count.key.name()})}"
+                       th:attr="aria-current=${count.key == selectedStatus} ? 'true'"
                        th:classappend="${count.key == selectedStatus} ? 'btn sm' : 'btn secondary sm'"
                        th:text="|${@memberStatusLabel.of(count.key)} ${count.value}|">정상 0</a>
                 </div>
@@ -101,8 +104,8 @@
                             </td>
                             <td class="nowrap" th:classappend="${row.strikeCount == 0} ? 'muted'" th:text="${row.strikeCount == 0} ? '-' : |${row.strikeCount}건|">1건</td>
                             <td class="actions">
-                                <a class="btn sm" th:href="@{/admin/members/{id}(id=${row.member.memberId})}">평가·신고</a>
-                                <a class="btn secondary sm" th:href="@{/admin/members/{id}/sanctions(id=${row.member.memberId})}">제재 관리</a>
+                                <a class="btn sm" th:href="@{/admin/members/{id}(id=${row.member.memberId})}" th:aria-label="|${row.member.nickname} 평가·신고|">평가·신고</a>
+                                <a class="btn secondary sm" th:href="@{/admin/members/{id}/sanctions(id=${row.member.memberId})}" th:aria-label="|${row.member.nickname} 제재 관리|">제재 관리</a>
                             </td>
                         </tr>
                         </tbody>
@@ -111,7 +114,7 @@
                 <div class="btn-row member-pager" th:if="${cursor != null or memberPage.nextCursor != null}">
                     <a class="btn secondary sm" th:if="${cursor != null}" th:href="@{/admin/members(status=${selectedStatus?.name()} ?: '')}">맨 처음으로</a>
                     <a class="btn secondary sm" th:if="${memberPage.nextCursor != null}"
-                       th:href="@{/admin/members(status=${selectedStatus?.name()} ?: '',cursor=${memberPage.nextCursor})}">먼저 가입한 회원 더 보기 →</a>
+                       th:href="@{/admin/members(status=${selectedStatus?.name()} ?: '',cursor=${memberPage.nextCursor})}">다음 쪽 →</a>
                 </div>
             </div>
 
@@ -127,5 +130,6 @@
 </div>
 <script th:src="@{/admin/js/member-role-calc.js}"></script>
 <script th:src="@{/admin/js/member-role-form.js}"></script>
+<script th:src="@{/admin/js/member-list-return.js}"></script>
 </body>
 </html>

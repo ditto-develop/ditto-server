@@ -15,7 +15,7 @@ import com.ditto.domain.review.repository.ReviewAnswerRepository
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 
-/** 회원 한 명이 받은 평가와 쓴 평가를 원문 그대로 모아 본다. 앱 API 는 상대의 평가를 내리지 않는다(ADR 0069). */
+/** 회원 한 명이 받은 평가와 쓴 평가를 원문 그대로 모아 본다. 앱 API 는 누가 쓴 평가인지 내리지 않는다(ADR 0069). */
 @Service
 @Transactional(readOnly = true)
 class AdminMemberReviewService(
@@ -56,7 +56,7 @@ class AdminMemberReviewService(
             .map { it.id }
             .toSet()
 
-        val rows = answeredWithReview.mapNotNull { (answer, review) ->
+        val rows = answeredWithReview.map { (answer, review) ->
             val counterpartId = counterpartIdOf(answer, review)
             MemberReviewRow(
                 counterpartId = counterpartId,
@@ -64,8 +64,8 @@ class AdminMemberReviewService(
                 matchType = review.matchType,
                 weekStartedOn = review.weekStartedOn,
                 isRoomEnded = review.chatRoomId in endedRoomIds,
-                content = answer.content() ?: return@mapNotNull null,
-                answeredAt = answer.answeredAt ?: return@mapNotNull null,
+                content = checkNotNull(answer.content()) { "확정된 답인데 내용이 비었다: #${answer.id}" },
+                answeredAt = checkNotNull(answer.answeredAt),
             )
         }
         return MemberReviewList(
