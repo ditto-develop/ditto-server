@@ -19,6 +19,8 @@ data class ChatMessageResponse(
     val unreadCount: Int,
     // 답장이면 인용한 원문. 방 목록의 lastMessage 에는 싣지 않는다.
     val parentMessage: ChatParentMessageResponse? = null,
+    // 그룹 방 TEXT 에서 언급한 회원과 본문 위치. 없으면 빈 목록.
+    val mentions: List<ChatMentionDto> = emptyList(),
 ) {
     companion object {
         fun of(
@@ -37,6 +39,7 @@ data class ChatMessageResponse(
                 createdAt = message.createdAt,
                 unreadCount = message.unreadCountAmong(roomMembers),
                 parentMessage = parentMessage,
+                mentions = message.mentions.map(ChatMentionDto::of),
             )
 
         /** SYSTEM 메시지는 unreadCount 가 항상 0 이라 참여자 목록이 필요 없다. */

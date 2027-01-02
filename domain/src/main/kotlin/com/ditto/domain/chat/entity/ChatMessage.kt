@@ -2,6 +2,7 @@ package com.ditto.domain.chat.entity
 
 import com.ditto.domain.BaseEntity
 import com.ditto.domain.chat.converter.ChatContentConverter
+import com.ditto.domain.chat.converter.ChatMentionsConverter
 import jakarta.persistence.Column
 import jakarta.persistence.Convert
 import jakarta.persistence.Entity
@@ -49,6 +50,11 @@ class ChatMessage private constructor(
     @Convert(converter = ChatContentConverter::class)
     @Column(nullable = false, length = STORED_CONTENT_LENGTH)
     val content: String,
+
+    @Comment("언급한 회원과 본문 위치 (회원ID:시작:끝, 없으면 NULL)")
+    @Convert(converter = ChatMentionsConverter::class)
+    @Column(nullable = true, length = STORED_MENTIONS_LENGTH)
+    val mentions: List<ChatMention> = emptyList(),
 ) : BaseEntity() {
 
     /**
@@ -76,18 +82,23 @@ class ChatMessage private constructor(
          */
         const val STORED_CONTENT_LENGTH = 8200
 
+        /** 언급 하나가 길어야 30자(회원 ID 19자 + 위치 4자씩 + 구분자)라 [ChatMention.MAX_PER_MESSAGE]개가 들어간다. */
+        const val STORED_MENTIONS_LENGTH = 1000
+
         fun of(
             roomId: Long,
             senderId: Long,
             content: String,
             messageType: ChatMessageType = ChatMessageType.TEXT,
             parentMessageId: Long? = null,
+            mentions: List<ChatMention> = emptyList(),
         ): ChatMessage = ChatMessage(
             roomId = roomId,
             senderId = senderId,
             messageType = messageType,
             parentMessageId = parentMessageId,
             content = content,
+            mentions = mentions,
         )
 
         /**

@@ -103,6 +103,23 @@ SCHEDULED ──개방 시각 도달──> ACTIVE ──만료 또는 사용자
   - 이 응답의 `nextCursor`도 평소처럼 "있으면 더 과거가 있다"로 쓰면 된다.
 - 필드 추가만이라 FE 가 모르는 채로 서버를 먼저 배포해도 화면이 깨지지 않는다. 옛 FE 에는 답장이 인용 없는 일반 메시지로 보인다.
 
+## 언급 (FE 계약)
+
+그룹 방에서 `@`로 참여자를 골라 부른다(#444, [ADR 0071](../adr/0071-chat-mentions-with-message.md)).
+
+- **보내기**: 기존 전송 프레임에 `mentions`를 붙인다. `{ "messageType": "TEXT", "content": "@수민 안녕", "mentions": [{ "memberId": 7, "start": 0, "end": 3 }] }`.
+  - 위치는 보낸 `content` 기준 UTF-16 단위다(JavaScript 문자열 위치와 같다). `start`는 `@`의 위치, `end`는 닉네임 바로 다음 위치다. 답장(`parentMessageId`)과 함께 쓸 수 있다.
+  - 고르지 않고 직접 친 `@닉네임`이나 이메일 주소는 언급이 아니다. 알림도 없다.
+- **쓸 수 없는 언급은 빼고 메시지는 보낸다.** 전송 거부가 앱에 닿지 않아서, 거부하면 상대가 막 나간 순간에 보낸 메시지가 말없이 사라진다. 빼는 경우는 아래와 같고 `쓸 수 없는 언급을 뺌:` 로그가 남는다.
+  - 나, 나간 사람, 그 방에 없는 회원
+  - 그 자리의 글자가 `@` + 지금 닉네임과 다름, 위치가 본문을 벗어남, 같은 자리의 중복
+  - 메시지당 20개(`ChatMention.MAX_PER_MESSAGE`)를 넘는 뒤쪽 언급
+  - 그룹 방 TEXT 가 아닌 메시지의 언급 전부(로그 없음)
+- **받기**: 메시지 응답(REST 조회·STOMP 브로드캐스트)의 `mentions`에 같은 모양으로 실린다. 위치는 저장된 `content`(앞뒤 공백을 뗀 것) 기준이다. 없으면 빈 배열이다. 보낸 뒤 닉네임을 바꿔도 본문과 위치는 그대로다.
+- **닉네임은 회원끼리 겹치지 않는다**(`member.nickname` 유니크). 같은 이름을 구분할 표시가 따로 필요 없다.
+- **알림**: 언급된 사람은 새 메시지 알림 대신 "○○님이 나를 언급했어요"를 한 번 받는다. 규칙은 [notification](notification.md) "언급 알림".
+- 필드 추가만이라 옛 앱은 본문만 읽는다.
+
 ## STOMP 프레임 (FE 계약)
 
 구독 토픽 `/sub/chat/rooms/{roomId}`에는 메시지·READ·카드 거부 세 종류의 프레임이 흐른다. 클라이언트는 `type` 유무로 가른다 — 메시지 프레임에는 `type`이 없고 `messageType`이 있다.
@@ -131,6 +148,7 @@ SCHEDULED ──개방 시각 도달──> ACTIVE ──만료 또는 사용자
 - 읽음: 멤버별 `last_read_message_id` 단조 증가(뒤로 안 감).
   - `lastReadMessageId`는 **그 방의 메시지**여야 한다(아니면 `BAD_REQUEST`). `chat_message.id`는 방 구분 없는 전역 값이라 다른 방 id 가 오면 커서가 안 본 메시지를 건너뛰어 전진하고, 커서를 되돌리는 경로가 없어 복구할 수 없다.
   - 갱신은 **멤버 행을 잠그고** 한다. FE 는 메시지가 들어올 때마다 `POST /read`를 응답을 기다리지 않고 부르므로 같은 회원의 요청이 겹친다. 잠금 없이 읽으면 둘 다 옛 커서를 보고 늦게 커밋된 쪽이 덮어 커서가 뒤로 간다. 잠그는 건 내 행 하나라 다른 회원과는 경합하지 않지만, 그래서 `markAsRead` 트랜잭션은 짧아야 한다. 외부 호출은 READ 이벤트 발행처럼 커밋 뒤 컨트롤러에서 한다.
+  - 메시지 조회 응답의 `myLastReadMessageId`는 조회한 시점의 내 커서다(읽은 적이 없으면 null). 앱은 방에 들어온 첫 조회의 값으로 "여기까지 읽었어요"를 긋는다. 그 메시지가 첫 페이지 밖이면 `cursor`와 `fromMessageId=myLastReadMessageId`로 그 자리까지 받는다(답장 원문 이동과 같은 조회).
 - 방 안읽음 수(`ChatRoomResponse.unreadCount`, 내가 안 읽은 수) = 커서 뒤(`id > last_read`, 커서가 없으면 전부) 메시지에서 내가 보낸 것과 첫 대화 힌트를 뺀 수. 규칙은 `ChatMessageRepository.countUnread` 한 곳에 있다.
   - 내가 보낸 것을 빼는 이유: 보내자마자 화면을 벗어나면 커서가 내 메시지까지 가지 못해 안 읽음으로 남는다.
   - SYSTEM 은 `senderId`가 사건을 일으킨 회원이라 남이 일으킨 것만 센다.
@@ -155,5 +173,5 @@ SCHEDULED ──개방 시각 도달──> ACTIVE ──만료 또는 사용자
   - 끊김 알림(`DittoChatTransportErrors`)은 건수 말고 비율로 건다. 10분간 `sessions_closed{reason=~"transport_error|limit_exceeded"}` ÷ `stomp_frames{frame="connect"}`가 80%를 넘고 10건 이상인 상태가 10분 가면 울린다. 앱 백그라운드·망 전환 때문에 평소에도 20~60%는 끊겨서 건수 기준(10분 10건)은 저녁마다 울렸다(2026-12-13 변경).
 
 ## 핵심 파일
-- 도메인: `domain/.../chat/entity`(`ChatRoom`·`ChatRoomMember`·`ChatMessage`·`ChatPeriod`), `repository`(+`querydsl` 커서 페이징), `converter`(본문 암호화). 스키마: `domain/db/V20260715000000_채팅 테이블 추가.sql`, 생명주기 컬럼은 `V20260803223317_채팅 종료 생명주기 컬럼 추가.sql`, 답장 컬럼은 `V20261201111108_채팅 메시지 답장 대상 컬럼 추가.sql`.
-- API: `api/.../chat/controller`(REST 조회·종료·숨김), `service/ChatService`(방 생성·목록·메시지 페이징·읽음·전송·숨김), `service/ChatRoomEndService`(만료 마감·예약 개방·사용자 종료), `service/ChatRoomAccessChecker`(멤버십·종료 여부 판정), `scheduler/ChatRoomLifecycleScheduler`(개방·마감 + 평가 열기·누락 복구), `websocket`(`WebSocketConfig`·`StompAuthChannelInterceptor`·`ChatStompController`).
+- 도메인: `domain/.../chat/entity`(`ChatRoom`·`ChatRoomMember`·`ChatMessage`·`ChatPeriod`), `repository`(+`querydsl` 커서 페이징), `converter`(본문 암호화). 스키마: `domain/db/V20260715000000_채팅 테이블 추가.sql`, 생명주기 컬럼은 `V20260803223317_채팅 종료 생명주기 컬럼 추가.sql`, 답장 컬럼은 `V20261201111108_채팅 메시지 답장 대상 컬럼 추가.sql`, 언급 컬럼은 `V20270102185028_채팅 메시지 언급 컬럼 추가.sql`.
+- API: `api/.../chat/controller`(REST 조회·종료·숨김), `service/ChatService`(방 생성·목록·메시지 페이징·읽음·전송·숨김), `service/ChatMentionResolver`(언급 검증), `service/ChatRoomEndService`(만료 마감·예약 개방·사용자 종료), `service/ChatRoomAccessChecker`(멤버십·종료 여부 판정), `scheduler/ChatRoomLifecycleScheduler`(개방·마감 + 평가 열기·누락 복구), `websocket`(`WebSocketConfig`·`StompAuthChannelInterceptor`·`ChatStompController`).

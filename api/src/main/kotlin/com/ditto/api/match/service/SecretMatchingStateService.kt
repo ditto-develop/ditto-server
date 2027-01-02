@@ -4,7 +4,6 @@ import com.ditto.api.match.SecretMatchingCard
 import com.ditto.api.match.SecretMatchingFacts
 import com.ditto.api.match.dto.SecretMatchingStateResponse
 import com.ditto.domain.match.entity.CandidateOrigin
-import com.ditto.domain.match.repository.MatchCandidateRepository
 import com.ditto.domain.quiz.entity.MatchingType
 import com.ditto.domain.quiz.entity.QuizSet
 import com.ditto.domain.quiz.repository.QuizProgressRepository
@@ -24,7 +23,7 @@ class SecretMatchingStateService(
     private val quizSetRepository: QuizSetRepository,
     private val quizProgressRepository: QuizProgressRepository,
     private val oneToOneMatchStateReader: OneToOneMatchStateReader,
-    private val matchCandidateRepository: MatchCandidateRepository,
+    private val visibleMatchCandidateReader: VisibleMatchCandidateReader,
     private val sanctionRepository: SanctionRepository,
     private val groupMatchingStatusReader: GroupMatchingStatusReader,
 ) {
@@ -55,7 +54,7 @@ class SecretMatchingStateService(
                 .findCompletedQuizSetInWeek(memberId, MatchingType.GROUP, week.startedOn)
                 ?.let { groupMatchingStatusReader.read(memberId, it.id) },
             isUnderWarningSanction = sanctionRepository.existsActiveWarningAt(memberId, now),
-            secretCandidateOrigins = matchCandidateRepository.findByOwnerMemberIdAndQuizSetId(memberId, quizSet.id)
+            secretCandidateOrigins = visibleMatchCandidateReader.read(memberId, quizSet)
                 .map { it.candidateOrigin }
                 .filter { it != CandidateOrigin.REGULAR }
                 .toSet(),

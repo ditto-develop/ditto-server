@@ -11,4 +11,6 @@ data class ChatSendRequest(
     val quizId: Long? = null,
     // 답장할 원문 메시지 ID. 답장 자체는 TEXT·IMAGE 로만 보낼 수 있다.
     val parentMessageId: Long? = null,
+    // 그룹 방 TEXT 에서 앱이 고른 언급. 위치는 보낸 content 기준이다. 쓸 수 없는 언급은 빼고 메시지는 보낸다.
+    val mentions: List<ChatMentionDto> = emptyList(),
 )

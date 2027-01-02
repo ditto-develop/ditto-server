@@ -1,5 +1,6 @@
 package com.ditto.api.notification
 
+import com.ditto.api.chat.dto.ChatMentionDto
 import com.ditto.api.chat.dto.ChatMessageResponse
 import com.ditto.api.notification.notifier.ChatMessageNotifier
 import com.ditto.api.support.IntegrationTest
@@ -33,6 +34,7 @@ class ChatMessageNotifierTest(
         senderId: Long,
         content: String = "주말에 시간 괜찮으세요?",
         messageType: ChatMessageType = ChatMessageType.TEXT,
+        mentions: List<ChatMentionDto> = emptyList(),
     ) = ChatMessageResponse(
         id = 1L,
         roomId = ROOM,
@@ -42,6 +44,7 @@ class ChatMessageNotifierTest(
         imageUrl = null,
         createdAt = LocalDateTime.now(),
         unreadCount = 1,
+        mentions = mentions,
     )
 
     "새 메시지를 상대에게 알린다" - {
@@ -60,6 +63,25 @@ class ChatMessageNotifierTest(
             notification.title shouldBe "산책러버님의 메시지"
             notification.body shouldBe "주말에 시간 괜찮으세요?"
             notification.targetId shouldBe ROOM
+        }
+
+        "언급된 사람은 언급 문구로 한 번만 받고 나머지는 새 메시지 문구를 받는다" {
+            val sender = saveMember("산책러버")
+            val sumin = saveMember("수민")
+            val other = saveMember("다른사람")
+            listOf(sender, sumin, other).forEach {
+                chatRoomMemberRepository.save(ChatRoomMemberFixture.create(roomId = ROOM, memberId = it.id))
+            }
+            val mentions = listOf(ChatMentionDto(sumin.id, 0, 3), ChatMentionDto(sumin.id, 4, 7))
+
+            chatMessageNotifier.notifyNewMessage(message(sender.id, "@수민 @수민 와요", mentions = mentions)) shouldBe 2
+
+            val notifications = notificationRepository.findAll().associateBy { it.memberId }
+            notifications.keys shouldBe setOf(sumin.id, other.id)
+            notifications.getValue(sumin.id).title shouldBe "산책러버님이 나를 언급했어요"
+            notifications.getValue(sumin.id).body shouldBe "@수민 @수민 와요"
+            notifications.getValue(other.id).title shouldBe "산책러버님의 메시지"
+            notifications.values.map { it.type }.toSet() shouldBe setOf(NotificationType.CHAT_MESSAGE)
         }
 
         "방을 나간 멤버에게는 남기지 않는다 — 이탈자는 더 이상 이 방의 수신자가 아니다" {

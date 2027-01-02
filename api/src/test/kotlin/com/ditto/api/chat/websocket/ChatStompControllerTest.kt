@@ -1,5 +1,6 @@
 package com.ditto.api.chat.websocket
 
+import com.ditto.api.chat.dto.ChatMentionDto
 import com.ditto.api.chat.dto.ChatMessageResponse
 import com.ditto.api.chat.dto.ChatSendRequest
 import com.ditto.api.chat.dto.QuizCardRejectedEvent
@@ -10,6 +11,8 @@ import com.ditto.api.config.auth.MemberPrincipal
 import com.ditto.api.notification.notifier.ChatMessageNotifier
 import com.ditto.common.exception.ErrorCode
 import com.ditto.common.exception.WarnException
+import com.ditto.common.serialization.ObjectMapperFactory
+import com.ditto.domain.chat.entity.ChatMention
 import com.ditto.domain.chat.entity.ChatMessageType
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.shouldBe
@@ -180,6 +183,25 @@ class ChatStompControllerTest {
         controller.sendMessage(1L, ChatSendRequest("저도요", parentMessageId = 10L), principal)
 
         verify { messagingTemplate.convertAndSend("/sub/chat/rooms/1", reply) }
+    }
+
+    @Test
+    @DisplayName("언급을 서비스로 넘기고, 언급을 모르는 옛 앱의 프레임은 빈 목록으로 읽는다")
+    fun sendMentions() {
+        val sent = message(12L, ChatMessageType.TEXT, "@수민 안녕")
+        every {
+            chatService.sendMessage(2L, 1L, "@수민 안녕", ChatMessageType.TEXT, null, listOf(ChatMention(7L, 0, 3)))
+        } returns sent
+        val principal = UsernamePasswordAuthenticationToken(MemberPrincipal(2L), null, emptyList())
+        val frame = """{"messageType":"TEXT","content":"@수민 안녕","mentions":[{"memberId":7,"start":0,"end":3}]}"""
+        val request = ObjectMapperFactory.create().readValue(frame, ChatSendRequest::class.java)
+
+        controller.sendMessage(1L, request, principal)
+
+        request.mentions shouldBe listOf(ChatMentionDto(7L, 0, 3))
+        verify { messagingTemplate.convertAndSend("/sub/chat/rooms/1", sent) }
+        ObjectMapperFactory.create().readValue("""{"content":"안녕"}""", ChatSendRequest::class.java)
+            .mentions shouldBe emptyList()
     }
 
     @Test

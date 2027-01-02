@@ -217,6 +217,13 @@ object NotificationMessages {
         },
     )
 
+    /** 그룹 방에서 나를 언급했다. 유형은 새 메시지와 같아 방 알림 끄기·접기·이동할 화면도 같다. */
+    fun chatMention(senderNickname: String, content: String): NotificationContent = NotificationContent(
+        type = NotificationType.CHAT_MESSAGE,
+        title = "${senderNickname}님이 나를 언급했어요",
+        body = content,
+    )
+
     /** 방이 열린 뒤 아무도 말하지 않았다. */
     fun chatNoMessage(): NotificationContent = NotificationContent(
         type = NotificationType.CHAT_NO_MESSAGE,
