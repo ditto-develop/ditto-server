@@ -16,10 +16,14 @@ import com.ditto.domain.quiz.repository.QuizProgressRepository
 import com.ditto.domain.quiz.repository.QuizSetRepository
 import com.ditto.domain.review.MemberReviewFixture
 import com.ditto.domain.review.ReviewAnswerFixture
+import com.ditto.domain.review.entity.ChatEndType
+import com.ditto.domain.review.entity.ExitReason
 import com.ditto.domain.review.entity.MeetingStatus
 import com.ditto.domain.review.entity.MemberReview
 import com.ditto.domain.review.entity.ReviewAnswerContent
 import com.ditto.domain.review.entity.ReviewProgressStatus
+import com.ditto.domain.review.repository.querydsl.ChatEndReviewCount
+import com.ditto.domain.review.repository.querydsl.ExpiredRoomIntentCount
 import com.ditto.domain.review.repository.querydsl.MemberReviewCount
 import com.ditto.domain.review.repository.querydsl.MutualRatingCount
 import com.ditto.domain.review.repository.querydsl.RatingWithMatchScore
@@ -228,6 +232,82 @@ class MemberReviewStatsQueryTest(
                 null,
                 MemberFilter.NONE,
             ) shouldContainExactlyInAnyOrder listOf(2.0)
+        }
+    }
+
+    "1:1 종료 유형별 문항" - {
+        val version = MemberReview.CHAT_END_QUESTION_VERSION
+
+        // 평가지를 열고, content 가 있으면 그 답으로 끝낸다.
+        fun saveChatEndReview(
+            endType: ChatEndType,
+            content: ReviewAnswerContent?,
+            roomId: Long = 9_000L + memberIndex,
+            authorId: Long = saveMember(),
+            questionVersion: Int? = version,
+        ) {
+            val review = memberReviewRepository.save(
+                MemberReviewFixture.create(
+                    authorMemberId = authorId,
+                    chatRoomId = roomId,
+                    weekStartedOn = WEEK,
+                    endType = endType,
+                    questionVersion = questionVersion,
+                ),
+            )
+            val answer = ReviewAnswerFixture.pending(memberReviewId = review.id, reviewedMemberId = 999L)
+            content?.let { answer.answer(it, ANSWERED_AT) }
+            reviewAnswerRepository.save(answer)
+        }
+
+        fun exitAnswer(reason: ExitReason) = ReviewAnswerContent.of(null, 2, null, version, exitReason = reason)
+
+        fun continueAnswer(wants: Boolean) =
+            ReviewAnswerContent.of(MeetingStatus.CHAT_ONLY, 4, null, version, wantsToContinue = wants)
+
+        "종료 유형·답했는지·이유로 묶고, 미응답과 옛 앱 답은 답하지 않음으로 합친다" {
+            saveChatEndReview(ChatEndType.SELF_LEFT, exitAnswer(ExitReason.NO_REPLY))
+            saveChatEndReview(ChatEndType.SELF_LEFT, exitAnswer(ExitReason.NO_REPLY))
+            saveChatEndReview(ChatEndType.SELF_LEFT, content = null)
+            saveChatEndReview(ChatEndType.SELF_LEFT, ReviewAnswerContent.of(MeetingStatus.NO_REPLY, 1, null))
+            saveChatEndReview(ChatEndType.EXPIRED, continueAnswer(true))
+            // 실험 전에 열린 평가와 관리자는 뺀다
+            saveChatEndReview(ChatEndType.SELF_LEFT, content = null, questionVersion = null)
+            saveChatEndReview(ChatEndType.EXPIRED, continueAnswer(true), authorId = saveMember(role = MemberRole.ADMIN))
+
+            reviewAnswerRepository.countChatEndReviewsInWeek(WEEK, MemberFilter.NONE) shouldContainExactlyInAnyOrder
+                listOf(
+                    ChatEndReviewCount(ChatEndType.SELF_LEFT, isAnswered = true, ExitReason.NO_REPLY, 2L),
+                    ChatEndReviewCount(ChatEndType.SELF_LEFT, isAnswered = false, exitReason = null, count = 2L),
+                    ChatEndReviewCount(ChatEndType.EXPIRED, isAnswered = true, exitReason = null, count = 1L),
+                )
+        }
+
+        "만료 방을 두 사람의 지속 의향으로 묶고, 아무도 답하지 않은 방도 센다" {
+            saveChatEndReview(ChatEndType.EXPIRED, continueAnswer(true), roomId = 1L)
+            saveChatEndReview(ChatEndType.EXPIRED, continueAnswer(true), roomId = 1L)
+            saveChatEndReview(ChatEndType.EXPIRED, continueAnswer(true), roomId = 2L)
+            saveChatEndReview(ChatEndType.EXPIRED, continueAnswer(false), roomId = 2L)
+            saveChatEndReview(ChatEndType.EXPIRED, continueAnswer(true), roomId = 3L)
+            saveChatEndReview(ChatEndType.EXPIRED, content = null, roomId = 3L)
+            saveChatEndReview(ChatEndType.EXPIRED, content = null, roomId = 4L)
+            saveChatEndReview(ChatEndType.EXPIRED, content = null, roomId = 4L)
+            // 나가서 끝난 방은 만료 방이 아니다
+            saveChatEndReview(ChatEndType.PARTNER_LEFT, content = null, roomId = 5L)
+
+            reviewAnswerRepository.countExpiredRoomIntentsInWeek(WEEK) shouldContainExactlyInAnyOrder listOf(
+                ExpiredRoomIntentCount(answeredCount = 2, wantsCount = 2, count = 1L),
+                ExpiredRoomIntentCount(answeredCount = 2, wantsCount = 1, count = 1L),
+                ExpiredRoomIntentCount(answeredCount = 1, wantsCount = 1, count = 1L),
+                ExpiredRoomIntentCount(answeredCount = 0, wantsCount = 0, count = 1L),
+            )
+        }
+
+        "나간 이유로 답한 평가는 만남 상태 없이 별점만 센다" {
+            saveChatEndReview(ChatEndType.SELF_LEFT, exitAnswer(ExitReason.OTHER))
+
+            reviewAnswerRepository.countAnsweredInWeek(WEEK, null, MemberFilter.NONE) shouldContainExactlyInAnyOrder
+                listOf(ReviewAnswerCount(ChatRoomType.PERSONAL, meetingStatus = null, rating = 2, count = 1L))
         }
     }
 })

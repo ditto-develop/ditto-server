@@ -19,6 +19,8 @@ import com.ditto.domain.rematch.entity.RematchStatus
 import com.ditto.domain.rematch.repository.RematchRepository
 import com.ditto.domain.review.MemberReviewFixture
 import com.ditto.domain.review.ReviewAnswerFixture
+import com.ditto.domain.review.entity.ChatEndType
+import com.ditto.domain.review.entity.ExitReason
 import com.ditto.domain.review.entity.MemberReview
 import com.ditto.domain.review.entity.ReviewProgressStatus
 import com.ditto.domain.review.repository.MemberReviewRepository
@@ -138,6 +140,70 @@ class AdminQaReviewWebTest(
 
     @Suppress("UNCHECKED_CAST")
     fun reviewsOf(room: ChatRoom): List<QaReview> = roomPageModel(room)["reviews"] as List<QaReview>
+
+    "1:1 종료 유형별 문항" - {
+        fun openChatEndReview(author: Member, target: Member, endType: ChatEndType): Pair<ChatRoom, MemberReview> {
+            val room = saveEndedRoom(ChatRoomFixture.personal(), listOf(author, target))
+            val review = memberReviewRepository.save(
+                MemberReviewFixture.create(
+                    authorMemberId = author.id,
+                    chatRoomId = room.id,
+                    endType = endType,
+                    questionVersion = MemberReview.CHAT_END_QUESTION_VERSION,
+                ),
+            )
+            reviewAnswerRepository.save(
+                ReviewAnswerFixture.pending(memberReviewId = review.id, reviewedMemberId = target.id),
+            )
+            return room to review
+        }
+
+        "만료 방의 더미로 지속 의향을 내면 요약에 보인다" {
+            val dummy = saveMember("dummy-female-aaaa")
+            val (room, review) = openChatEndReview(dummy, saveMember("테스터"), ChatEndType.EXPIRED)
+            reviewsOf(room).single().asksWantsToContinue shouldBe true
+
+            mockMvc.perform(
+                post(
+                    "/admin/qa/dummies/{dummyId}/rooms/{roomId}/reviews/{reviewId}/targets/{targetId}",
+                    dummy.id, room.id, review.id, reviewsOf(room).single().targets.single().member.id,
+                )
+                    .param("questionVersion", "2").param("meetingStatus", "CHAT_ONLY")
+                    .param("wantsToContinue", "false").param("rating", "3").param("comment", "")
+                    .with(authentication(admin)).with(csrf()),
+            )
+
+            reviewStatusOf(review) shouldBe ReviewProgressStatus.COMPLETED
+            reviewsOf(room).single().targets.single().answerSummary shouldBe "채팅만 했어요 · 여기까지가 좋음 · 3점"
+        }
+
+        "지속 의향 칸을 비우면 묻지 않은 것으로 낸다" {
+            val dummy = saveMember("dummy-female-aaaa")
+            val (room, review) = openChatEndReview(dummy, saveMember("테스터"), ChatEndType.EXPIRED)
+
+            mockMvc.perform(
+                post(
+                    "/admin/qa/dummies/{dummyId}/rooms/{roomId}/reviews/{reviewId}/targets/{targetId}",
+                    dummy.id, room.id, review.id, reviewsOf(room).single().targets.single().member.id,
+                )
+                    .param("questionVersion", "2").param("meetingStatus", "MET")
+                    .param("wantsToContinue", "").param("rating", "3").param("comment", "")
+                    .with(authentication(admin)).with(csrf()),
+            )
+
+            reviewStatusOf(review) shouldBe ReviewProgressStatus.COMPLETED
+        }
+
+        "일괄 내기는 직접 나간 더미에게 나간 이유를 낸다" {
+            val dummy = saveMember("dummy-female-aaaa")
+            val (room, review) = openChatEndReview(dummy, saveMember("테스터"), ChatEndType.SELF_LEFT)
+
+            submitPendingForAllDummies(room)
+
+            reviewAnswerRepository.findAllByMemberReviewIdOrderByIdAsc(review.id).single().exitReason shouldBe
+                ExitReason.OTHER
+        }
+    }
 
     "화면" - {
         "그룹 방은 더미 평가마다 대상과 양쪽 재매칭 의사를 보여 준다" {

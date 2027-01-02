@@ -31,4 +31,7 @@ interface PersonalMatchRepositoryCustom {
 
     /** 그 주 시크릿 매칭 후보 쌍에서 성사(ACCEPTED)된 쌍 수. 쌍 단위라 회원 조건은 걸지 않는다. */
     fun countSecretRoundAcceptedPairsInWeek(weekStartedOn: LocalDate): Long
+
+    /** 그 주 활성 셋에서 성사된 1:1 방 중 사용자가 끝낸 방의 회원들. 시간 만료로 끝난 방은 빠진다. */
+    fun findMembersOfUserEndedRoomsInWeek(weekStartedOn: LocalDate, filter: MemberFilter): List<UserEndedRoomMember>
 }

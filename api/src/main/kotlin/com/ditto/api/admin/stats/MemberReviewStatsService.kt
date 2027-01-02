@@ -29,6 +29,9 @@ class MemberReviewStatsService(
             mutualRatingCounts = reviewAnswerRepository.countMutualRatingsInWeek(week.startedOn, chatRoomType),
             ratingsWithMatchScore =
                 reviewAnswerRepository.findRatingsWithMatchScoreInWeek(week.startedOn, chatRoomType),
+            // 1:1 평가에만 있는 문항이라 유형을 쿼리로 거르지 않고 그룹만 고르면 화면이 숨긴다.
+            chatEndReviewCounts = reviewAnswerRepository.countChatEndReviewsInWeek(week.startedOn, memberFilter),
+            expiredRoomIntentCounts = reviewAnswerRepository.countExpiredRoomIntentsInWeek(week.startedOn),
         )
     }
 }

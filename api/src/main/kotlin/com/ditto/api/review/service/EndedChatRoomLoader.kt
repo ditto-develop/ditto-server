@@ -1,8 +1,11 @@
 package com.ditto.api.review.service
 
 import com.ditto.api.review.dto.EndedChatRoom
+import com.ditto.domain.chat.entity.ChatEndReason
+import com.ditto.domain.chat.entity.ChatMessageType
 import com.ditto.domain.chat.entity.ChatRoom
 import com.ditto.domain.chat.entity.ChatRoomType
+import com.ditto.domain.chat.repository.ChatMessageRepository
 import com.ditto.domain.chat.repository.ChatRoomMemberRepository
 import com.ditto.domain.match.repository.GroupMatchRepository
 import com.ditto.domain.match.repository.PersonalMatchRepository
@@ -19,10 +22,12 @@ import org.springframework.stereotype.Component
  * `chat_room`에 없는 값을 원본 매칭에서 읽어 채우므로 순수 변환이 아니다 — `quizSetId`는 원본 매칭에,
  * `weekStartedOn`은 그 퀴즈셋에 있다. 원본이 유형별로 다른 테이블이라는 사실도 여기서 흡수해,
  * 평가를 여는 쪽([EndedChatReviewOpener])은 유형을 신경 쓰지 않는다.
+ * 1:1 방을 누가 끝냈는지도 방에 없어 나갈 때 남긴 SYSTEM 메시지의 보낸 사람으로 채운다(`ChatEndReason`).
  */
 @Component
 class EndedChatRoomLoader(
     private val chatRoomMemberRepository: ChatRoomMemberRepository,
+    private val chatMessageRepository: ChatMessageRepository,
     private val personalMatchRepository: PersonalMatchRepository,
     private val groupMatchRepository: GroupMatchRepository,
     private val quizSetRepository: QuizSetRepository,
@@ -56,6 +61,7 @@ class EndedChatRoomLoader(
         val quizSetIdByRoomId = findQuizSetIdByRoomId(reviewableRooms)
         val weekStartedOnByQuizSetId = findWeekStartedOnByQuizSetId(quizSetIdByRoomId.values)
         val participantIdsByRoomId = findParticipantIdsByRoomId(reviewableRooms)
+        val leaverIdByRoomId = findPersonalRoomLeaverIdByRoomId(reviewableRooms)
 
         return reviewableRooms.mapNotNull { room ->
             toEndedChatRoom(
@@ -64,6 +70,7 @@ class EndedChatRoomLoader(
                 weekStartedOnByQuizSetId = weekStartedOnByQuizSetId,
                 participantIds = participantIdsByRoomId[room.id].orEmpty(),
                 reviewAvailableAt = reviewAvailableAtOf(room),
+                leaverId = leaverIdByRoomId[room.id],
             )
         }
     }
@@ -104,6 +111,21 @@ class EndedChatRoomLoader(
             .groupBy({ it.roomId }, { it.memberId })
 
     /**
+     * 사용자가 끝낸 1:1 방마다 나간 사람. 1:1 방의 SYSTEM 메시지는 나갈 때 한 번 남는 것뿐이라 내용(암호문)은 보지 않는다.
+     * 기록이 없는 방은 map 에 담기지 않는다.
+     */
+    private fun findPersonalRoomLeaverIdByRoomId(rooms: List<ChatRoom>): Map<Long, Long> {
+        val leftRoomIds = rooms
+            .filter { it.sourceType == ChatRoomType.PERSONAL && it.endReason == ChatEndReason.USER_ENDED }
+            .map { it.id }
+        if (leftRoomIds.isEmpty()) return emptyMap()
+
+        return chatMessageRepository.findByRoomIdInAndMessageTypeOrderByIdAsc(leftRoomIds, ChatMessageType.SYSTEM)
+            .mapNotNull { message -> message.senderId?.let { message.roomId to it } }
+            .toMap()
+    }
+
+    /**
      * 조립에 필요한 값이 하나라도 없으면 그 방은 건너뛴다.
      *
      * 원본이 사라졌거나(탈퇴 hard delete 등) 종료 시각이 없는 방이 그렇다. 여기서 터뜨리면
@@ -115,6 +137,7 @@ class EndedChatRoomLoader(
         weekStartedOnByQuizSetId: Map<Long, LocalDate>,
         participantIds: List<Long>,
         reviewAvailableAt: LocalDateTime?,
+        leaverId: Long?,
     ): EndedChatRoom? {
         val weekStartedOn = quizSetId?.let { weekStartedOnByQuizSetId[it] }
 
@@ -135,6 +158,8 @@ class EndedChatRoomLoader(
             weekStartedOn = weekStartedOn,
             participantIds = participantIds,
             reviewAvailableAt = reviewAvailableAt,
+            endReason = room.endReason,
+            leaverId = leaverId,
         )
     }
 

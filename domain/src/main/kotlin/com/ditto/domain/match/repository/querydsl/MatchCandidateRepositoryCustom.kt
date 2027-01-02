@@ -44,4 +44,7 @@ interface MatchCandidateRepositoryCustom {
 
     /** 그 주 1:1 성사(ACCEPTED) 쌍마다 후보 점수. 후보를 다시 만들어 후보 행이 없는 쌍은 null 이다. */
     fun findAcceptedPairScoresInWeek(weekStartedOn: LocalDate): List<Double?>
+
+    /** 그 주 활성 셋의 시크릿 라운드 후보마다 그 쌍의 신청 결과. 신청이 없는 후보도 나온다. */
+    fun findSecretCandidateOutcomesInWeek(weekStartedOn: LocalDate): List<SecretCandidateOutcome>
 }

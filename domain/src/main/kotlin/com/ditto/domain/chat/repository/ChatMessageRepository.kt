@@ -1,6 +1,7 @@
 package com.ditto.domain.chat.repository
 
 import com.ditto.domain.chat.entity.ChatMessage
+import com.ditto.domain.chat.entity.ChatMessageType
 import com.ditto.domain.chat.repository.querydsl.ChatMessageRepositoryCustom
 import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.data.jpa.repository.Query
@@ -16,6 +17,12 @@ interface ChatMessageRepository : JpaRepository<ChatMessage, Long>, ChatMessageR
     fun findLastMessageTimes(@Param("roomIds") roomIds: Collection<Long>): List<RoomLastMessageTime>
 
     fun findByRoomIdIn(roomIds: Collection<Long>): List<ChatMessage>
+
+    /** 방마다 누가 나갔는지 등 사건 기록만 읽을 때 쓴다. 대화 내용은 읽지 않는다. */
+    fun findByRoomIdInAndMessageTypeOrderByIdAsc(
+        roomIds: Collection<Long>,
+        messageType: ChatMessageType,
+    ): List<ChatMessage>
 
     /** 방의 가장 최근 메시지 (목록 미리보기용) */
     fun findFirstByRoomIdOrderByIdDesc(roomId: Long): ChatMessage?

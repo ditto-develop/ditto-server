@@ -42,7 +42,9 @@ import com.ditto.domain.quiz.repository.QuizRepository
 import com.ditto.domain.quiz.repository.QuizSetRepository
 import com.ditto.domain.review.MemberReviewFixture
 import com.ditto.domain.review.ReviewAnswerFixture
+import com.ditto.domain.review.entity.ChatEndType
 import com.ditto.domain.review.entity.MeetingStatus
+import com.ditto.domain.review.entity.MemberReview
 import com.ditto.domain.review.entity.ReviewAnswerContent
 import com.ditto.domain.review.repository.MemberReviewRepository
 import com.ditto.domain.review.repository.ReviewAnswerRepository
@@ -236,7 +238,9 @@ class AdminStatsWebTest(
                                 """"groupScores":[{"isActive":false,"score":80.0}],""" +
                                 """"activeGroupMemberCounts":[],""" +
                                 """"unmatchedRoundWeeks":[],"membersUnmatchedInEveryRound":[],""" +
-                                """"secretMatching":{"lateCompleterCount":0,"candidateOwnerCounts":[],"acceptedPairCount":0}}""",
+                                """"secretMatching":{"lateCompleterCount":0,"candidateOwnerCounts":[],"acceptedPairCount":0,""" +
+                                """"roomEndedMemberFunnel":{"endedMemberCount":0,"candidateMemberCount":0,""" +
+                                """"actedMemberCount":0,"rematchedMemberCount":0}}}""",
                         ),
                     ),
                 )
@@ -290,7 +294,40 @@ class AdminStatsWebTest(
                                 """[{"matchType":"PERSONAL","status":"COMPLETED","count":1}],"reviewAnswerCounts":""" +
                                 """[{"matchType":"PERSONAL","meetingStatus":"MET","rating":5,"count":1}],""" +
                                 """"mutualRatingCounts":[],""" +
-                                """"ratingsWithMatchScore":[{"matchType":"PERSONAL","rating":5,"score":null}]}""",
+                                """"ratingsWithMatchScore":[{"matchType":"PERSONAL","rating":5,"score":null}],""" +
+                                """"chatEndReviewCounts":[],"expiredRoomIntentCounts":[]}""",
+                        ),
+                    ),
+                )
+        }
+
+        "종료 유형별 문항의 집계를 페이지 JSON 에 넣는다" {
+            val member = memberRepository.save(MemberFixture.create(status = MemberStatus.ACTIVE))
+            val version = MemberReview.CHAT_END_QUESTION_VERSION
+            val memberReview = memberReviewRepository.save(
+                MemberReviewFixture.create(
+                    authorMemberId = member.id,
+                    endType = ChatEndType.EXPIRED,
+                    questionVersion = version,
+                ),
+            )
+            reviewAnswerRepository.save(
+                ReviewAnswerFixture.pending(memberReviewId = memberReview.id).apply {
+                    answer(
+                        ReviewAnswerContent.of(MeetingStatus.CHAT_ONLY, 5, null, version, wantsToContinue = true),
+                        ANSWERED_AT,
+                    )
+                },
+            )
+
+            mockMvc.perform(get("/admin/stats").param("week", "2026-04-08").with(authentication(admin)))
+                .andExpect(status().isOk)
+                .andExpect(
+                    content().string(
+                        pageJsonContaining(
+                            """"chatEndReviewCounts":""" +
+                                """[{"endType":"EXPIRED","isAnswered":true,"exitReason":null,"count":1}],""" +
+                                """"expiredRoomIntentCounts":[{"answeredCount":1,"wantsCount":1,"count":1}]}""",
                         ),
                     ),
                 )

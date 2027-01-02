@@ -1,5 +1,8 @@
 package com.ditto.domain.match.repository.querydsl
 
+import com.ditto.domain.chat.entity.ChatEndReason
+import com.ditto.domain.chat.entity.ChatRoomType
+import com.ditto.domain.chat.entity.QChatRoom.chatRoom
 import com.ditto.domain.match.entity.PersonalMatch
 import com.ditto.domain.match.entity.PersonalMatchStatus
 import com.ditto.domain.match.entity.QPersonalMatch.personalMatch
@@ -139,6 +142,31 @@ class PersonalMatchRepositoryImpl(
                 isSecretRoundPersonalMatch(),
             )
             .fetchOne() ?: 0L
+
+    override fun findMembersOfUserEndedRoomsInWeek(
+        weekStartedOn: LocalDate,
+        filter: MemberFilter,
+    ): List<UserEndedRoomMember> =
+        queryFactory
+            .select(member.id, personalMatch.quizSetId, chatRoom.endedAt)
+            .from(chatRoom)
+            .join(personalMatch).on(personalMatch.id.eq(chatRoom.sourceId))
+            .join(quizSet).on(quizSet.id.eq(personalMatch.quizSetId), quizSet.isActive.isTrue)
+            .join(member).on(member.id.`in`(personalMatch.memberId1, personalMatch.memberId2))
+            .where(
+                chatRoom.sourceType.eq(ChatRoomType.PERSONAL),
+                chatRoom.endReason.eq(ChatEndReason.USER_ENDED),
+                quizSet.weekStartedOn.eq(weekStartedOn),
+                member.matchesFilter(filter),
+            )
+            .fetch()
+            .map { row ->
+                UserEndedRoomMember(
+                    memberId = row.get(member.id) ?: throw IllegalStateException("회원 id 가 비었다"),
+                    quizSetId = row.get(personalMatch.quizSetId) ?: throw IllegalStateException("quizSetId 가 비었다"),
+                    endedAt = row.get(chatRoom.endedAt) ?: throw IllegalStateException("끝난 방인데 endedAt 이 비었다"),
+                )
+            }
 
     // 받는 사람 컬럼이 없어 두 회원 중 신청자가 아닌 쪽으로 잇는다. 양쪽을 따로 세면 한 사람이 두 번 세진다.
     private fun receiverJoinCondition(): BooleanExpression =

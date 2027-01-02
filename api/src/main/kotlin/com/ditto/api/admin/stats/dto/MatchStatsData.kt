@@ -1,5 +1,6 @@
 package com.ditto.api.admin.stats.dto
 
+import com.ditto.api.admin.stats.RoomEndedMemberFunnel
 import com.ditto.domain.match.repository.querydsl.ActiveGroupMemberCount
 import com.ditto.domain.match.repository.querydsl.GroupMatchMemberCount
 import com.ditto.domain.match.repository.querydsl.GroupMatchScore
@@ -33,4 +34,5 @@ data class SecretMatchingStats(
     val lateCompleterCount: Long,
     val candidateOwnerCounts: List<SecretCandidateOwnerCount>,
     val acceptedPairCount: Long,
+    val roomEndedMemberFunnel: RoomEndedMemberFunnel,
 )

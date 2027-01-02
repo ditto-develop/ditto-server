@@ -7,6 +7,7 @@
 
 - `MemberReview`(진행 단위 — 한 회원 × 한 채팅 종료 건), `ReviewAnswer`(그 안의 평가 대상 한 명에 대한 응답).
 - `ReviewProgressStatus`(진행 상태 — `NOT_STARTED`/`IN_PROGRESS`/`COMPLETED`), `MeetingStatus`(평가 1번 문항 "많이 친해졌나요?"의 답 enum. 이름은 오프라인 만남 문항 시절 그대로이고, API 필드 `meetingStatus`·DB 컬럼 `meeting_status`와 맞춰 바꾸지 않는다. `Gender`처럼 enum 이름을 그대로 주고받는다).
+- `ChatEndType`(1:1 방이 끝난 방식. 평가를 쓰는 사람 기준이라 `ChatEndReason`과 다르다), `ExitReason`(직접 나간 사람이 고르는 이유. 그 사람에게는 `MeetingStatus` 대신 묻는다).
 - `EndedChatRoom`(채팅 종료 트랙이 넘기는 입력 계약 — `api/review/dto/`).
 - `EndedChatReviewOpener`(끝난 채팅으로 평가를 여는 어댑터 — `api/review/service/`).
 - `RematchPairCreator`(그룹 종료 시 참여자 쌍을 만드는 협력자 — 같은 패키지).
@@ -28,7 +29,7 @@
 - 참여자가 2명 미만이면 평가를 열 수 없다 (`INVALID_REVIEW_TARGET`) — 자기 자신이 빠지므로 대상이 0명이 된다.
 - 응답 여부는 `answered_at` 하나로 표현한다(`NULL`이면 미응답). 대상별 제출이 최종 확정이라 상태가 둘뿐이고, 별도 상태 컬럼을 두면 같은 사실이 두 곳에 저장돼 어긋난다.
 - 대상별 제출은 **최종**이다 — 이미 확정한 대상에 다른 내용으로 답하면 `REVIEW_ANSWER_NOT_MODIFIABLE`로 거부한다(수정 시도와 "이미 답한 상태"를 코드로 구분한다). 수정·임시 저장 단계는 없다.
-- **같은 내용의 재전송은 성공으로 되돌려준다**(멱등) — 네트워크 재시도로 사용자가 막히지 않게 한다. 비교 단위는 `ReviewAnswerContent`(만남 상태·별점·정규화된 코멘트)이며, **그룹 평가는 재매칭 의사까지 함께 비교한다** — 의사만 바꾼 재제출이 조용히 성공하면 사용자가 거절했다고 믿는 상대와 성사될 수 있다.
+- **같은 내용의 재전송은 성공으로 되돌려준다**(멱등) — 네트워크 재시도로 사용자가 막히지 않게 한다. 비교 단위는 `ReviewAnswerContent`(1번 문항 답·지속 의향·별점·정규화된 코멘트·문항 버전)이며, **그룹 평가는 재매칭 의사까지 함께 비교한다** — 의사만 바꾼 재제출이 조용히 성공하면 사용자가 거절했다고 믿는 상대와 성사될 수 있다.
 - 값 검증(별점 범위·코멘트 길이)은 재제출 분기보다 **먼저** 끝낸다 — 최초 제출과 재제출이 같은 오류로 답해야 한다.
 - 이미 성사된 뒤의 재전송은 성사 결과를 **다시** 돌려준다 — 성사 응답이 유실됐을 수 있고, 성사는 양쪽이 모두 선택했다는 뜻이라 상대의 선택이 새로 드러나지 않는다.
 - 제출은 평가 행을 잠근 뒤 진행한다 — 같은 평가에 겹친 제출(더블 탭·클라이언트 재시도·API 직접 호출)을 직렬화해 진행률·완료 전이가 유실되지 않게 한다. 겹친 요청은 서로의 커밋 전 상태를 보므로 멱등 판정만으로는 막히지 않고, 잠금이 순서를 만들어야 뒤 요청이 최신 상태를 보고 멱등 경로로 빠진다. 그룹 평가는 재매칭 행까지 잠그며 순서는 **평가 → 재매칭**으로 고정한다([ADR 0011](../adr/0011-rematch-pessimistic-lock.md)).
@@ -46,6 +47,22 @@
 - "미완료"는 `COMPLETED가 아님`이며, 이 판정은 조회 쿼리(`findPendingByAuthorOldestFirst`·리마인드용 `findPendingAvailableBetween`)에만 둔다 — 서비스나 호출부에서 상태를 나열하지 않는다.
 - **평가에는 마감이 없다.** 월요일의 평가 리마인드(`REVIEW_REMINDER`, [notification](notification.md))는 최근 7일 안에 열린 미완료 평가에 한 번 독촉할 뿐이고 제출은 계속 열려 있다.
 - 오프라인 만남을 유도하지 않기로 해서(#413) 평가 화면은 `MET`·`CONTACT_EXCHANGED`·`CHAT_ONLY`·`NO_REPLY`만 보낸다. `APPOINTMENT_MADE`·`NO_SHOW`는 쌓인 응답이 있어 enum에 남기고, 서버도 계속 받는다. `NO_SHOW`는 노쇼 신호일 뿐이고 이 값 하나로 제재하지 않는다. 운영자가 확정한 사건만 누적 대상이다. `NO_REPLY`는 노쇼가 아니라 `noShowCount`에 넣지 않으므로, 새 평가 화면에서는 `noShowCount`가 늘지 않는다. 그래서 FE는 프로필 노쇼 표시를 숨긴다(ditto-fe#52). 어드민 통계·QA 화면에는 옛 두 값이 "(옛 문항)"으로 보인다.
+
+## 1:1 종료 유형별 문항 ([ADR 0070](../adr/0070-chat-end-review-questions.md))
+
+기능 플래그 `CHAT_END_REVIEW`를 켠 뒤에 열린 1:1 평가는 문항 버전 2다. 켜기 전에 열린 평가와 그룹 평가는 기존 문항이다.
+
+| `endType` | 1번 문항 | 추가 문항 |
+|---|---|---|
+| `SELF_LEFT` | 나간 이유(`exitReason`) | 없음 |
+| `EXPIRED` | 만남 상태 | 답이 `CHAT_ONLY`면 지속 의향(`wantsToContinue`) |
+| `PARTNER_LEFT`, `UNKNOWN` | 만남 상태 | 없음 |
+
+- 버전과 종료 유형은 평가를 열 때 정하고 바꾸지 않는다. 종료 유형은 플래그가 꺼져 있어도 1:1 평가마다 남는다.
+- 나간 사람은 방의 SYSTEM 메시지 보낸 사람으로 안다. 1:1 방의 SYSTEM 메시지는 나갈 때 한 번 남는 것뿐이다. **1:1 방에 다른 SYSTEM 메시지를 추가하면 `EndedChatRoomLoader.findPersonalRoomLeaverIdByRoomId`도 함께 고쳐야 한다.**
+- 버전 없이 온 답은 옛 앱이 기존 문항으로 낸 것이라 어느 평가든 받는다. 실험 통계에서는 답하지 않은 것으로 센다.
+- `wantsToContinue`는 `false`도 답이다. 상대가 어떻게 답했는지는 어떤 API로도 나가지 않는다.
+- 확정된 답이라도 `meeting_status`가 비어 있을 수 있다. 답했는지는 `answered_at`으로만 판정한다.
 
 ## 채팅 종료 연동
 
@@ -77,5 +94,5 @@ NOT_STARTED → IN_PROGRESS → COMPLETED   (대상 응답이 확정될 때마�
 - 엔티티: `domain/src/main/kotlin/com/ditto/domain/review/entity/`
 - 리포지토리: `domain/src/main/kotlin/com/ditto/domain/review/repository/`
 - API·서비스: `api/src/main/kotlin/com/ditto/api/review/` (종료 연동은 `service/EndedChatReviewOpener`, 입력 조립은 `service/EndedChatRoomLoader`)
-- 마이그레이션: `domain/db/V20260726221757_리뷰 테이블 추가.sql`
+- 마이그레이션: `domain/db/V20260726221757_리뷰 테이블 추가.sql`, `domain/db/V20270102161138_1대1 종료 평가 문항 컬럼 추가.sql`
 - 설계 배경: [ADR 0011](../adr/0011-review-progress-and-answer-split.md)

@@ -54,7 +54,7 @@ class AdminQaReviewController(
     private fun submitPendingTargets(review: QaReview, rematchChoice: QaBulkRematchChoice): List<String> =
         review.pendingTargets.mapIndexed { submittedCount, target ->
             val request = QaBulkReviewAnswer.request(
-                canRematch = review.canRematch,
+                review = review,
                 wantsRematch = rematchChoice.wantsToward(target.isDummy),
             )
             runRejectable { submitAnswerAsDummy(review.author.id, review.reviewId, target.member.id, request) }

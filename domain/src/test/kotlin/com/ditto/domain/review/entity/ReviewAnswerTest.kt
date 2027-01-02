@@ -43,6 +43,22 @@ class ReviewAnswerTest(
             found.isAnswered shouldBe true
         }
 
+        "종료 유형별 문항의 답이 버전과 함께 저장되고 같은 내용으로 다시 읽힌다" {
+            val version = MemberReview.CHAT_END_QUESTION_VERSION
+            val contents = listOf(
+                ReviewAnswerContent.of(null, 2, null, version, exitReason = ExitReason.NOT_COMPATIBLE),
+                ReviewAnswerContent.of(MeetingStatus.CHAT_ONLY, 4, "좋았어요", version, wantsToContinue = false),
+            )
+
+            contents.forEachIndexed { index, content ->
+                val answer = ReviewAnswerFixture.pending(memberReviewId = 100L + index)
+                answer.answer(content, answeredAt)
+                val saved = reviewAnswerRepository.save(answer)
+
+                reviewAnswerRepository.findById(saved.id).get().content() shouldBe content
+            }
+        }
+
         "검증에 실패하면 어떤 필드도 바뀌지 않는다" {
             val answer = ReviewAnswerFixture.pending()
 

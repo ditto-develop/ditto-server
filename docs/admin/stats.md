@@ -99,6 +99,7 @@
 | 1:1 후보 노출 쏠림 | 1:1 후보를 받은 회원마다 받은 후보 수(`match_candidate`의 `owner_member_id`별 행 수)를 1~5명·6~10명·11명 이상으로 묶고, 6명 이상 받은 회원 수와 비율. 회원마다 5명을 고르고 한쪽만 골라도 남기는 규칙(ADR 0040)이라 6명 이상은 여러 사람이 고른 회원이다. 회원 조건은 받은 회원에게 걸고, 받은 후보에는 관리자도 들어간다 |
 | 연속 미매칭 회원 | 고른 주까지 최근 2회차를 모두 완주했는데 어느 회차에서도 성사되지 못한 회원(정지·탈퇴 제외, `ACTIVE`)의 닉네임·id. 성사는 그 회차(주) 활성 셋의 성사다. 시크릿 매칭 성사도 성사로 보고, 그룹은 미성사였어도 같은 주 1:1 로 성사됐으면 빠진다. 앞 회차가 없으면 비운다. 매칭 배치(목요일 00:01) 전에는 이번 회차 성사가 없어 지난 회차 미매칭 완주자가 모두 잡히므로 목록 대신 안내만 보인다. 그룹은 금요일 00:00 마감까지 성사가 늘 수 있다. 매칭 유형을 고르면 그 유형 셋의 완주만 본다. 회차는 유형과 상관없이 활성 셋이 있는 주라, 그 유형 셋이 없는 회차가 끼면 목록이 빈다 |
 | 시크릿 매칭 | 그 회차 응답 마감 뒤에 1:1 을 완주한 회원 수, 1차(금)·2차(토) 라운드마다 후보를 받은 회원 수, 시크릿 후보 쌍에서 성사된 쌍 수. 늦은 완주는 1:1 셋만 센다. 후보 받음에는 라운드에서 늦은 완주자와 짝지어진 정시 완주자도 들어가 늦은 완주보다 많을 수 있다. 회원 수에는 회원 조건을 걸고 성사 쌍은 쌍 단위라 걸지 않는다. 그룹만 고르면 숨긴다. 위 지표에는 들어가지 않는다 |
+| 대화가 중간에 끝난 회원 | 시크릿 매칭 카드의 둘째 줄. 그 회차 1:1 방이 사용자 종료(`USER_ENDED`)로 끝난 회원(나간 사람과 남은 사람 모두) 중 토 20:00 전에 끝난 사람. 이어서 방이 끝난 뒤 라운드에서 새 후보를 받은 회원, 새 후보에게 신청했거나 받은 신청을 수락한 회원, 새 후보와 성사된 회원을 센다. 괄호는 앞 단계 대비다. 한 주에 방이 두 번 끝난 회원은 처음 끝난 때부터 한 번만 센다. 라운드 참여는 자동이라 단계에 넣지 않는다. 회원 조건을 건다 |
 | 미매칭 | 완주 − 성사. 그룹을 수락했거나 마감에 자동 참여했지만 3명이 안 모인 회원도 미매칭이다. 정시 완주자가 시크릿 매칭으로 성사돼도 여기서는 미매칭이다. 성별 구성도 같은 뺄셈을 성별마다 한다 |
 | 1:1 후보 점수 | 그 회차 후보 쌍의 `match_candidate.score`(0~100). 쌍은 두 방향 행으로 저장되어 `owner_member_id < other_member_id` 쪽만 센다. 평균·중앙값과 10점 구간, 옆에 성사(ACCEPTED) 쌍의 평균. 후보를 다시 만들면 이미 성사된 회원은 새 후보에서 빠져 그 쌍의 후보 행이 없어서, "점수 없는 성사 N쌍"으로 따로 보인다 |
 | 그룹 후보 점수 | 그 회차 후보 그룹의 `group_match.score`. 평균·중앙값과 10점 구간, 옆에 성사(`is_active`) 그룹의 평균 |
@@ -140,7 +141,10 @@
 |---|---|
 | 평가지 | 그 회차(`member_review.week_started_on`) 매칭에서 열린 평가. 한 사람 × 한 채팅방이 한 건 |
 | 제출률 | 완료(`COMPLETED`) ÷ 평가지. 대상 일부만 답한 진행 중(`IN_PROGRESS`)은 제출로 치지 않고 따로 보여 준다 |
-| 만남 상태·별점 | 응답(확정된 답, `review_answer.answered_at` 있음). 그룹은 대상마다 한 건이라 평가지보다 많다 |
+| 만남 상태·별점 | 응답(확정된 답, `review_answer.answered_at` 있음). 그룹은 대상마다 한 건이라 평가지보다 많다. 나간 이유로 답한 1:1 평가는 만남 상태가 없어 만남 상태에서만 빠지고 별점에는 들어간다 |
+| 1:1 종료 유형별 응답 | 문항 버전 2로 열린 1:1 평가지(`member_review.question_version = 2`)를 종료 유형으로 나눈 수와, 그 문항으로 답한 수(`review_answer.question_version = 2`). 옛 앱이 기존 문항으로 낸 답은 응답에서 뺀다. 플래그를 켠 회차에만 보인다 |
+| 직접 나간 이유 | 이유별 응답 ÷ 전체 이유 응답. 직접 나간 사람의 응답률은 종료 유형별 응답 표의 "직접 나감" 줄이다 |
+| 시간 만료 방의 지속 의향 | 종료 유형이 `EXPIRED`인 방 수, 두 사람 모두 지속 의향에 답한 방, 두 사람 모두 이어가고 싶다고 한 방. 둘 다 이어가고 싶음의 비율은 둘 다 답한 방 대비다. 채팅만 했다고 답한 사람에게만 물어서 한쪽이라도 다른 답이면 "둘 다 답함"에 들지 않는다 |
 | 상호 긍정 | 같은 방에서 서로를 평가한(둘 다 확정한) 두 사람을 한 쌍으로 세고, 둘 다 별점 4점 이상인 쌍의 비율. 쌍은 작성자 id 가 작은 쪽에서 한 번 센다. 1:1 은 방당 한 쌍, 그룹은 방 안 두 사람 쌍 전부 |
 | 매칭 점수별 긍정 비율 | 확정된 답마다 그 매칭의 점수를 10점 구간으로 묶어 평가 수와 긍정(4점 이상) 비율. 1:1 은 작성자 → 대상 후보 점수(`match_candidate`), 그룹은 그룹 점수(`group_match.score`). 후보를 다시 만들어 후보 행이 없으면 "점수 없음" 칸 |
 
@@ -421,6 +425,28 @@ JOIN quiz_set qs ON qs.id = pm.quiz_set_id AND qs.is_active AND qs.week_started_
 WHERE pm.status = 'ACCEPTED' AND EXISTS (SELECT 1 FROM match_candidate sc WHERE sc.quiz_set_id = pm.quiz_set_id
     AND sc.owner_member_id = pm.member_id_1 AND sc.other_member_id = pm.member_id_2 AND sc.candidate_origin <> 'REGULAR');
 
+-- 대화가 중간에 끝난 회원 · 새 후보 받음 · 신청·수락 · 다시 성사 (라운드 시각은 1차 금 20:00, 2차 토 20:00)
+SELECT COUNT(DISTINCT e.member_id) AS ended_members,
+    COUNT(DISTINCT CASE WHEN c.id IS NOT NULL THEN e.member_id END) AS candidate_members,
+    COUNT(DISTINCT CASE WHEN c.id IS NOT NULL AND (pm.requester_id = e.member_id OR pm.status = 'ACCEPTED')
+        THEN e.member_id END) AS acted_members,
+    COUNT(DISTINCT CASE WHEN c.id IS NOT NULL AND pm.status = 'ACCEPTED' THEN e.member_id END) AS rematched_members
+FROM (SELECT m.id AS member_id, mm.quiz_set_id, MIN(r.ended_at) AS ended_at
+      FROM chat_room r
+      JOIN personal_match mm ON mm.id = r.source_id
+      JOIN quiz_set qs ON qs.id = mm.quiz_set_id AND qs.is_active AND qs.week_started_on = :monday
+      JOIN member m ON m.id IN (mm.member_id_1, mm.member_id_2) AND m.role = 'USER'
+      WHERE r.source_type = 'PERSONAL' AND r.end_reason = 'USER_ENDED'
+      GROUP BY m.id, mm.quiz_set_id
+      HAVING MIN(r.ended_at) < TIMESTAMPADD(HOUR, 20, TIMESTAMPADD(DAY, 5, :monday))) e
+LEFT JOIN match_candidate c ON c.quiz_set_id = e.quiz_set_id AND c.owner_member_id = e.member_id
+    AND e.ended_at < CASE c.candidate_origin
+        WHEN 'SECRET_FIRST' THEN TIMESTAMPADD(HOUR, 20, TIMESTAMPADD(DAY, 4, :monday))
+        WHEN 'SECRET_SECOND' THEN TIMESTAMPADD(HOUR, 20, TIMESTAMPADD(DAY, 5, :monday)) END
+LEFT JOIN personal_match pm ON pm.quiz_set_id = c.quiz_set_id
+    AND pm.member_id_1 = LEAST(c.owner_member_id, c.other_member_id)
+    AND pm.member_id_2 = GREATEST(c.owner_member_id, c.other_member_id);
+
 -- 그룹 후보 = 전부, 성사 = is_active 이고 ACCEPTED
 SELECT gm.is_active, gmm.status, m.gender, COUNT(*) FROM group_match_member gmm
 JOIN group_match gm ON gm.id = gmm.room_id
@@ -504,6 +530,23 @@ JOIN member_review r ON r.id = a.member_review_id
 JOIN member m ON m.id = r.author_member_id AND m.role = 'USER'
 WHERE r.week_started_on = :monday AND a.answered_at IS NOT NULL
 GROUP BY a.meeting_status, a.rating;
+
+-- 1:1 종료 유형별 응답과 나간 이유 (문항 버전 2)
+SELECT r.end_type, COALESCE(a.question_version = 2, FALSE) AS is_answered, a.exit_reason, COUNT(*) FROM member_review r
+JOIN review_answer a ON a.member_review_id = r.id
+JOIN member m ON m.id = r.author_member_id AND m.role = 'USER'
+WHERE r.week_started_on = :monday AND r.question_version = 2
+GROUP BY r.end_type, is_answered, a.exit_reason;
+
+-- 시간 만료 방의 지속 의향 (방마다 답한 사람 수와 이어가고 싶은 사람 수. 2·2 가 둘 다 이어가고 싶은 방)
+SELECT t.answered_count, t.wants_count, COUNT(*) AS room_count
+FROM (SELECT r.chat_room_id, COUNT(a.wants_to_continue) AS answered_count,
+          COALESCE(SUM(a.wants_to_continue), 0) AS wants_count
+      FROM member_review r
+      JOIN review_answer a ON a.member_review_id = r.id
+      WHERE r.week_started_on = :monday AND r.question_version = 2 AND r.end_type = 'EXPIRED'
+      GROUP BY r.chat_room_id) t
+GROUP BY t.answered_count, t.wants_count;
 
 -- 상호 긍정 (서로 확정한 쌍과 둘 다 4점 이상인 쌍. 작성자 id 가 작은 쪽에서 한 번)
 SELECT r.match_type, COUNT(*) AS pair_count, SUM(a.rating >= 4 AND ca.rating >= 4) AS both_positive

@@ -641,6 +641,54 @@ describe('meetingStatusCounts', () => {
     });
 });
 
+describe('meetingStatusAnswerCount', () => {
+    test('나간 이유로 답해 만남 상태가 없는 응답은 뺀다', () => {
+        const counts = [...REVIEW_ANSWER_COUNTS, { matchType: 'PERSONAL', meetingStatus: null, rating: 2, count: 5 }];
+
+        assert.equal(StatsCalc.meetingStatusAnswerCount(counts), 7);
+    });
+});
+
+const CHAT_END_REVIEW_COUNTS = [
+    { endType: 'SELF_LEFT', isAnswered: true, exitReason: 'NO_REPLY', count: 3 },
+    { endType: 'SELF_LEFT', isAnswered: true, exitReason: 'OTHER', count: 1 },
+    { endType: 'SELF_LEFT', isAnswered: false, exitReason: null, count: 4 },
+    { endType: 'EXPIRED', isAnswered: true, exitReason: null, count: 2 },
+];
+
+describe('chatEndReviewRows', () => {
+    test('종료 유형마다 평가지와 답한 수를 내고 없는 유형도 0으로 나온다', () => {
+        const labels = { EXPIRED: '시간 만료', SELF_LEFT: '직접 나감', PARTNER_LEFT: '상대가 나감' };
+
+        assert.deepEqual(StatsCalc.chatEndReviewRows(CHAT_END_REVIEW_COUNTS, labels), [
+            { label: '시간 만료', memberReviewCount: 2, answeredCount: 2 },
+            { label: '직접 나감', memberReviewCount: 8, answeredCount: 4 },
+            { label: '상대가 나감', memberReviewCount: 0, answeredCount: 0 },
+        ]);
+    });
+});
+
+describe('exitReasonCounts', () => {
+    test('이유를 라벨 순서대로 세고 답하지 않은 평가는 넣지 않는다', () => {
+        const labels = { NO_REPLY: '답장 없음', NO_TOPIC: '소재 부족', OTHER: '기타' };
+
+        assert.deepEqual(StatsCalc.exitReasonCounts(CHAT_END_REVIEW_COUNTS, labels).map((row) => row.count), [3, 0, 1]);
+    });
+});
+
+describe('expiredRoomIntents', () => {
+    test('둘 다 답한 방과 둘 다 이어가고 싶은 방을 나눠 세고, 한쪽만 답한 방은 전체에만 넣는다', () => {
+        const counts = [
+            { answeredCount: 2, wantsCount: 2, count: 3 },
+            { answeredCount: 2, wantsCount: 1, count: 2 },
+            { answeredCount: 1, wantsCount: 1, count: 4 },
+            { answeredCount: 0, wantsCount: 0, count: 1 },
+        ];
+
+        assert.deepEqual(StatsCalc.expiredRoomIntents(counts), { roomCount: 10, bothAnsweredCount: 5, bothWantCount: 3 });
+    });
+});
+
 describe('ratingCounts', () => {
     test('별점은 ratingScores 순서대로 0이어도 나온다', () => {
         assert.deepEqual(StatsCalc.ratingCounts(REVIEW_ANSWER_COUNTS, [5, 4, 3, 2, 1]), [

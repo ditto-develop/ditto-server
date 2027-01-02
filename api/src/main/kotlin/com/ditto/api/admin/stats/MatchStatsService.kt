@@ -64,6 +64,11 @@ class MatchStatsService(
                 candidateOwnerCounts =
                     matchCandidateRepository.countSecretCandidateOwnersInWeek(week.startedOn, memberFilter),
                 acceptedPairCount = personalMatchRepository.countSecretRoundAcceptedPairsInWeek(week.startedOn),
+                roomEndedMemberFunnel = RoomEndedMemberFunnel.of(
+                    roomMembers = personalMatchRepository.findMembersOfUserEndedRoomsInWeek(week.startedOn, memberFilter),
+                    secretOutcomes = matchCandidateRepository.findSecretCandidateOutcomesInWeek(week.startedOn),
+                    week = week,
+                ),
             ),
         )
     }

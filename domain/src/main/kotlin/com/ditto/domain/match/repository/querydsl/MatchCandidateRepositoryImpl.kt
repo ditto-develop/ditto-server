@@ -64,6 +64,45 @@ class MatchCandidateRepositoryImpl(
             .map { row -> MatchCandidateCount(gender = row.get(member.gender), count = row.get(countExpression) ?: 0L) }
     }
 
+    override fun findSecretCandidateOutcomesInWeek(weekStartedOn: LocalDate): List<SecretCandidateOutcome> =
+        queryFactory
+            .select(
+                matchCandidate.ownerMemberId,
+                matchCandidate.quizSetId,
+                matchCandidate.candidateOrigin,
+                personalMatch.requesterId,
+                personalMatch.status,
+            )
+            .from(matchCandidate)
+            .join(quizSet).on(quizSet.id.eq(matchCandidate.quizSetId), quizSet.isActive.isTrue)
+            // 신청은 작은 회원 id 가 먼저 오게 저장된다. 후보는 양방향이라 두 순서를 다 본다.
+            .leftJoin(personalMatch).on(
+                personalMatch.quizSetId.eq(matchCandidate.quizSetId),
+                Expressions.anyOf(
+                    personalMatch.memberId1.eq(matchCandidate.ownerMemberId)
+                        .and(personalMatch.memberId2.eq(matchCandidate.otherMemberId)),
+                    personalMatch.memberId1.eq(matchCandidate.otherMemberId)
+                        .and(personalMatch.memberId2.eq(matchCandidate.ownerMemberId)),
+                ),
+            )
+            .where(
+                quizSet.weekStartedOn.eq(weekStartedOn),
+                matchCandidate.candidateOrigin.ne(CandidateOrigin.REGULAR),
+            )
+            .fetch()
+            .map { row ->
+                SecretCandidateOutcome(
+                    ownerMemberId = row.get(matchCandidate.ownerMemberId)
+                        ?: throw IllegalStateException("후보 행의 ownerMemberId 가 비었다"),
+                    quizSetId = row.get(matchCandidate.quizSetId)
+                        ?: throw IllegalStateException("후보 행의 quizSetId 가 비었다"),
+                    candidateOrigin = row.get(matchCandidate.candidateOrigin)
+                        ?: throw IllegalStateException("후보 행의 candidateOrigin 이 비었다"),
+                    requesterId = row.get(personalMatch.requesterId),
+                    status = row.get(personalMatch.status),
+                )
+            }
+
     override fun countSecretCandidateOwnersInWeek(
         weekStartedOn: LocalDate,
         filter: MemberFilter,

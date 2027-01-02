@@ -7,6 +7,7 @@ import com.ditto.api.chat.quiz.QuizHintService
 import com.ditto.api.chat.websocket.ChatStompController
 import com.ditto.common.exception.ErrorCode
 import com.ditto.common.exception.WarnException
+import com.ditto.domain.review.entity.ExitReason
 import com.ditto.domain.review.entity.MeetingStatus
 import io.github.oshai.kotlinlogging.KotlinLogging
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken
@@ -46,6 +47,7 @@ class AdminQaRoomController(
         model.addAttribute("room", room)
         model.addAttribute("reviews", qaRoomReviews.findDummyReviews(roomId))
         model.addAttribute("meetingStatuses", MeetingStatus.entries)
+        model.addAttribute("exitReasons", ExitReason.entries)
         model.addAttribute("bulkReviewDescription", QaBulkReviewAnswer.description)
         model.addAttribute("bulkRematchChoices", QaBulkRematchChoice.entries)
         model.addAttribute("timelineSize", AdminQaRoomService.TIMELINE_SIZE)

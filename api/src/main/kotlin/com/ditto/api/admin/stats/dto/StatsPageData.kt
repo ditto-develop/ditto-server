@@ -9,6 +9,8 @@ import com.ditto.domain.memberreport.entity.MemberReportReason
 import com.ditto.domain.memberreport.entity.MemberReportStatus
 import com.ditto.domain.notification.entity.PushSkipReason
 import com.ditto.domain.notification.repository.querydsl.PushSendHistoryCount
+import com.ditto.domain.review.entity.ChatEndType
+import com.ditto.domain.review.entity.ExitReason
 import com.ditto.domain.review.entity.MeetingStatus
 import com.ditto.domain.review.entity.ReviewAnswerContent
 import java.time.LocalDate
@@ -34,6 +36,8 @@ data class StatsPageData(
     val allQuizMatchingTypeLabels: Map<String, String> = MatchingTypeFilter.ALL.quizMatchingTypeLabels(),
     val memberReviewMatchTypeLabels: Map<String, String>,
     val meetingStatusLabels: Map<String, String> = MeetingStatus.entries.associate { it.name to it.description },
+    val chatEndTypeLabels: Map<String, String> = ChatEndType.entries.associate { it.name to it.description },
+    val exitReasonLabels: Map<String, String> = ExitReason.entries.associate { it.name to it.description },
     val ratingScores: List<Int> = (ReviewAnswerContent.RATING_MAX downTo ReviewAnswerContent.RATING_MIN).toList(),
     val memberReportReasonLabels: Map<String, String> =
         MemberReportReason.entries.associate { it.name to it.description },

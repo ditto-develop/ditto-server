@@ -12,7 +12,9 @@ import com.ditto.domain.quiz.entity.QQuizProgress.quizProgress
 import com.ditto.domain.quiz.entity.QQuizSet.quizSet
 import com.ditto.domain.quiz.entity.QuizProgressStatus
 import com.ditto.domain.quiz.repository.querydsl.isCompletedOnTime
+import com.ditto.domain.review.entity.ChatEndType
 import com.ditto.domain.review.entity.MeetingStatus
+import com.ditto.domain.review.entity.MemberReview
 import com.ditto.domain.review.entity.QMemberReview
 import com.ditto.domain.review.entity.QMemberReview.memberReview
 import com.ditto.domain.review.entity.QReviewAnswer
@@ -103,13 +105,61 @@ class ReviewAnswerRepositoryImpl(
                 ReviewAnswerCount(
                     matchType = row.get(memberReview.matchType)
                         ?: throw IllegalStateException("group by 키 matchType 이 비었다"),
-                    meetingStatus = row.get(reviewAnswer.meetingStatus)
-                        ?: throw IllegalStateException("확정된 답인데 meetingStatus 가 비었다"),
+                    meetingStatus = row.get(reviewAnswer.meetingStatus),
                     rating = row.get(reviewAnswer.rating) ?: throw IllegalStateException("확정된 답인데 rating 이 비었다"),
                     count = row.get(countExpression) ?: 0L,
                 )
             }
     }
+
+    override fun countChatEndReviewsInWeek(weekStartedOn: LocalDate, filter: MemberFilter): List<ChatEndReviewCount> {
+        val countExpression = memberReview.count()
+        val answeredVersion = reviewAnswer.questionVersion
+        return queryFactory
+            .select(memberReview.endType, answeredVersion, reviewAnswer.exitReason, countExpression)
+            .from(memberReview)
+            .join(reviewAnswer).on(reviewAnswer.memberReviewId.eq(memberReview.id))
+            .join(member).on(member.id.eq(memberReview.authorMemberId))
+            .where(
+                memberReview.weekStartedOn.eq(weekStartedOn),
+                memberReview.questionVersion.eq(MemberReview.CHAT_END_QUESTION_VERSION),
+                member.matchesFilter(filter),
+            )
+            .groupBy(memberReview.endType, answeredVersion, reviewAnswer.exitReason)
+            .fetch()
+            .map { row ->
+                ChatEndReviewCount(
+                    endType = row.get(memberReview.endType)
+                        ?: throw IllegalStateException("종료 유형별 문항 평가인데 endType 이 비었다"),
+                    isAnswered = row.get(answeredVersion) == MemberReview.CHAT_END_QUESTION_VERSION,
+                    exitReason = row.get(reviewAnswer.exitReason),
+                    count = row.get(countExpression) ?: 0L,
+                )
+            }
+            // 옛 앱이 기존 문항으로 낸 답과 미응답은 둘 다 "이 문항에 답하지 않음"이라 한 줄로 합친다.
+            .groupBy { Triple(it.endType, it.isAnswered, it.exitReason) }
+            .map { (_, sameRows) -> sameRows.first().copy(count = sameRows.sumOf { it.count }) }
+    }
+
+    override fun countExpiredRoomIntentsInWeek(weekStartedOn: LocalDate): List<ExpiredRoomIntentCount> =
+        queryFactory
+            .select(memberReview.chatRoomId, reviewAnswer.wantsToContinue)
+            .from(memberReview)
+            .join(reviewAnswer).on(reviewAnswer.memberReviewId.eq(memberReview.id))
+            .where(
+                memberReview.weekStartedOn.eq(weekStartedOn),
+                memberReview.questionVersion.eq(MemberReview.CHAT_END_QUESTION_VERSION),
+                memberReview.endType.eq(ChatEndType.EXPIRED),
+            )
+            .fetch()
+            .groupBy({ it.get(memberReview.chatRoomId) }, { it.get(reviewAnswer.wantsToContinue) })
+            .values
+            .groupingBy { intents -> intents.count { it != null } to intents.count { it == true } }
+            .eachCount()
+            .map { (intent, roomCount) ->
+                val (answeredCount, wantsCount) = intent
+                ExpiredRoomIntentCount(answeredCount = answeredCount, wantsCount = wantsCount, count = roomCount.toLong())
+            }
 
     override fun countMutualRatingsInWeek(weekStartedOn: LocalDate, matchType: ChatRoomType?): List<MutualRatingCount> {
         val counterpartReview = QMemberReview("counterpartReview")

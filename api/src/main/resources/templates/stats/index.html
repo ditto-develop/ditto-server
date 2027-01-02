@@ -415,9 +415,10 @@
                         </div>
                         <div class="card" id="matchSecretMatchingCard">
                             <h3 class="with-info">시크릿 매칭
-                                <th:block th:replace="~{fragments :: info('info-stats-secret-matching', '시크릿 매칭', '늦은 완주는 응답 마감 뒤 1:1 퀴즈를 끝까지 푼 회원입니다. 토 20:00 뒤 완주(라운드 없이 기록에만 남음)도 들어갑니다. 후보 받음에는 정시 완주자도 들어가 늦은 완주보다 많을 수 있습니다. 성사는 쌍 단위라 회원 조건을 걸지 않습니다. 이 장의 다른 지표는 정규 매칭만 셉니다.')}"></th:block>
+                                <th:block th:replace="~{fragments :: info('info-stats-secret-matching', '시크릿 매칭', '늦은 완주는 응답 마감 뒤 1:1 퀴즈를 끝까지 푼 회원입니다. 토 20:00 뒤 완주(라운드 없이 기록에만 남음)도 들어갑니다. 후보 받음에는 정시 완주자도 들어가 늦은 완주보다 많을 수 있습니다. 성사는 쌍 단위라 회원 조건을 걸지 않습니다. 대화가 중간에 끝난 회원은 1:1 방을 나갔거나 상대가 나간 회원 중 토 20:00 전에 방이 끝난 사람이고, 괄호는 앞 단계 대비입니다. 이 장의 다른 지표는 정규 매칭만 셉니다.')}"></th:block>
                             </h3>
                             <p class="muted" id="matchSecretMatchingSummary"></p>
+                            <p class="muted" id="matchRoomEndedFunnel" hidden></p>
                             <p class="muted" id="matchSecretMatchingEmpty" hidden
                                th:text="${hasConditions ? '조건에 맞는 시크릿 매칭 기록이 없습니다.' : '이 회차 시크릿 매칭 기록이 없습니다.'}">이 회차 시크릿 매칭 기록이 없습니다.</p>
                         </div>
@@ -551,7 +552,30 @@
                             <div id="memberReviewRatingShares"></div>
                         </div>
                     </div>
-                    <p class="muted stats-card-note">응답은 평가 대상마다 한 건이라 그룹은 평가지 수보다 많습니다.</p>
+                    <p class="muted stats-card-note">응답은 평가 대상마다 한 건이라 그룹은 평가지 수보다 많습니다. 직접 나간 이유로 답한 1:1 평가는 친해진 정도에 들어가지 않습니다.</p>
+                    <div id="chatEndReviewCards" hidden>
+                        <div class="grid cols-2 stats-align-start">
+                            <div class="card">
+                                <h3>1:1 종료 유형별 응답</h3>
+                                <div class="tbl-scroll">
+                                    <table class="tbl">
+                                        <thead><tr><th>종료 유형</th><th class="num">평가지(건)</th><th class="num">응답(건)</th><th class="num">응답률</th></tr></thead>
+                                        <tbody id="chatEndReviewRows"></tbody>
+                                    </table>
+                                </div>
+                                <p class="muted">평가를 쓴 사람 기준입니다. 새 문항으로 열린 평가만 세고, 옛 앱이 기존 문항으로 낸 답은 응답에서 뺍니다.</p>
+                            </div>
+                            <div class="card">
+                                <h3 id="chatEndExitReasonTitle">직접 나간 이유</h3>
+                                <div id="chatEndExitReasonShares"></div>
+                            </div>
+                        </div>
+                        <div class="card">
+                            <h3>시간 만료 방의 대화 지속 의향</h3>
+                            <p class="muted" id="chatEndIntentSummary"></p>
+                            <p class="muted">채팅만 했다고 답한 사람에게만 묻습니다. 둘 다 이어가고 싶음의 비율은 둘 다 답한 방 대비이고, 방 단위라 회원 조건을 걸지 않습니다.</p>
+                        </div>
+                    </div>
                     <div class="card">
                         <h3>매칭 유형별 제출률</h3>
                         <div class="tbl-scroll">

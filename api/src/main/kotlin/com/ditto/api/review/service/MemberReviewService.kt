@@ -6,8 +6,10 @@ import com.ditto.api.review.dto.RematchResultResponse
 import com.ditto.api.review.dto.ReviewAnswerSubmitRequest
 import com.ditto.api.review.dto.ReviewAnswerSubmitResponse
 import com.ditto.api.system.ServerTimeProvider
+import com.ditto.api.system.featureflag.FeatureFlags
 import com.ditto.common.exception.ErrorCode
 import com.ditto.common.exception.WarnException
+import com.ditto.domain.chat.entity.ChatRoomType
 import com.ditto.domain.member.entity.Member
 import com.ditto.domain.member.repository.MemberRepository
 import com.ditto.domain.review.entity.MemberReview
@@ -15,6 +17,7 @@ import com.ditto.domain.review.entity.ReviewAnswer
 import com.ditto.domain.review.entity.ReviewAnswerContent
 import com.ditto.domain.review.repository.MemberReviewRepository
 import com.ditto.domain.review.repository.ReviewAnswerRepository
+import com.ditto.domain.system.entity.FeatureFlagKey
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 
@@ -26,6 +29,7 @@ class MemberReviewService(
     private val memberRepository: MemberRepository,
     private val rematchSubmitter: RematchSubmitter,
     private val serverTimeProvider: ServerTimeProvider,
+    private val featureFlags: FeatureFlags,
 ) {
     /**
      * 아직 완료하지 않은 내 평가를 평가 가능해진 순서(오래된 순)로 반환한다.
@@ -79,7 +83,11 @@ class MemberReviewService(
             meetingStatus = request.meetingStatus,
             rating = request.rating,
             comment = request.comment,
+            questionVersion = request.questionVersion,
+            exitReason = request.exitReason,
+            wantsToContinue = request.wantsToContinue,
         )
+        review.validateAnswers(content)
         // 재매칭 의사도 답변 저장 전에 검증한다 — 값이 잘못됐으면 답변도 남기지 않는다.
         // 그룹 평가인데 의사가 빠진 경우는 값을 쓰는 RematchSubmitter 가 잡는다.
         review.validateRematchAnswerAllowed(request.wantsOneToOneRematch)
@@ -154,7 +162,9 @@ class MemberReviewService(
         if (reviewerIds.size < MIN_REVIEWER_COUNT) {
             return emptyList()
         }
-        return reviewerIds.map { createReviewFor(it, endedChatRoom) }
+        // 한 방의 두 사람이 다른 문항을 받지 않게 한 번만 읽는다.
+        val questionVersion = questionVersionFor(endedChatRoom)
+        return reviewerIds.map { createReviewFor(it, endedChatRoom, questionVersion) }
     }
 
     /**
@@ -165,12 +175,19 @@ class MemberReviewService(
         if (endedChatRoom.reviewerIds.size < MIN_REVIEWER_COUNT) {
             return null
         }
-        return createReviewFor(memberId, endedChatRoom)
+        return createReviewFor(memberId, endedChatRoom, questionVersionFor(endedChatRoom))
     }
+
+    /** 평가를 여는 순간의 플래그로 문항을 정해 평가에 새긴다. 실험을 켜기 전에 열린 평가는 끝까지 기존 문항이다. */
+    private fun questionVersionFor(endedChatRoom: EndedChatRoom): Int? =
+        MemberReview.CHAT_END_QUESTION_VERSION.takeIf {
+            endedChatRoom.matchType == ChatRoomType.PERSONAL && featureFlags.isEnabled(FeatureFlagKey.CHAT_END_REVIEW)
+        }
 
     private fun createReviewFor(
         authorMemberId: Long,
         endedChatRoom: EndedChatRoom,
+        questionVersion: Int?,
     ): MemberReview {
         val existing =
             memberReviewRepository.findByChatRoomIdAndAuthorMemberId(endedChatRoom.chatRoomId, authorMemberId)
@@ -187,6 +204,8 @@ class MemberReviewService(
                 quizSetId = endedChatRoom.quizSetId,
                 weekStartedOn = endedChatRoom.weekStartedOn,
                 availableAt = endedChatRoom.reviewAvailableAt,
+                endType = endedChatRoom.endTypeFor(authorMemberId),
+                questionVersion = questionVersion,
             ),
         )
         val pendingAnswers = endedChatRoom
