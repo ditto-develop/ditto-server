@@ -54,7 +54,9 @@ import com.ditto.domain.quizcomment.entity.QuizCommentStatus
 import com.ditto.domain.quizcomment.repository.QuizCommentRepository
 import com.ditto.domain.review.MemberReviewFixture
 import com.ditto.domain.review.ReviewAnswerFixture
+import com.ditto.domain.review.entity.ExitReason
 import com.ditto.domain.review.entity.MeetingStatus
+import com.ditto.domain.review.entity.MemberReview
 import com.ditto.domain.review.entity.ReviewAnswerContent
 import com.ditto.domain.review.repository.MemberReviewRepository
 import com.ditto.domain.review.repository.ReviewAnswerRepository
@@ -985,6 +987,33 @@ class AdminWebTest {
             .andExpect(content().string(containsString("href=\"/admin/members/${member.id}/sanctions\"")))
             .andExpect(content().string(containsString("href=\"/admin/members/${member.id}/quizzes?q=%EC%83%81%EC%84%B8\"")))
             .andExpect(content().string(containsString("href=\"/admin/members?q=%EC%83%81%EC%84%B8\"")))
+    }
+
+    @Test
+    @DisplayName("회원 평가·신고 화면은 만남 상태가 없는 평가에 나간 이유를, 시간 만료 평가에 지속 의향을 보여 준다")
+    fun memberDetailPageChatEndAnswers() {
+        val version = MemberReview.CHAT_END_QUESTION_VERSION
+        val member = memberRepository.save(MemberFixture.create(nickname = "작성회원", status = MemberStatus.ACTIVE))
+        listOf(
+            ReviewAnswerContent.of(null, 2, null, version, exitReason = ExitReason.NO_TOPIC),
+            ReviewAnswerContent.of(MeetingStatus.CHAT_ONLY, 4, null, version, wantsToContinue = false),
+        ).forEachIndexed { index, content ->
+            val review = memberReviewRepository.save(
+                MemberReviewFixture.create(authorMemberId = member.id, chatRoomId = 100L + index),
+            )
+            val answer = ReviewAnswerFixture.pending(memberReviewId = review.id, reviewedMemberId = 99999L)
+            // 최근에 낸 순으로 그려서 나간 이유가 먼저 오게 한다.
+            answer.answer(content, LocalDateTime.of(2026, 4, 13, 9, 30).minusHours(index.toLong()))
+            reviewAnswerRepository.save(answer)
+        }
+
+        mockMvc.perform(get("/admin/members/{id}", member.id).with(authentication(admin())))
+            .andExpect(status().isOk)
+            .andExpect(
+                content().string(
+                    stringContainsInOrder("쓴 평가", "나간 이유: 대화할 소재가 부족했어요", "채팅만 했어요", "여기까지가 좋음"),
+                ),
+            )
     }
 
     @Test

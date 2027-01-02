@@ -96,7 +96,10 @@
             <td class="review-comment" th:classappend="${row.content.comment == null} ? 'muted'" th:text="${row.content.comment} ?: '코멘트 없음'">코멘트</td>
             <td class="nowrap"><th:block th:replace="~{member/parts :: memberLink(${row.counterpartId},
                 ${row.counterpartNickname} ?: |(탈퇴한 회원 #${row.counterpartId})|, ${row.counterpartNickname == null})}"></th:block></td>
-            <td th:text="${row.content.meetingStatus.description}">채팅만 했어요</td>
+            <td>
+                <span th:text="${row.content.firstAnswerDescription}">채팅만 했어요</span>
+                <div class="muted" th:if="${row.content.wantsToContinueDescription != null}" th:text="${row.content.wantsToContinueDescription}">더 이어가고 싶음</div>
+            </td>
             <td>
                 <span th:text="${row.matchType.name() == 'GROUP'} ? '그룹' : '1:1'">1:1</span>
                 <span class="badge neutral" th:unless="${row.isRoomEnded}">대화 중</span>

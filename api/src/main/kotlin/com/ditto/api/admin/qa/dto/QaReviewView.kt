@@ -36,12 +36,8 @@ class QaReviewTarget(
     val rematch: QaRematchPair?,
 ) {
     val answerSummary: String? = answer?.let {
-        listOfNotNull(
-            it.meetingStatus?.description ?: it.exitReason?.description,
-            it.wantsToContinue?.let { wants -> if (wants) "더 이어가고 싶음" else "여기까지가 좋음" },
-            "${it.rating}점",
-            it.comment,
-        ).joinToString(" · ")
+        listOfNotNull(it.firstAnswerDescription, it.wantsToContinueDescription, "${it.rating}점", it.comment)
+            .joinToString(" · ")
     }
 }
 

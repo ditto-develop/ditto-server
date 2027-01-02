@@ -41,6 +41,14 @@ data class ReviewAnswerContent(
         }
     }
 
+    /** 어드민·QA 화면에 보일 1번 문항 답. 나간 이유는 만남 상태와 헷갈리지 않게 앞에 이름을 붙인다. */
+    val firstAnswerDescription: String
+        get() = meetingStatus?.description ?: "나간 이유: ${exitReason?.description}"
+
+    /** 어드민·QA 화면에 보일 지속 의향. 묻지 않았으면 null 이다. */
+    val wantsToContinueDescription: String?
+        get() = wantsToContinue?.let { wants -> if (wants) "더 이어가고 싶음" else "여기까지가 좋음" }
+
     companion object {
         const val COMMENT_MAX_LENGTH = 50
         const val RATING_MIN = 1
