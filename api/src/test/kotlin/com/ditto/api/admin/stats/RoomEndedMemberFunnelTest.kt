@@ -41,7 +41,7 @@ class RoomEndedMemberFunnelTest : FreeSpec({
         RoomEndedMemberFunnel.of(members, outcomes, week) shouldBe RoomEndedMemberFunnel(
             endedMemberCount = 4,
             candidateMemberCount = 3,
-            actedMemberCount = 2,
+            requestedOrAcceptedMemberCount = 2,
             rematchedMemberCount = 1,
         )
     }

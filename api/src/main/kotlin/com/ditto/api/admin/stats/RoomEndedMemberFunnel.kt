@@ -13,13 +13,13 @@ import com.ditto.domain.system.OperationWeek
  *
  * @property endedMemberCount 마지막 라운드 전에 방이 끝나 다시 라운드에 드는 회원
  * @property candidateMemberCount 그중 방이 끝난 뒤의 라운드에서 새 후보를 받은 회원
- * @property actedMemberCount 그중 새 후보에게 신청했거나 받은 신청을 수락한 회원
+ * @property requestedOrAcceptedMemberCount 그중 새 후보에게 신청했거나 받은 신청을 수락한 회원
  * @property rematchedMemberCount 그중 새 후보와 성사된 회원
  */
 data class RoomEndedMemberFunnel(
     val endedMemberCount: Int,
     val candidateMemberCount: Int,
-    val actedMemberCount: Int,
+    val requestedOrAcceptedMemberCount: Int,
     val rematchedMemberCount: Int,
 ) {
     companion object {
@@ -41,7 +41,7 @@ data class RoomEndedMemberFunnel(
             return RoomEndedMemberFunnel(
                 endedMemberCount = firstEndedByMember.keys.distinctBy { (memberId, _) -> memberId }.size,
                 candidateMemberCount = newOutcomes.countOwners { true },
-                actedMemberCount = newOutcomes.countOwners { it.isRequestedByOwner || it.isMatched },
+                requestedOrAcceptedMemberCount = newOutcomes.countOwners { it.isRequestedByOwner || it.isMatched },
                 rematchedMemberCount = newOutcomes.countOwners { it.isMatched },
             )
         }

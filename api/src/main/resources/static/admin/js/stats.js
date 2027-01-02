@@ -347,7 +347,7 @@
 
     // 괄호는 바로 앞 단계 대비다. 방이 중간에 끝난 회원이 없으면 줄을 숨긴다.
     const renderRoomEndedMemberFunnel = (
-        { endedMemberCount, candidateMemberCount, actedMemberCount, rematchedMemberCount },
+        { endedMemberCount, candidateMemberCount, requestedOrAcceptedMemberCount, rematchedMemberCount },
     ) => {
         byId('matchRoomEndedFunnel').hidden = endedMemberCount === 0;
         if (endedMemberCount === 0) return;
@@ -356,8 +356,8 @@
         fillNowrapPieces('matchRoomEndedFunnel', [
             `대화가 중간에 끝난 회원 ${countText(endedMemberCount, '명')}`,
             pieceOf('새 후보 받음', candidateMemberCount, endedMemberCount),
-            pieceOf('신청·수락', actedMemberCount, candidateMemberCount),
-            pieceOf('다시 성사', rematchedMemberCount, actedMemberCount),
+            pieceOf('신청·수락', requestedOrAcceptedMemberCount, candidateMemberCount),
+            pieceOf('다시 성사', rematchedMemberCount, requestedOrAcceptedMemberCount),
         ]);
     };
 

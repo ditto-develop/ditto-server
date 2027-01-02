@@ -97,6 +97,14 @@ class MemberReview private constructor(
     var completedAt: LocalDateTime? = null
         protected set
 
+    /** 1번 문항으로 만남 상태 대신 나간 이유를 묻는 평가인지. */
+    val asksExitReason: Boolean
+        get() = questionVersion == CHAT_END_QUESTION_VERSION && endType == ChatEndType.SELF_LEFT
+
+    /** 채팅만 했다고 답하면 대화 지속 의향을 이어서 묻는 평가인지. */
+    val asksWantsToContinue: Boolean
+        get() = questionVersion == CHAT_END_QUESTION_VERSION && endType == ChatEndType.EXPIRED
+
     fun isAuthor(memberId: Long): Boolean = authorMemberId == memberId
 
     /** 재매칭 의사를 받는 평가인지. 재매칭은 그룹에서 만난 사람과만 신청할 수 있다. */
@@ -128,20 +136,28 @@ class MemberReview private constructor(
         if (content.questionVersion != questionVersion) {
             throw WarnException(ErrorCode.INVALID_REVIEW_ANSWER, "이 평가가 묻는 문항이 아닙니다.")
         }
-        val asksExitReason = endType == ChatEndType.SELF_LEFT
-        if (asksExitReason != (content.exitReason != null)) {
-            throw WarnException(
-                ErrorCode.INVALID_REVIEW_ANSWER,
-                if (asksExitReason) "대화방을 나간 이유를 골라야 합니다." else "직접 나간 대화방이 아니라 나간 이유를 보낼 수 없습니다.",
-            )
-        }
-        val asksWantsToContinue = endType == ChatEndType.EXPIRED && content.meetingStatus == MeetingStatus.CHAT_ONLY
-        if (asksWantsToContinue != (content.wantsToContinue != null)) {
-            throw WarnException(
-                ErrorCode.INVALID_REVIEW_ANSWER,
-                if (asksWantsToContinue) "대화를 더 이어가고 싶었는지 골라야 합니다." else "대화 지속 의향을 묻지 않는 평가입니다.",
-            )
-        }
+        requireAnsweredWhenAsked(
+            isAsked = asksExitReason,
+            isAnswered = content.exitReason != null,
+            missingMessage = "대화방을 나간 이유를 골라야 합니다.",
+            notAskedMessage = "직접 나간 대화방이 아니라 나간 이유를 보낼 수 없습니다.",
+        )
+        requireAnsweredWhenAsked(
+            isAsked = asksWantsToContinue && content.meetingStatus == MeetingStatus.CHAT_ONLY,
+            isAnswered = content.wantsToContinue != null,
+            missingMessage = "대화를 더 이어가고 싶었는지 골라야 합니다.",
+            notAskedMessage = "대화 지속 의향을 묻지 않는 평가입니다.",
+        )
+    }
+
+    private fun requireAnsweredWhenAsked(
+        isAsked: Boolean,
+        isAnswered: Boolean,
+        missingMessage: String,
+        notAskedMessage: String,
+    ) {
+        if (isAsked == isAnswered) return
+        throw WarnException(ErrorCode.INVALID_REVIEW_ANSWER, if (isAsked) missingMessage else notAskedMessage)
     }
 
     /**

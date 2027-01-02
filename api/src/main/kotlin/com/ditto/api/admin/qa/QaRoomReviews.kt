@@ -58,6 +58,8 @@ class QaRoomReviews(
                 targets = targetRows.of(review, answers, pairsByMatchId[review.matchId].orEmpty()),
                 questionVersion = review.questionVersion,
                 endType = review.endType,
+                asksExitReason = review.asksExitReason,
+                asksWantsToContinue = review.asksWantsToContinue,
             )
         }
     }

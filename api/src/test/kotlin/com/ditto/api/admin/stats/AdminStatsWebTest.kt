@@ -240,7 +240,7 @@ class AdminStatsWebTest(
                                 """"unmatchedRoundWeeks":[],"membersUnmatchedInEveryRound":[],""" +
                                 """"secretMatching":{"lateCompleterCount":0,"candidateOwnerCounts":[],"acceptedPairCount":0,""" +
                                 """"roomEndedMemberFunnel":{"endedMemberCount":0,"candidateMemberCount":0,""" +
-                                """"actedMemberCount":0,"rematchedMemberCount":0}}}""",
+                                """"requestedOrAcceptedMemberCount":0,"rematchedMemberCount":0}}}""",
                         ),
                     ),
                 )

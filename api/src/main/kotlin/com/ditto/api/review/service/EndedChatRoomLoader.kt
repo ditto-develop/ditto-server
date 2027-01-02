@@ -2,7 +2,6 @@ package com.ditto.api.review.service
 
 import com.ditto.api.review.dto.EndedChatRoom
 import com.ditto.domain.chat.entity.ChatEndReason
-import com.ditto.domain.chat.entity.ChatMessageType
 import com.ditto.domain.chat.entity.ChatRoom
 import com.ditto.domain.chat.entity.ChatRoomType
 import com.ditto.domain.chat.repository.ChatMessageRepository
@@ -111,7 +110,7 @@ class EndedChatRoomLoader(
             .groupBy({ it.roomId }, { it.memberId })
 
     /**
-     * 사용자가 끝낸 1:1 방마다 나간 사람. 1:1 방의 SYSTEM 메시지는 나갈 때 한 번 남는 것뿐이라 내용(암호문)은 보지 않는다.
+     * 사용자가 끝낸 1:1 방마다 나간 사람. 1:1 방의 SYSTEM 메시지는 나갈 때 한 번 남는 것뿐이라 보낸 사람만 보면 된다.
      * 기록이 없는 방은 map 에 담기지 않는다.
      */
     private fun findPersonalRoomLeaverIdByRoomId(rooms: List<ChatRoom>): Map<Long, Long> {
@@ -120,9 +119,7 @@ class EndedChatRoomLoader(
             .map { it.id }
         if (leftRoomIds.isEmpty()) return emptyMap()
 
-        return chatMessageRepository.findByRoomIdInAndMessageTypeOrderByIdAsc(leftRoomIds, ChatMessageType.SYSTEM)
-            .mapNotNull { message -> message.senderId?.let { message.roomId to it } }
-            .toMap()
+        return chatMessageRepository.findSystemMessageSenders(leftRoomIds).associate { it.roomId to it.senderId }
     }
 
     /**

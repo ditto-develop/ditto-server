@@ -18,11 +18,16 @@ interface ChatMessageRepository : JpaRepository<ChatMessage, Long>, ChatMessageR
 
     fun findByRoomIdIn(roomIds: Collection<Long>): List<ChatMessage>
 
-    /** 방마다 누가 나갔는지 등 사건 기록만 읽을 때 쓴다. 대화 내용은 읽지 않는다. */
-    fun findByRoomIdInAndMessageTypeOrderByIdAsc(
-        roomIds: Collection<Long>,
-        messageType: ChatMessageType,
-    ): List<ChatMessage>
+    /**
+     * 방마다 사건 기록([ChatMessageType.SYSTEM])을 남긴 회원을 오래된 순으로 준다.
+     * 엔티티로 읽으면 본문까지 복호화해서, 풀 수 없는 행 하나가 함께 조회한 방 전부를 실패시킨다. 그래서 보낸 사람만 읽는다.
+     */
+    @Query(
+        "select m.roomId as roomId, m.senderId as senderId from ChatMessage m " +
+            "where m.roomId in :roomIds and m.messageType = com.ditto.domain.chat.entity.ChatMessageType.SYSTEM " +
+            "and m.senderId is not null order by m.id",
+    )
+    fun findSystemMessageSenders(@Param("roomIds") roomIds: Collection<Long>): List<RoomSystemMessageSender>
 
     /** 방의 가장 최근 메시지 (목록 미리보기용) */
     fun findFirstByRoomIdOrderByIdDesc(roomId: Long): ChatMessage?

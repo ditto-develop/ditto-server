@@ -14,18 +14,16 @@ class QaReview(
     val author: QaMember,
     val canRematch: Boolean,
     val targets: List<QaReviewTarget>,
-    val questionVersion: Int? = null,
-    val endType: ChatEndType? = null,
+    val questionVersion: Int?,
+    val endType: ChatEndType?,
+    val asksExitReason: Boolean,
+    val asksWantsToContinue: Boolean,
 ) {
     val pendingTargets: List<QaReviewTarget> = targets.filterNot { it.isAnswered }
 
     val hasPendingTargets: Boolean = pendingTargets.isNotEmpty()
 
     val answeredCount: Int = targets.size - pendingTargets.size
-
-    val asksExitReason: Boolean = questionVersion != null && endType == ChatEndType.SELF_LEFT
-
-    val asksWantsToContinue: Boolean = questionVersion != null && endType == ChatEndType.EXPIRED
 }
 
 class QaReviewTarget(

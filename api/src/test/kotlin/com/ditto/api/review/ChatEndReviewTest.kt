@@ -35,6 +35,7 @@ import com.ditto.domain.system.repository.FeatureFlagRepository
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
+import org.springframework.jdbc.core.JdbcTemplate
 import java.time.LocalDateTime
 import javax.sql.DataSource
 
@@ -85,14 +86,16 @@ class ChatEndReviewTest(
         return room
     }
 
-    fun openLeftRoomReviews(): ChatRoom {
+    /** 한 사람이 나가 끝났고 평가는 아직 열리지 않은 방. */
+    fun openableLeftRoom(): ChatRoom {
         val room = savePersonalRoom()
         // 나가기 전에 상대가 마지막으로 말했어도 나간 사람은 SYSTEM 메시지로만 가린다.
         chatMessageRepository.save(ChatMessageFixture.create(roomId = room.id, senderId = STAYER))
         chatRoomEndService.leave(room.id, LEAVER, FRIDAY.plusHours(1))
-        endedChatReviewOpener.openFor(listOf(room.id))
         return room
     }
+
+    fun openLeftRoomReviews(): ChatRoom = openableLeftRoom().also { endedChatReviewOpener.openFor(listOf(it.id)) }
 
     fun openExpiredRoomReviews(): ChatRoom {
         val room = savePersonalRoom()
@@ -142,6 +145,18 @@ class ChatEndReviewTest(
             endedChatReviewOpener.openFor(listOf(room.id))
 
             reviewOf(room, LEAVER).endType shouldBe ChatEndType.UNKNOWN
+        }
+
+        "본문을 풀 수 없는 메시지가 있는 방도 나간 사람을 알고, 함께 연 다른 방의 평가를 막지 않는다" {
+            startExperiment()
+            val broken = openableLeftRoom()
+            val healthy = openableLeftRoom()
+            JdbcTemplate(dataSource).update("update chat_message set content = 'enc:v1:broken' where room_id = ?", broken.id)
+
+            endedChatReviewOpener.openMissing()
+
+            reviewOf(healthy, LEAVER).endType shouldBe ChatEndType.SELF_LEFT
+            reviewOf(broken, LEAVER).endType shouldBe ChatEndType.SELF_LEFT
         }
 
         "그룹 평가에는 종료 유형도 새 문항도 없다" {
