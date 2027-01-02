@@ -1,5 +1,8 @@
 package com.ditto.domain.match.repository
 
+import com.ditto.domain.chat.ChatRoomFixture
+import com.ditto.domain.chat.entity.ChatRoom
+import com.ditto.domain.chat.repository.ChatRoomRepository
 import com.ditto.domain.match.GroupMatchFixture
 import com.ditto.domain.match.MatchCandidateFixture
 import com.ditto.domain.match.PersonalMatchFixture
@@ -13,7 +16,9 @@ import com.ditto.domain.match.repository.querydsl.GroupMatchScore
 import com.ditto.domain.match.repository.querydsl.MatchCandidateCount
 import com.ditto.domain.match.repository.querydsl.PersonalMatchMemberCount
 import com.ditto.domain.match.repository.querydsl.PersonalMatchStatusCount
+import com.ditto.domain.match.repository.querydsl.SecretCandidateOutcome
 import com.ditto.domain.match.repository.querydsl.SecretCandidateOwnerCount
+import com.ditto.domain.match.repository.querydsl.UserEndedRoomMember
 import com.ditto.domain.member.MemberFixture
 import com.ditto.domain.member.entity.Gender
 import com.ditto.domain.member.entity.MemberRole
@@ -27,6 +32,7 @@ import com.ditto.domain.support.IntegrationTest
 import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.shouldBe
 import java.time.LocalDate
+import java.time.LocalDateTime
 import javax.sql.DataSource
 
 private val WEEK = LocalDate.of(2026, 10, 19)
@@ -38,6 +44,7 @@ class MatchStatsQueryTest(
     private val groupMatchMemberRepository: GroupMatchMemberRepository,
     private val quizSetRepository: QuizSetRepository,
     private val memberRepository: MemberRepository,
+    private val chatRoomRepository: ChatRoomRepository,
     dataSource: DataSource,
 ) : IntegrationTest(dataSource, {
 
@@ -128,6 +135,48 @@ class MatchStatsQueryTest(
             matchCandidateRepository.countSecretCandidateOwnersInWeek(WEEK, MemberFilter.NONE) shouldContainExactlyInAnyOrder
                 listOf(SecretCandidateOwnerCount(CandidateOrigin.SECRET_FIRST, 2L))
             personalMatchRepository.countSecretRoundAcceptedPairsInWeek(WEEK) shouldBe 1L
+        }
+    }
+
+    "대화가 중간에 끝난 회원의 시크릿 매칭" - {
+        val leftAt = LocalDateTime.of(2026, 10, 23, 15, 0)
+
+        fun saveMatchedRoom(quizSet: QuizSet, one: Long, other: Long, end: ChatRoom.() -> Unit) {
+            val match = personalMatchRepository.save(
+                PersonalMatchFixture.create(one, other, quizSet.id, PersonalMatchStatus.ACCEPTED),
+            )
+            chatRoomRepository.save(ChatRoomFixture.personal(sourceId = match.id).apply(end))
+        }
+
+        "사용자가 끝낸 1:1 방의 두 사람만 나오고 만료된 방과 관리자는 빠진다" {
+            val quizSet = saveQuizSet()
+            val (leaver, stayer) = List(2) { saveMember() }
+            val withAdmin = saveMember()
+            saveMatchedRoom(quizSet, leaver, stayer) { endByUser(leftAt) }
+            saveMatchedRoom(quizSet, withAdmin, saveMember(role = MemberRole.ADMIN)) { endByUser(leftAt) }
+            saveMatchedRoom(quizSet, saveMember(), saveMember()) { expire(leftAt) }
+
+            personalMatchRepository.findMembersOfUserEndedRoomsInWeek(WEEK, MemberFilter.NONE) shouldContainExactlyInAnyOrder
+                listOf(leaver, stayer, withAdmin).map { UserEndedRoomMember(it, quizSet.id, leftAt) }
+        }
+
+        "시크릿 후보마다 그 쌍의 신청을 양쪽에 붙이고, 신청이 없으면 비운다" {
+            val quizSet = saveQuizSet()
+            val (requester, receiver, lonely, lonelyPartner) = List(4) { saveMember() }
+            saveCandidatePair(quizSet, requester, receiver, candidateOrigin = CandidateOrigin.SECRET_FIRST)
+            saveCandidatePair(quizSet, lonely, lonelyPartner, candidateOrigin = CandidateOrigin.SECRET_SECOND)
+            saveCandidatePair(quizSet, requester, lonely)
+            // 신청한 사람의 id 가 더 커도 쌍을 찾는다
+            personalMatchRepository.save(
+                PersonalMatchFixture.create(receiver, requester, quizSet.id, PersonalMatchStatus.PENDING),
+            )
+
+            matchCandidateRepository.findSecretCandidateOutcomesInWeek(WEEK) shouldContainExactlyInAnyOrder
+                listOf(requester, receiver).map {
+                    SecretCandidateOutcome(it, quizSet.id, CandidateOrigin.SECRET_FIRST, receiver, PersonalMatchStatus.PENDING)
+                } + listOf(lonely, lonelyPartner).map {
+                    SecretCandidateOutcome(it, quizSet.id, CandidateOrigin.SECRET_SECOND, null, null)
+                }
         }
     }
 

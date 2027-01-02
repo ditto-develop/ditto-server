@@ -326,10 +326,11 @@
 
     // 시크릿 매칭은 1:1 만이라 그룹만 고르면 숨긴다.
     const renderSecretMatching = (
-        { lateCompleterCount, candidateOwnerCounts, acceptedPairCount },
+        { lateCompleterCount, candidateOwnerCounts, acceptedPairCount, roomEndedMemberFunnel },
         quizMatchingTypeLabels,
     ) => {
         byId('matchSecretMatchingCard').hidden = !Object.hasOwn(quizMatchingTypeLabels, 'ONE_TO_ONE');
+        renderRoomEndedMemberFunnel(roomEndedMemberFunnel);
         const ownerCountOf = (round) => candidateOwnerCounts.find((it) => it.candidateOrigin === round)?.count ?? 0;
         const hasAny = lateCompleterCount > 0 || candidateOwnerCounts.length > 0 || acceptedPairCount > 0;
         byId('matchSecretMatchingEmpty').hidden = hasAny;
@@ -341,6 +342,22 @@
                 ([round, label]) => `${label} 후보 받음 ${countText(ownerCountOf(round), '명')}`,
             ),
             `시크릿 후보에서 성사 ${countText(acceptedPairCount, '쌍')}`,
+        ]);
+    };
+
+    // 괄호는 바로 앞 단계 대비다. 방이 중간에 끝난 회원이 없으면 줄을 숨긴다.
+    const renderRoomEndedMemberFunnel = (
+        { endedMemberCount, candidateMemberCount, requestedOrAcceptedMemberCount, rematchedMemberCount },
+    ) => {
+        byId('matchRoomEndedFunnel').hidden = endedMemberCount === 0;
+        if (endedMemberCount === 0) return;
+        const pieceOf = (label, count, previousCount) =>
+            `${label} ${countText(count, '명')}(${StatsCalc.percentText(count, previousCount)})`;
+        fillNowrapPieces('matchRoomEndedFunnel', [
+            `대화가 중간에 끝난 회원 ${countText(endedMemberCount, '명')}`,
+            pieceOf('새 후보 받음', candidateMemberCount, endedMemberCount),
+            pieceOf('신청·수락', requestedOrAcceptedMemberCount, candidateMemberCount),
+            pieceOf('다시 성사', rematchedMemberCount, requestedOrAcceptedMemberCount),
         ]);
     };
 
@@ -660,9 +677,10 @@
     };
 
     const renderMemberReviewAnswers = (reviewAnswerCounts, meetingStatusLabels, ratingScores) => {
-        const answerTitle = `응답 ${countText(StatsCalc.sumCounts(reviewAnswerCounts), '건')}`;
-        byId('memberReviewMeetingStatusTitle').textContent = `친해진 정도 · ${answerTitle}`;
-        byId('memberReviewRatingTitle').textContent = `별점 · ${answerTitle}`;
+        const answerTitleOf = (answerCount) => `응답 ${countText(answerCount, '건')}`;
+        byId('memberReviewMeetingStatusTitle').textContent =
+            `친해진 정도 · ${answerTitleOf(StatsCalc.meetingStatusAnswerCount(reviewAnswerCounts))}`;
+        byId('memberReviewRatingTitle').textContent = `별점 · ${answerTitleOf(StatsCalc.sumCounts(reviewAnswerCounts))}`;
         const shareOptions = { className: 'share-row wide-label-row', unit: '건' };
         fillShares(
             'memberReviewMeetingStatusShares',
@@ -673,14 +691,54 @@
     };
 
     const renderMemberReviewSection = (
-        { memberReviewMatchTypeLabels, meetingStatusLabels, ratingScores, memberReviewStats },
+        {
+            memberReviewMatchTypeLabels,
+            meetingStatusLabels,
+            ratingScores,
+            chatEndTypeLabels,
+            exitReasonLabels,
+            memberReviewStats,
+        },
     ) => {
         const { memberReviewCounts, reviewAnswerCounts } = memberReviewStats;
         const submission = StatsCalc.memberReviewSubmission(memberReviewCounts);
         showSectionIfAny('memberReview', submission.memberReviewCount > 0);
         renderMemberReviewSubmission(submission, memberReviewCounts, memberReviewMatchTypeLabels);
         renderMemberReviewAnswers(reviewAnswerCounts, meetingStatusLabels, ratingScores);
+        renderChatEndReviews(memberReviewStats, { memberReviewMatchTypeLabels, chatEndTypeLabels, exitReasonLabels });
         renderMemberReviewOutcomes(memberReviewStats, memberReviewMatchTypeLabels);
+    };
+
+    // 1:1 평가에만 있는 문항이라 그룹만 고르면 숨긴다. 실험을 켜기 전 회차도 숨긴다.
+    const renderChatEndReviews = (
+        { chatEndReviewCounts, expiredRoomIntentCounts },
+        { memberReviewMatchTypeLabels, chatEndTypeLabels, exitReasonLabels },
+    ) => {
+        const isPersonalShown = Object.hasOwn(memberReviewMatchTypeLabels, 'PERSONAL');
+        const hasAny = chatEndReviewCounts.length > 0 || expiredRoomIntentCounts.length > 0;
+        byId('chatEndReviewCards').hidden = !isPersonalShown || !hasAny;
+        if (!isPersonalShown || !hasAny) return;
+
+        fillRows('chatEndReviewRows', StatsCalc.chatEndReviewRows(chatEndReviewCounts, chatEndTypeLabels), (row) => [
+            cell(row.label),
+            countCell(row.memberReviewCount),
+            countCell(row.answeredCount),
+            cell(StatsCalc.percentText(row.answeredCount, row.memberReviewCount), 'num'),
+        ]);
+
+        const exitReasons = StatsCalc.exitReasonCounts(chatEndReviewCounts, exitReasonLabels);
+        byId('chatEndExitReasonTitle').textContent =
+            `직접 나간 이유 · 응답 ${countText(StatsCalc.sumCounts(exitReasons), '건')}`;
+        fillShares('chatEndExitReasonShares', exitReasons, { className: 'share-row wide-label-row', unit: '건' });
+
+        const { roomCount, bothAnsweredCount, bothWantCount } = StatsCalc.expiredRoomIntents(expiredRoomIntentCounts);
+        const mutualWantText = StatsCalc.percentText(bothWantCount, bothAnsweredCount);
+        const answeredShareText = StatsCalc.percentText(bothAnsweredCount, roomCount);
+        fillNowrapPieces('chatEndIntentSummary', [
+            `시간 만료 방 ${countText(roomCount, '개')}`,
+            `둘 다 답함 ${countText(bothAnsweredCount, '개')}(${answeredShareText})`,
+            `둘 다 이어가고 싶음 ${countText(bothWantCount, '개')}(${mutualWantText})`,
+        ]);
     };
 
     const renderMemberReviewOutcomes = ({ mutualRatingCounts, ratingsWithMatchScore }, memberReviewMatchTypeLabels) => {

@@ -547,6 +547,37 @@ const StatsCalc = (() => {
     const meetingStatusCounts = (reviewAnswerCounts, meetingStatusLabels) =>
         labeledCounts(sumCountsBy(reviewAnswerCounts, (countRow) => countRow.meetingStatus), meetingStatusLabels);
 
+    // 직접 나간 이유로 답한 1:1 평가는 만남 상태가 없다. 친해진 정도의 응답 수에서 뺀다.
+    const meetingStatusAnswerCount = (reviewAnswerCounts) =>
+        sumCounts(reviewAnswerCounts.filter((countRow) => countRow.meetingStatus !== null));
+
+    // 종료 유형별 문항으로 열린 1:1 평가지와 그 문항으로 답한 수. 옛 앱이 기존 문항으로 낸 답은 답한 수에 없다.
+    const chatEndReviewRows = (chatEndReviewCounts, chatEndTypeLabels) =>
+        Object.entries(chatEndTypeLabels).map(([endType, label]) => {
+            const typeCounts = chatEndReviewCounts.filter((countRow) => countRow.endType === endType);
+            return {
+                label,
+                memberReviewCount: sumCounts(typeCounts),
+                answeredCount: sumCounts(typeCounts.filter((countRow) => countRow.isAnswered)),
+            };
+        });
+
+    const exitReasonCounts = (chatEndReviewCounts, exitReasonLabels) =>
+        labeledCounts(
+            sumCountsBy(chatEndReviewCounts.filter((countRow) => countRow.exitReason !== null), (countRow) => countRow.exitReason),
+            exitReasonLabels,
+        );
+
+    // 상호 희망률의 분모는 두 사람 모두 답한 방이다. 한쪽만 답한 방은 미확인이라 전체 만료 방 수로 확보율을 따로 본다.
+    const expiredRoomIntents = (expiredRoomIntentCounts) => {
+        const roomCountWhere = (predicate) => sumCounts(expiredRoomIntentCounts.filter(predicate));
+        return {
+            roomCount: sumCounts(expiredRoomIntentCounts),
+            bothAnsweredCount: roomCountWhere((countRow) => countRow.answeredCount === 2),
+            bothWantCount: roomCountWhere((countRow) => countRow.wantsCount === 2),
+        };
+    };
+
     const ratingCounts = (reviewAnswerCounts, ratingScores) => {
         const countsByRating = sumCountsBy(reviewAnswerCounts, (countRow) => countRow.rating);
         return ratingScores.map((rating) => ({ label: `${rating}점`, count: countsByRating.get(rating) || 0 }));
@@ -818,6 +849,10 @@ const StatsCalc = (() => {
         memberReviewSubmission,
         memberReviewSubmissionByType,
         meetingStatusCounts,
+        meetingStatusAnswerCount,
+        chatEndReviewRows,
+        exitReasonCounts,
+        expiredRoomIntents,
         ratingCounts,
         retentionCounts,
         completionDayCounts,

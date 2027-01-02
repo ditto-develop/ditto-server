@@ -56,6 +56,10 @@ class QaRoomReviews(
                 author = targetRows.members.of(review.authorMemberId),
                 canRematch = review.canRematch(),
                 targets = targetRows.of(review, answers, pairsByMatchId[review.matchId].orEmpty()),
+                questionVersion = review.questionVersion,
+                endType = review.endType,
+                asksExitReason = review.asksExitReason,
+                asksWantsToContinue = review.asksWantsToContinue,
             )
         }
     }
@@ -92,9 +96,7 @@ class QaRoomReviews(
                     member = members.of(targetId),
                     isDummy = targetId in dummyIds,
                     isAnswered = answer.isAnswered,
-                    meetingStatus = answer.meetingStatus,
-                    rating = answer.rating,
-                    comment = answer.comment,
+                    answer = answer.content(),
                     rematch = pairs.firstOrNull { it.isBetween(authorId, targetId) }?.let { pair ->
                         pair.toQaRematchPair(authorId, counterpartWantsByTargetId[targetId])
                     },

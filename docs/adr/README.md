@@ -65,6 +65,7 @@
 - [0067 — refresh 쿠키를 앱 화면과 같은 호스트(ditto.pics)에서 심는다](0067-refresh-cookie-on-app-host.md)
 - [0068 — 퀴즈 결과 댓글의 보는 사람별 표시와 답글 알림 묶기](0068-quiz-comment-visibility-and-reply-notification.md)
 - [0069 — 어드민 회원 화면에서 평가 원문을 쓴 사람과 함께 보여 준다](0069-admin-member-review-originals.md)
+- [0070 — 1:1 평가 문항은 평가를 열 때 정해 평가에 새기고, 답에도 버전을 남긴다](0070-chat-end-review-questions.md)
 
 ## 언제 ADR을 쓰는가
 

@@ -50,7 +50,7 @@ class ReviewAnswer private constructor(
     val reviewedMemberId: Long,
 ) : BaseEntity() {
 
-    @Comment("평가 1번 문항(많이 친해졌나요?) 답 (미응답이면 NULL)")
+    @Comment("평가 1번 문항(많이 친해졌나요?) 답 (미응답이거나 나간 이유로 답했으면 NULL)")
     @Enumerated(EnumType.STRING)
     @Column(name = "meeting_status", length = 30)
     var meetingStatus: MeetingStatus? = null
@@ -64,6 +64,22 @@ class ReviewAnswer private constructor(
     @Comment("한줄 코멘트 (선택)")
     @Column(length = ReviewAnswerContent.COMMENT_MAX_LENGTH)
     var comment: String? = null
+        protected set
+
+    @Comment("답한 문항 버전 (2=종료 유형별 문항). 기존 문항으로 낸 답이면 NULL")
+    @Column(name = "question_version")
+    var questionVersion: Int? = null
+        protected set
+
+    @Comment("직접 나간 이유 (묻지 않았으면 NULL)")
+    @Enumerated(EnumType.STRING)
+    @Column(name = "exit_reason", length = 30)
+    var exitReason: ExitReason? = null
+        protected set
+
+    @Comment("대화를 더 이어가고 싶었는지 (묻지 않았으면 NULL)")
+    @Column(name = "wants_to_continue")
+    var wantsToContinue: Boolean? = null
         protected set
 
     @Comment("최종 제출 시각. NULL 이면 미응답")
@@ -85,14 +101,23 @@ class ReviewAnswer private constructor(
         this.meetingStatus = content.meetingStatus
         this.rating = content.rating
         this.comment = content.comment
+        this.questionVersion = content.questionVersion
+        this.exitReason = content.exitReason
+        this.wantsToContinue = content.wantsToContinue
         this.answeredAt = answeredAt
     }
 
     /** 확정된 답변 내용. 미응답이면 `null`이다. */
     fun content(): ReviewAnswerContent? {
-        val meetingStatus = meetingStatus ?: return null
         val rating = rating ?: return null
-        return ReviewAnswerContent(meetingStatus, rating, comment)
+        return ReviewAnswerContent(
+            meetingStatus = meetingStatus,
+            rating = rating,
+            comment = comment,
+            questionVersion = questionVersion,
+            exitReason = exitReason,
+            wantsToContinue = wantsToContinue,
+        )
     }
 
     companion object {

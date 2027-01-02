@@ -99,6 +99,7 @@
 | 1:1 후보 노출 쏠림 | 1:1 후보를 받은 회원마다 받은 후보 수(`match_candidate`의 `owner_member_id`별 행 수)를 1~5명·6~10명·11명 이상으로 묶고, 6명 이상 받은 회원 수와 비율. 회원마다 5명을 고르고 한쪽만 골라도 남기는 규칙(ADR 0040)이라 6명 이상은 여러 사람이 고른 회원이다. 회원 조건은 받은 회원에게 걸고, 받은 후보에는 관리자도 들어간다 |
 | 연속 미매칭 회원 | 고른 주까지 최근 2회차를 모두 완주했는데 어느 회차에서도 성사되지 못한 회원(정지·탈퇴 제외, `ACTIVE`)의 닉네임·id. 성사는 그 회차(주) 활성 셋의 성사다. 시크릿 매칭 성사도 성사로 보고, 그룹은 미성사였어도 같은 주 1:1 로 성사됐으면 빠진다. 앞 회차가 없으면 비운다. 매칭 배치(목요일 00:01) 전에는 이번 회차 성사가 없어 지난 회차 미매칭 완주자가 모두 잡히므로 목록 대신 안내만 보인다. 그룹은 금요일 00:00 마감까지 성사가 늘 수 있다. 매칭 유형을 고르면 그 유형 셋의 완주만 본다. 회차는 유형과 상관없이 활성 셋이 있는 주라, 그 유형 셋이 없는 회차가 끼면 목록이 빈다 |
 | 시크릿 매칭 | 그 회차 응답 마감 뒤에 1:1 을 완주한 회원 수, 1차(금)·2차(토) 라운드마다 후보를 받은 회원 수, 시크릿 후보 쌍에서 성사된 쌍 수. 늦은 완주는 1:1 셋만 센다. 후보 받음에는 라운드에서 늦은 완주자와 짝지어진 정시 완주자도 들어가 늦은 완주보다 많을 수 있다. 회원 수에는 회원 조건을 걸고 성사 쌍은 쌍 단위라 걸지 않는다. 그룹만 고르면 숨긴다. 위 지표에는 들어가지 않는다 |
+| 대화가 중간에 끝난 회원 | 시크릿 매칭 카드의 둘째 줄. 그 회차 1:1 방이 사용자 종료(`USER_ENDED`)로 끝난 회원(나간 사람과 남은 사람 모두) 중 토 20:00 전에 끝난 사람. 이어서 방이 끝난 뒤 라운드에서 새 후보를 받은 회원, 새 후보에게 신청했거나 받은 신청을 수락한 회원, 새 후보와 성사된 회원을 센다. 괄호는 앞 단계 대비다. 한 주에 방이 두 번 끝난 회원은 처음 끝난 때부터 한 번만 센다. 라운드 참여는 자동이라 단계에 넣지 않는다. 회원 조건을 건다 |
 | 미매칭 | 완주 − 성사. 그룹을 수락했거나 마감에 자동 참여했지만 3명이 안 모인 회원도 미매칭이다. 정시 완주자가 시크릿 매칭으로 성사돼도 여기서는 미매칭이다. 성별 구성도 같은 뺄셈을 성별마다 한다 |
 | 1:1 후보 점수 | 그 회차 후보 쌍의 `match_candidate.score`(0~100). 쌍은 두 방향 행으로 저장되어 `owner_member_id < other_member_id` 쪽만 센다. 평균·중앙값과 10점 구간, 옆에 성사(ACCEPTED) 쌍의 평균. 후보를 다시 만들면 이미 성사된 회원은 새 후보에서 빠져 그 쌍의 후보 행이 없어서, "점수 없는 성사 N쌍"으로 따로 보인다 |
 | 그룹 후보 점수 | 그 회차 후보 그룹의 `group_match.score`. 평균·중앙값과 10점 구간, 옆에 성사(`is_active`) 그룹의 평균 |
@@ -140,7 +141,10 @@
 |---|---|
 | 평가지 | 그 회차(`member_review.week_started_on`) 매칭에서 열린 평가. 한 사람 × 한 채팅방이 한 건 |
 | 제출률 | 완료(`COMPLETED`) ÷ 평가지. 대상 일부만 답한 진행 중(`IN_PROGRESS`)은 제출로 치지 않고 따로 보여 준다 |
-| 만남 상태·별점 | 응답(확정된 답, `review_answer.answered_at` 있음). 그룹은 대상마다 한 건이라 평가지보다 많다 |
+| 만남 상태·별점 | 응답(확정된 답, `review_answer.answered_at` 있음). 그룹은 대상마다 한 건이라 평가지보다 많다. 나간 이유로 답한 1:1 평가는 만남 상태가 없어 만남 상태에서만 빠지고 별점에는 들어간다 |
+| 1:1 종료 유형별 응답 | 문항 버전 2로 열린 1:1 평가지(`member_review.question_version = 2`)를 종료 유형으로 나눈 수와, 그 문항으로 답한 수(`review_answer.question_version = 2`). 옛 앱이 기존 문항으로 낸 답은 응답에서 뺀다. 플래그를 켠 회차에만 보인다 |
+| 직접 나간 이유 | 이유별 응답 ÷ 전체 이유 응답. 직접 나간 사람의 응답률은 종료 유형별 응답 표의 "직접 나감" 줄이다 |
+| 시간 만료 방의 지속 의향 | 종료 유형이 `EXPIRED`인 방 수, 두 사람 모두 지속 의향에 답한 방, 두 사람 모두 이어가고 싶다고 한 방. 둘 다 이어가고 싶음의 비율은 둘 다 답한 방 대비다. 채팅만 했다고 답한 사람에게만 물어서 한쪽이라도 다른 답이면 "둘 다 답함"에 들지 않는다 |
 | 상호 긍정 | 같은 방에서 서로를 평가한(둘 다 확정한) 두 사람을 한 쌍으로 세고, 둘 다 별점 4점 이상인 쌍의 비율. 쌍은 작성자 id 가 작은 쪽에서 한 번 센다. 1:1 은 방당 한 쌍, 그룹은 방 안 두 사람 쌍 전부 |
 | 매칭 점수별 긍정 비율 | 확정된 답마다 그 매칭의 점수를 10점 구간으로 묶어 평가 수와 긍정(4점 이상) 비율. 1:1 은 작성자 → 대상 후보 점수(`match_candidate`), 그룹은 그룹 점수(`group_match.score`). 후보를 다시 만들어 후보 행이 없으면 "점수 없음" 칸 |
 
@@ -421,6 +425,28 @@ JOIN quiz_set qs ON qs.id = pm.quiz_set_id AND qs.is_active AND qs.week_started_
 WHERE pm.status = 'ACCEPTED' AND EXISTS (SELECT 1 FROM match_candidate sc WHERE sc.quiz_set_id = pm.quiz_set_id
     AND sc.owner_member_id = pm.member_id_1 AND sc.other_member_id = pm.member_id_2 AND sc.candidate_origin <> 'REGULAR');
 
+-- 대화가 중간에 끝난 회원 · 새 후보 받음 · 신청·수락 · 다시 성사 (라운드 시각은 1차 금 20:00, 2차 토 20:00)
+SELECT COUNT(DISTINCT e.member_id) AS ended_members,
+    COUNT(DISTINCT CASE WHEN c.id IS NOT NULL THEN e.member_id END) AS candidate_members,
+    COUNT(DISTINCT CASE WHEN c.id IS NOT NULL AND (pm.requester_id = e.member_id OR pm.status = 'ACCEPTED')
+        THEN e.member_id END) AS requested_or_accepted_members,
+    COUNT(DISTINCT CASE WHEN c.id IS NOT NULL AND pm.status = 'ACCEPTED' THEN e.member_id END) AS rematched_members
+FROM (SELECT m.id AS member_id, mm.quiz_set_id, MIN(r.ended_at) AS ended_at
+      FROM chat_room r
+      JOIN personal_match mm ON mm.id = r.source_id
+      JOIN quiz_set qs ON qs.id = mm.quiz_set_id AND qs.is_active AND qs.week_started_on = :monday
+      JOIN member m ON m.id IN (mm.member_id_1, mm.member_id_2) AND m.role = 'USER'
+      WHERE r.source_type = 'PERSONAL' AND r.end_reason = 'USER_ENDED'
+      GROUP BY m.id, mm.quiz_set_id
+      HAVING MIN(r.ended_at) < TIMESTAMPADD(HOUR, 20, TIMESTAMPADD(DAY, 5, :monday))) e
+LEFT JOIN match_candidate c ON c.quiz_set_id = e.quiz_set_id AND c.owner_member_id = e.member_id
+    AND e.ended_at < CASE c.candidate_origin
+        WHEN 'SECRET_FIRST' THEN TIMESTAMPADD(HOUR, 20, TIMESTAMPADD(DAY, 4, :monday))
+        WHEN 'SECRET_SECOND' THEN TIMESTAMPADD(HOUR, 20, TIMESTAMPADD(DAY, 5, :monday)) END
+LEFT JOIN personal_match pm ON pm.quiz_set_id = c.quiz_set_id
+    AND pm.member_id_1 = LEAST(c.owner_member_id, c.other_member_id)
+    AND pm.member_id_2 = GREATEST(c.owner_member_id, c.other_member_id);
+
 -- 그룹 후보 = 전부, 성사 = is_active 이고 ACCEPTED
 SELECT gm.is_active, gmm.status, m.gender, COUNT(*) FROM group_match_member gmm
 JOIN group_match gm ON gm.id = gmm.room_id
@@ -504,6 +530,23 @@ JOIN member_review r ON r.id = a.member_review_id
 JOIN member m ON m.id = r.author_member_id AND m.role = 'USER'
 WHERE r.week_started_on = :monday AND a.answered_at IS NOT NULL
 GROUP BY a.meeting_status, a.rating;
+
+-- 1:1 종료 유형별 응답과 나간 이유 (문항 버전 2)
+SELECT r.end_type, COALESCE(a.question_version = 2, FALSE) AS is_answered, a.exit_reason, COUNT(*) FROM member_review r
+JOIN review_answer a ON a.member_review_id = r.id
+JOIN member m ON m.id = r.author_member_id AND m.role = 'USER'
+WHERE r.week_started_on = :monday AND r.question_version = 2
+GROUP BY r.end_type, is_answered, a.exit_reason;
+
+-- 시간 만료 방의 지속 의향 (방마다 답한 사람 수와 이어가고 싶은 사람 수. 2·2 가 둘 다 이어가고 싶은 방)
+SELECT t.answered_count, t.wants_count, COUNT(*) AS room_count
+FROM (SELECT r.chat_room_id, COUNT(a.wants_to_continue) AS answered_count,
+          COALESCE(SUM(a.wants_to_continue), 0) AS wants_count
+      FROM member_review r
+      JOIN review_answer a ON a.member_review_id = r.id
+      WHERE r.week_started_on = :monday AND r.question_version = 2 AND r.end_type = 'EXPIRED'
+      GROUP BY r.chat_room_id) t
+GROUP BY t.answered_count, t.wants_count;
 
 -- 상호 긍정 (서로 확정한 쌍과 둘 다 4점 이상인 쌍. 작성자 id 가 작은 쪽에서 한 번)
 SELECT r.match_type, COUNT(*) AS pair_count, SUM(a.rating >= 4 AND ca.rating >= 4) AS both_positive
@@ -662,6 +705,8 @@ GROUP BY DATE(joined_at);
 | 시크릿 매칭 | 테스트 계정이 1:1 셋을 응답 기간에 푼다 → "퀴즈 마감 직후"로 옮겨 [정기 매칭 지금 돌리기] → 그 시각(목 00:01, 1차 대상 구간)에 둔 채로 1:1 더미를 "지금 완주"로 만든다 → "시크릿 1차 직후"로 옮겨 매칭 화면 [시크릿 매칭 지금 돌리기]. 2차는 그 시각(2차 대상 구간, 토 20:00 전까지)에 둔 채로 더미를 더 만들고 "시크릿 2차 직후"에 돌린다 → 테스트 계정과 시크릿 후보가 된 더미로 QA 콘솔에서 1:1 신청·수락 | 늦은 완주 더미는 위 퀴즈 참여·매칭 숫자에서 빠지고 이 카드에만 나온다. 라운드는 셋마다 한 번만 돌고, 돈 뒤에 만든 더미는 다음 라운드에만 들어간다. 다시 하려면 퀴즈셋 관리 → 그 셋의 QA 도구에서 [매칭 기록 초기화]를 먼저 한다. 라운드는 이미 후보였던 쌍을 다시 뽑지 않고, 1:1 후보 규칙대로 이성이고 나이 차가 작아야 짝지어진다. 테스트 계정과 같은 나이의 이성 더미를 만든다. QA 콘솔은 실회원이 낀 쌍만 다뤄서 성사 쌍은 테스트 계정으로 만든다 |
 | 채팅 | 매칭 성사 → QA 콘솔 시간 조정 "채팅방 열린 직후" → 앱이나 QA 콘솔로 메시지 보내기 | 열리기 전(`SCHEDULED`) 방은 세지 않는다. 회차는 원본 매칭의 퀴즈셋이라 매칭 장과 같은 회차에 잡힌다. 재매칭 방은 월~수 성사면 곧바로, 목~일 성사면 다음 월요일에 열린다. 아직 안 열렸으면 재매칭 방 화면의 [옮기기]로 연 뒤 원래 그룹 회차를 연다. 방당 메시지 수는 방 화면 빠른 입력 "연속 35개"로 구간을 옮긴다(1번 10~49, 2번 50~99, 3번 100개 이상). 첫 발신자 성별은 원하는 성별의 더미로 먼저 보낸다. 첫 메시지까지·마지막 메시지 시점은 메시지 시각이 실제 시각이라, 실제 금~일에 그 주 활성 셋으로 성사된 방에서 시간 조정 없이 보낸 메시지로만 뜻이 있다. 시간 조정 버튼으로는 걸린 시간을 만들 수 없다 |
 | 평가 | [정기 매칭 지금 돌리기] → QA 콘솔 시간 조정 "채팅방 열린 직후" → QA 콘솔에서 1:1 은 "채팅 종료", 그룹은 더미를 "나가기" → 더미로 평가 제출 | 그룹방은 채팅 종료가 없다. 나간 더미의 평가지만 바로 열리고, 1명만 남으면 방이 해체되어 전원 평가지가 열린다. 그룹방에서 상대 일부만 평가하면 "진행 중"이 된다. QA 콘솔 일괄 제출은 늘 5점이라 4점 미만은 대상마다 따로 제출하며 별점을 고른다. 상호 긍정은 두 사람이 모두 확정해야 세서, 1:1 은 테스트 계정도 앱에서 평가해야 한다 |
+| 1:1 종료 유형별 응답 | 기능 플래그에서 `CHAT_END_REVIEW`를 켠다 → 1:1 성사 → 나가기는 앱이나 QA 콘솔 더미로 "나가기", 시간 만료는 시간 조정으로 월요일 00:00 뒤로 옮긴다 → 앱과 더미로 평가 제출 | 플래그는 평가가 열릴 때 읽는다. 켜기 전에 끝난 방은 다시 켜도 기존 문항이라 방을 새로 만든다. 플래그를 바꾸면 다른 서버에는 1분까지 늦게 반영된다. 시간 만료에서 지속 의향은 "채팅만 했어요"를 골라야 묻는다. 둘 다 답한 방은 테스트 계정과 더미가 모두 채팅만 했다고 답해야 나온다 |
+| 대화가 중간에 끝난 회원 | 1:1 성사 → 토 20:00 전 시각에서 방을 나간다 → "시크릿 1차 직후"나 "시크릿 2차 직후"로 옮겨 [시크릿 매칭 지금 돌리기] → 새 후보에게 신청하고 수락 | 나간 사람과 남은 사람이 모두 세진다. 방이 끝난 뒤의 라운드가 준 후보만 새 후보로 친다 |
 | 리텐션 | 테스트 계정으로 활성 퀴즈셋이 있는 연이은 두 회차에 시간 조정(각 월~수)을 걸고 앱에서 직접 풀기 | 사이에 다른 활성 셋 주가 끼면 그 주가 지난 회차가 된다. 미래 주를 쓰면 그 주 퀴즈셋을 먼저 만든다. 더미는 늘 새 회원이라 두 회차를 이어 풀 수 없다(#333). 유형 전환은 테스트 계정이 지난 회차와 고른 회차에 다른 유형을 풀어서 만든다. 두 회차 모두 두 유형의 활성 셋이 있어야 하고, 네 줄을 다 보려면 줄마다 계정이 하나씩 필요하다. 매칭 결과별 재참여는 테스트 계정이 지난 회차를 풀고 QA 콘솔에서 1:1 수락이나 그룹 수락으로 성사시킨 뒤 고른 회차를 다시 푼다. 가입 주차별 리텐션은 더미로도 만든다. 실제 이번 주에 만든 더미가 그 뒤 주의 활성 셋을 완주하면 "가입 뒤 N회차" 칸에 잡힌다. 가입한 주보다 앞선 셋으로 만든 더미의 완주는 어느 칸에도 들어가지 않는다. 평가 결과별 재참여의 다시 참여는 테스트 계정이 지난 회차 평가를 내고 고른 회차를 풀어야 생긴다. 4점 이상·미만 두 줄을 다 채우려면 계정이 둘 필요하다 |
 | 차단 | QA 콘솔 신고에서 "더미가 이 회원도 사용자 차단"을 체크해 신고, 또는 앱에서 테스트 계정으로 차단 | 콘솔로 하면 신고 장도 같이 는다. 같은 상대에게 검토 대기 신고가 있으면 다시 신고할 수 없어 다른 더미로 한다. 이미 차단한 쌍이면 차단 수는 그대로다. 차단 시각이 실제 시각이라 시간 조정 중인 회차에는 안 잡힌다. 실제 날짜의 주를 `?week=`로 연다. 매칭 유형 조건까지 보려면 실제 날짜 주의 활성 셋으로 더미를 만든다 |
 | 알림 | 테스트 계정(USER, 앱에 로그인해 푸시 토큰 등록)과 더미에게 알림이 가는 동작을 한다. 예: [정기 매칭 지금 돌리기], QA 콘솔에서 테스트 계정에게 1:1 신청, QA 콘솔 방에서 더미로 메시지 보내기, 공지 발송(`/admin/notices`, 정상 회원 전원에게 감). 퀴즈 오픈 알림은 실제 시각 월 00:00 배치에서만 나가서 재현되지 않는다 | 더미는 푸시 토큰이 없어 "등록된 기기 없음"으로 남는다. 방 알림 꺼짐: 테스트 계정이 앱에서 그 방 알림을 끄고 더미로 메시지를 보낸다(채팅 알림만 해당). 알림 설정 꺼짐: 앱 설정에서 채팅·매칭 알림을 끄고 더미 메시지나 1:1 신청을 받는다. 공지는 설정과 상관없이 늘 보내서 이 경우를 못 만든다. 방 알림을 먼저 보므로 둘 다 꺼져 있으면 방 알림 꺼짐으로 남는다. 실패: 테스트 계정으로 아무 문자열을 푸시 토큰으로 등록(`POST /api/v1/notifications/devices`)하면 FCM 이 거절해 실패로 남는다. 이 토큰은 자동으로 지워지지 않으니 끝나면 `DELETE /api/v1/notifications/devices/{token}`으로 지운다. 안 지우면 그 계정 알림이 계속 실패로 잡힌다. 로컬(`local` 프로필)은 가짜 발송기라 늘 성공으로 남아 실패를 재현할 수 없다. 이력 시각은 실제 시각이라 시간 조정 중인 회차에는 안 잡힌다. 실제 날짜의 주를 `?week=`로 연다 |

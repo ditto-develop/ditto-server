@@ -1,15 +1,23 @@
 package com.ditto.api.admin.qa.dto
 
 import com.ditto.api.admin.qa.QaRematchOutcome
-import com.ditto.domain.review.entity.MeetingStatus
+import com.ditto.domain.review.entity.ChatEndType
+import com.ditto.domain.review.entity.ReviewAnswerContent
 import java.time.LocalDateTime
 
-/** 방에 열린 더미 한 명의 평가. 재매칭 의사는 그룹 평가에만 있다. */
+/**
+ * 방에 열린 더미 한 명의 평가. 재매칭 의사는 그룹 평가에만 있다.
+ * [questionVersion]이 있으면 1:1 방이 끝난 방식([endType])에 따라 앱과 같은 문항을 낸다.
+ */
 class QaReview(
     val reviewId: Long,
     val author: QaMember,
     val canRematch: Boolean,
     val targets: List<QaReviewTarget>,
+    val questionVersion: Int?,
+    val endType: ChatEndType?,
+    val asksExitReason: Boolean,
+    val asksWantsToContinue: Boolean,
 ) {
     val pendingTargets: List<QaReviewTarget> = targets.filterNot { it.isAnswered }
 
@@ -22,13 +30,12 @@ class QaReviewTarget(
     val member: QaMember,
     val isDummy: Boolean,
     val isAnswered: Boolean,
-    meetingStatus: MeetingStatus?,
-    rating: Int?,
-    comment: String?,
+    answer: ReviewAnswerContent?,
     val rematch: QaRematchPair?,
 ) {
-    val answerSummary: String? = meetingStatus?.let { status ->
-        listOfNotNull(status.description, "${rating}점", comment).joinToString(" · ")
+    val answerSummary: String? = answer?.let {
+        listOfNotNull(it.firstAnswerDescription, it.wantsToContinueDescription, "${it.rating}점", it.comment)
+            .joinToString(" · ")
     }
 }
 

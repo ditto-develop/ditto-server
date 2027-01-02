@@ -34,6 +34,18 @@ interface ReviewAnswerRepositoryCustom {
     ): List<ReviewAnswerCount>
 
     /**
+     * 그 주 종료 유형별 문항(1월 실험 B)으로 열린 1:1 평가를 종료 유형·답했는지·나간 이유로 묶은 수. 미응답도 센다.
+     * 회원 조건은 평가를 쓴 사람에게 건다.
+     */
+    fun countChatEndReviewsInWeek(weekStartedOn: LocalDate, filter: MemberFilter): List<ChatEndReviewCount>
+
+    /**
+     * 그 주 시간 만료로 끝난 방(종료 유형별 문항)을 지속 의향에 답한 사람 수와 이어가고 싶다고 한 사람 수로 묶은 방 수.
+     * 아무도 답하지 않은 방도 (0, 0)으로 센다. 방 단위라 회원 조건과 관리자 제외를 걸지 않는다.
+     */
+    fun countExpiredRoomIntentsInWeek(weekStartedOn: LocalDate): List<ExpiredRoomIntentCount>
+
+    /**
      * 그 주 같은 방에서 서로를 평가한 쌍을 (내가 준 별점, 상대가 준 별점)으로 묶은 수. 쌍은 작성자 id 가 작은 쪽에서 한 번 센다.
      * 쌍 단위라 회원 조건과 관리자 제외를 걸지 않는다.
      */
