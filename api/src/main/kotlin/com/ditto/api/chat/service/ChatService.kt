@@ -11,6 +11,7 @@ import com.ditto.api.chat.dto.ChatRoomResponse
 import com.ditto.api.system.ServerTimeProvider
 import com.ditto.common.exception.ErrorCode
 import com.ditto.common.exception.WarnException
+import com.ditto.domain.chat.entity.ChatMention
 import com.ditto.domain.chat.entity.ChatMessage
 import com.ditto.domain.chat.entity.ChatMessageType
 import com.ditto.domain.chat.entity.ChatPeriod
@@ -44,6 +45,7 @@ class ChatService(
     private val quizSetRepository: QuizSetRepository,
     private val serverTimeProvider: ServerTimeProvider,
     private val memberReviewRepository: MemberReviewRepository,
+    private val chatMentionResolver: ChatMentionResolver,
 ) {
 
     /**
@@ -232,6 +234,7 @@ class ChatService(
     /**
      * 방의 과거 메시지 커서 페이징 (최신순). cursor 미만(더 과거)으로 size 개.
      * fromMessageId 를 주면 답장 원문까지 한 번에 준다.
+     * 앱이 "여기까지 읽었어요"를 그리도록 내 읽음 위치도 함께 준다. 앱은 첫 조회의 값만 쓴다.
      */
     fun getMessages(
         memberId: Long,
@@ -240,7 +243,7 @@ class ChatService(
         size: Int,
         fromMessageId: Long? = null,
     ): ChatMessagesResponse {
-        chatRoomAccessChecker.validateMember(roomId, memberId)
+        val myRoomMember = chatRoomAccessChecker.requireMember(roomId, memberId)
 
         val (messages, nextCursor) = if (fromMessageId == null) {
             findPage(roomId, cursor, size)
@@ -255,6 +258,7 @@ class ChatService(
                 toMessageResponse(message, roomMembers, message.parentMessageId?.let(parentMessagesById::get))
             },
             nextCursor = nextCursor,
+            myLastReadMessageId = myRoomMember.lastReadMessageId,
         )
     }
 
@@ -272,10 +276,13 @@ class ChatService(
         content: String,
         messageType: ChatMessageType = ChatMessageType.TEXT,
         parentMessageId: Long? = null,
+        mentions: List<ChatMention> = emptyList(),
     ): ChatMessageResponse {
         chatRoomAccessChecker.validateActiveMember(roomId, senderId)
         val body = validateAndNormalizeContent(senderId, content, messageType)
         val parentMessage = parentMessageId?.let { requireReplyableParentMessage(roomId, it) }
+
+        val roomMembers = chatRoomMemberRepository.findByRoomId(roomId)
 
         val message = chatMessageRepository.save(
             ChatMessage.of(
@@ -284,9 +291,24 @@ class ChatService(
                 content = body,
                 messageType = messageType,
                 parentMessageId = parentMessageId,
+                mentions = resolveMentions(senderId, roomId, content, messageType, mentions, roomMembers),
             ),
         )
-        return toMessageResponse(message, chatRoomMemberRepository.findByRoomId(roomId), parentMessage)
+        return toMessageResponse(message, roomMembers, parentMessage)
+    }
+
+    /** 언급은 그룹 방의 TEXT 에서만 된다. 두 사람 방에는 부를 상대가 한 명뿐이다. */
+    private fun resolveMentions(
+        senderId: Long,
+        roomId: Long,
+        sentContent: String,
+        messageType: ChatMessageType,
+        mentions: List<ChatMention>,
+        roomMembers: List<ChatRoomMember>,
+    ): List<ChatMention> {
+        if (mentions.isEmpty() || messageType != ChatMessageType.TEXT) return emptyList()
+        if (chatRoomRepository.findByIdOrNull(roomId)?.sourceType != ChatRoomType.GROUP) return emptyList()
+        return chatMentionResolver.resolve(senderId, sentContent, mentions, roomMembers)
     }
 
     /**

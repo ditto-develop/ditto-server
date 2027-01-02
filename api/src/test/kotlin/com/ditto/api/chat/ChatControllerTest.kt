@@ -6,6 +6,7 @@ import com.ditto.api.chat.dto.ChatImageUploadUrlResponse
 import com.ditto.api.chat.dto.ChatImageUploadUrlsRequest
 import com.ditto.api.chat.dto.ChatImageUploadUrlsResponse
 import com.ditto.api.chat.dto.ChatLeaveResult
+import com.ditto.api.chat.dto.ChatMentionDto
 import com.ditto.api.chat.dto.ChatMessageResponse
 import com.ditto.api.chat.dto.ChatMessagesResponse
 import com.ditto.api.chat.dto.ChatParentMessageResponse
@@ -162,6 +163,8 @@ class ChatControllerTest : ControllerUnitTest() {
                                     .description("이 메시지를 아직 읽지 않은, 발신자를 뺀 현재 참여자 수 (SYSTEM 은 항상 0)").optional(),
                                 fieldWithPath("data[].lastMessage.parentMessage").type(JsonFieldType.OBJECT)
                                     .description("방 목록에서는 원문을 싣지 않아 항상 null").optional(),
+                                fieldWithPath("data[].lastMessage.mentions[]").type(JsonFieldType.ARRAY)
+                                    .description("언급 목록. 모양은 메시지 조회와 같다 (없으면 빈 배열)").optional(),
                                 fieldWithPath("data[].unreadCount")
                                     .description("내가 안 읽은 메시지 수 (내가 보낸 메시지와 첫 대화 힌트는 세지 않는다)"),
                                 fieldWithPath("data[].createdAt").description("채팅방 생성일시"),
@@ -217,7 +220,7 @@ class ChatControllerTest : ControllerUnitTest() {
                     ),
                 ),
                 sampleMessage(id = 3L, imageUrl = "https://cdn.example.com/chat/2/photo.png"),
-                sampleMessage(id = 2L),
+                sampleMessage(id = 2L).copy(content = "@수민 안녕", mentions = listOf(ChatMentionDto(7L, 0, 3))),
                 // 서버가 만든 첫 대화 힌트 — 보낸 사람이 없다.
                 ChatMessageResponse(
                     id = 1L,
@@ -231,6 +234,7 @@ class ChatControllerTest : ControllerUnitTest() {
                 ),
             ),
             nextCursor = 2L,
+            myLastReadMessageId = 3L,
         )
 
         mockMvc.perform(
@@ -241,6 +245,7 @@ class ChatControllerTest : ControllerUnitTest() {
             .andExpect(status().isOk)
             .andExpect(jsonPath("$.success").value(true))
             .andExpect(jsonPath("$.data.nextCursor").value(2L))
+            .andExpect(jsonPath("$.data.myLastReadMessageId").value(3L))
             .andDo(
                 document(
                     "chat-messages",
@@ -297,7 +302,17 @@ class ChatControllerTest : ControllerUnitTest() {
                                     .description("원문 내용 (IMAGE 는 S3 key, QUIZ_CARD 는 JSON)").optional(),
                                 fieldWithPath("data.messages[].parentMessage.imageUrl")
                                     .description("IMAGE 원문 열람용 presigned URL (아니면 null)").optional(),
+                                fieldWithPath("data.messages[].mentions[]")
+                                    .description("그룹 방에서 언급한 회원과 본문 위치 (없으면 빈 배열). 전송 프레임의 mentions 와 같은 모양"),
+                                fieldWithPath("data.messages[].mentions[].memberId").description("언급된 회원 ID").optional(),
+                                fieldWithPath("data.messages[].mentions[].start")
+                                    .description("content 에서 @ 의 위치 (UTF-16 단위, 0부터)").optional(),
+                                fieldWithPath("data.messages[].mentions[].end")
+                                    .description("닉네임 바로 다음 위치 (UTF-16 단위, 포함하지 않음)").optional(),
                                 fieldWithPath("data.nextCursor").description("다음 페이지 커서 (더 없으면 null)").optional(),
+                                fieldWithPath("data.myLastReadMessageId")
+                                    .description("조회한 시점의 내 읽음 위치 (읽은 적이 없으면 null). 재입장 구분선에는 첫 조회의 값을 쓴다")
+                                    .optional(),
                                 fieldWithPath("error").description("에러 정보 (성공 시 null)"),
                             )
                             .build(),

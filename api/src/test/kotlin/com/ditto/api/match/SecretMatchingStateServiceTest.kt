@@ -137,6 +137,25 @@ class SecretMatchingStateServiceTest(
             stateAt(firstRound.plusMinutes(1)).state shouldBe SecretMatchingState.SECRET_RESULT
         }
 
+        "시크릿 후보가 모두 다른 사람과 대화방에 있으면 세지 않는다 — 결과 카드를 눌렀는데 목록이 비면 안 된다" {
+            val quizSetId = saveWeekQuizSet()
+            complete(quizSetId)
+            matchCandidateRepository.save(
+                MatchCandidateFixture.create(
+                    ownerMemberId = memberId,
+                    otherMemberId = 3L,
+                    quizSetId = quizSetId,
+                    candidateOrigin = CandidateOrigin.SECRET_FIRST,
+                ),
+            )
+            val match = personalMatchRepository.save(
+                PersonalMatchFixture.create(requesterId = 3L, receiverId = 4L, quizSetId = quizSetId, status = PersonalMatchStatus.ACCEPTED),
+            )
+            chatRoomRepository.save(ChatRoomFixture.personal(sourceId = match.id, now = firstRound.plusMinutes(1)))
+
+            stateAt(firstRound.plusMinutes(2)).state shouldBe SecretMatchingState.AUTO_ENTERED
+        }
+
         "1:1 성사 방이 끝난 회원" - {
             fun saveAcceptedMatchWithRoom(quizSetId: Long, endedAt: LocalDateTime) {
                 val match = personalMatchRepository.save(

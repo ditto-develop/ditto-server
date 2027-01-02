@@ -67,6 +67,7 @@ class ChatStompController(
                         content = request.content,
                         messageType = request.messageType,
                         parentMessageId = request.parentMessageId,
+                        mentions = request.mentions.map { it.toMention() },
                     ),
                 )
                     .onEach { messagingTemplate.convertAndSend(ChatStompDestinations.roomTopic(roomId), it) }

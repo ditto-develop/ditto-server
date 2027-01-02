@@ -99,6 +99,7 @@
 - **토글 게이트** — `MemberNotificationSetting.allowsPush`: MATCHING→`matching`, CHAT→`chat`, COMMENT→`comment_reply`(기본 켜짐).
   SYSTEM 은 막지 않는다(설정 화면의 토글 어디에도 속하지 않고, `marketing`은 마케팅 수신 동의라 공지와
   다른 개념 — 어드민 공지가 생길 때 재검토). 행이 없는 회원은 기본값으로 판단한다.
+- **언급 알림** — 그룹 방에서 언급된 사람은 `CHAT_MESSAGE` 를 "○○님이 나를 언급했어요" 문구로 받는다. 한 메시지에 한 번이고 새 메시지 문구와 겹쳐 가지 않는다. 유형이 같아 방 알림 끄기·접기·이동할 화면도 새 메시지와 같다([ADR 0071](../adr/0071-chat-mentions-with-message.md)).
 - **방별 알림 끄기** — `chat_room_member.muted_at`이 찍힌 회원에게는 그 방의 **CHAT 카테고리 6종**(새 메시지·방 오픈·첫 메시지
   리마인드·종료 임박·투표 생성/마감) 푸시를 보내지 않는다. 모두 `target_id = chat_room.id`라 같은 사건의 알림은 방 멤버를 한 번만 읽는다.
   토글과 같이 **센터 적재는 막지 않는다.** 평가 요청처럼 끝난 방을 가리키는 MATCHING 알림은 방을 꺼도 나간다.

@@ -29,7 +29,6 @@ import com.ditto.domain.quiz.entity.QuizSet
 import com.ditto.domain.quiz.repository.QuizProgressRepository
 import com.ditto.domain.quiz.repository.QuizSetRepository
 import io.kotest.assertions.throwables.shouldThrow
-import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.shouldBe
 import java.time.LocalDateTime
 import javax.sql.DataSource
@@ -241,7 +240,7 @@ class MatchCandidateServiceTest(
         matchCandidateService.getMatchCandidates(owner.id).candidates.single().introduction shouldBe null
     }
 
-    "성사 방이 끝난 회원" - {
+    "성사 방이 있는 회원" - {
 
         // 이번 주 목요일에 성사된 방을 만든다. endedAt 이 null 이면 방이 열려 있다.
         fun saveAcceptedMatchWithRoom(memberId: Long, partnerId: Long, quizSet: QuizSet, endedAt: LocalDateTime?) {
@@ -280,32 +279,49 @@ class MatchCandidateServiceTest(
             candidates.map { it.userId } shouldBe listOf(secondRoundCandidate.id)
         }
 
-        "후보 쪽 성사 방이 끝났으면 같은 기준으로 빼고 방에 있는 후보는 그대로 둔다" {
+        "후보 쪽 성사 방이 끝났으면 같은 기준으로 뺀다" {
             val owner = saveMember("주인")
             val quizSet = completeOneToOneQuizSet(owner.id)
             val secondRoundCandidate = saveMember("토요일후보")
             val firstRoundCandidate = saveMember("금요일후보")
-            val inRoom = saveMember("대화중")
             saveCandidate(quizSet.id, owner.id, secondRoundCandidate.id, score = 90.0, candidateOrigin = CandidateOrigin.SECRET_SECOND)
             saveCandidate(quizSet.id, owner.id, firstRoundCandidate.id, score = 80.0, candidateOrigin = CandidateOrigin.SECRET_FIRST)
-            saveCandidate(quizSet.id, owner.id, inRoom.id, score = 70.0)
             saveAcceptedMatchWithRoom(secondRoundCandidate.id, saveMember("상대1").id, quizSet, endedAt = fridayAfterFirstRound(quizSet))
             saveAcceptedMatchWithRoom(firstRoundCandidate.id, saveMember("상대2").id, quizSet, endedAt = fridayAfterFirstRound(quizSet))
-            saveAcceptedMatchWithRoom(inRoom.id, saveMember("상대3").id, quizSet, endedAt = null)
 
             val candidates = matchCandidateService.getMatchCandidates(owner.id).candidates
 
-            candidates.map { it.userId } shouldContainExactlyInAnyOrder listOf(secondRoundCandidate.id, inRoom.id)
+            candidates.map { it.userId } shouldBe listOf(secondRoundCandidate.id)
         }
 
-        "방에 있으면 성사 상대를 포함해 다 보여 준다" {
+        "신청 이력이 없어도 다른 사람과 대화방에 있는 후보는 정규·시크릿 모두 뺀다" {
+            val owner = saveMember("주인")
+            val quizSet = completeOneToOneQuizSet(owner.id)
+            val free = saveMember("남은후보")
+            val regularInRoom = saveMember("정규대화중")
+            val secretInRoom = saveMember("시크릿대화중")
+            saveCandidate(quizSet.id, owner.id, regularInRoom.id, score = 90.0)
+            saveCandidate(quizSet.id, owner.id, secretInRoom.id, score = 80.0, candidateOrigin = CandidateOrigin.SECRET_FIRST)
+            saveCandidate(quizSet.id, owner.id, free.id, score = 70.0)
+            saveAcceptedMatchWithRoom(regularInRoom.id, saveMember("상대1").id, quizSet, endedAt = null)
+            saveAcceptedMatchWithRoom(secretInRoom.id, saveMember("상대2").id, quizSet, endedAt = null)
+
+            val candidates = matchCandidateService.getMatchCandidates(owner.id).candidates
+
+            candidates.map { it.userId } shouldBe listOf(free.id)
+        }
+
+        "내가 방에 있으면 성사 상대는 남기고 다른 사람과 방에 있는 후보만 뺀다" {
             val owner = saveMember("주인")
             val quizSet = completeOneToOneQuizSet(owner.id)
             val partner = saveMember("상대")
             val regular = saveMember("정규")
             saveCandidate(quizSet.id, owner.id, partner.id, score = 90.0)
+            val taken = saveMember("다른방")
             saveCandidate(quizSet.id, owner.id, regular.id, score = 80.0)
+            saveCandidate(quizSet.id, owner.id, taken.id, score = 70.0)
             saveAcceptedMatchWithRoom(owner.id, partner.id, quizSet, endedAt = null)
+            saveAcceptedMatchWithRoom(taken.id, saveMember("다른방상대").id, quizSet, endedAt = null)
 
             val candidates = matchCandidateService.getMatchCandidates(owner.id).candidates
 

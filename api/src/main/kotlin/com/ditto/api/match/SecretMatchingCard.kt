@@ -39,7 +39,7 @@ data class SecretMatchingFacts(
     /** 그룹 퀴즈를 완주하지 않았으면 null */
     val groupMatchingStatus: GroupMatchingStatus?,
     val isUnderWarningSanction: Boolean,
-    /** 받은 시크릿 후보가 어느 라운드에서 왔는지. 정규는 넣지 않는다. */
+    /** 후보 목록에 보이는 시크릿 후보가 어느 라운드에서 왔는지. 정규는 넣지 않는다. */
     val secretCandidateOrigins: Set<CandidateOrigin>,
 )
 

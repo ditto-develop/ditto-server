@@ -18,6 +18,8 @@ import org.springframework.stereotype.Component
  * 같은 방의 **안읽은** 새 메시지 알림은 접힌다(`CHAT_MESSAGE`의 중복 정책 = `COLLAPSE_UNREAD`).
  * 메시지마다 행을 쌓으면 알림 센터가 메시지 목록이 되는데, 화면은 방당 한 줄이다.
  *
+ * 언급된 사람은 새 메시지 문구 대신 언급 문구로 한 번만 받는다.
+ *
  * 보낸 사람에게는 남기지 않는다. 방 참여자 전원이 아니라 **보낸 사람을 뺀 사람들**이 대상이다.
  */
 @Component
@@ -55,12 +57,16 @@ class ChatMessageNotifier(
         // 보낸 사람 닉네임이 없으면(탈퇴 등) 알리지 않는다 — "님의 새 메시지"에서 이름이 비면 문구가 깨진다.
         val senderNickname = memberRepository.findById(senderId).orElse(null)?.nickname ?: return 0
 
-        val content = NotificationMessages.chatMessage(
+        val mentionedIds = message.mentions.map { it.memberId }.toSet()
+        val (mentionedReceiverIds, otherReceiverIds) = receiverIds.partition { it in mentionedIds }
+        val mention = NotificationMessages.chatMention(senderNickname, message.content)
+        val newMessage = NotificationMessages.chatMessage(
             senderNickname = senderNickname,
             messageType = message.messageType,
             content = message.content,
         )
-        return notificationAppender.appendAll(receiverIds, content, targetId = message.roomId)
+        return notificationAppender.appendAll(mentionedReceiverIds, mention, targetId = message.roomId) +
+            notificationAppender.appendAll(otherReceiverIds, newMessage, targetId = message.roomId)
     }
 
     companion object {
