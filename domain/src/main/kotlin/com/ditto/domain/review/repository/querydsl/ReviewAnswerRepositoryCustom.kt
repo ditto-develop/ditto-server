@@ -20,6 +20,12 @@ interface ReviewAnswerRepositoryCustom {
         meetingStatus: MeetingStatus,
     ): Long
 
+    /**
+     * 회원마다 받은 확정 평가의 수와 별점 평균. 받은 평가가 없는 회원은 빠진다.
+     * 프로필 집계와 달리 아직 열린 방에서 나간 사람이 쓴 평가도 센다.
+     */
+    fun summarizeReceivedRatings(reviewedMemberIds: Collection<Long>): List<ReceivedRatingSummary>
+
     /** 그 주 평가에서 확정된 답을 유형·만남 상태·별점으로 묶은 수. 회원 조건은 평가를 쓴 사람에게 건다. */
     fun countAnsweredInWeek(
         weekStartedOn: LocalDate,

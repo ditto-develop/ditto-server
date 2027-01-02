@@ -8,7 +8,7 @@
         <header th:replace="~{fragments :: topbar}"></header>
         <main class="content">
             <h1 class="page-title">회원 관리</h1>
-            <p class="page-desc">회원을 찾아 퀴즈 현황과 제재 이력을 보거나 권한을 바꿉니다.</p>
+            <p class="page-desc">전체 회원을 훑어보거나 한 명을 찾아 받은 평가와 신고를 보고, 제재하거나 권한을 바꿉니다.</p>
             <div th:replace="~{fragments :: alerts}"></div>
 
             <div class="card">
@@ -22,6 +22,7 @@
                     </div>
                     <div class="field"><button class="btn" type="submit">검색</button></div>
                 </form>
+                <p class="member-list-all" th:unless="${#strings.isEmpty(q)}"><a class="text-link" th:href="@{/admin/members}">← 전체 회원 보기</a></p>
                 <th:block th:if="${searchResult != null}">
                     <p class="muted" style="margin:0" th:if="${searchResult.members.isEmpty()}">
                         검색 결과가 없습니다. 회원 ID로 찾으려면 #123처럼 #을 붙이세요.
@@ -40,16 +41,12 @@
                                 <tbody>
                                 <tr th:each="member : ${searchResult.members}">
                                     <td class="member-cell">
-                                        <span class="member-name" th:text="${member.nickname}">닉네임</span>
-                                        <span class="member-id" th:text="|#${member.memberId}|">#1</span>
-                                        <span class="badge info" th:unless="${member.isDummy}">실회원</span>
-                                        <th:block th:if="${member.status.name() != 'ACTIVE'}">
-                                            <span th:replace="~{member/parts :: memberStatusBadge(${member.status})}"></span>
-                                        </th:block>
+                                        <th:block th:replace="~{member/parts :: memberCell(${member})}"></th:block>
                                     </td>
                                     <td><span th:replace="~{member/parts :: roleBadge(${member.role})}"></span></td>
                                     <td><th:block th:replace="~{member/parts :: roleChangeForm(${member.memberId}, ${member.nickname}, ${member.role})}"></th:block></td>
                                     <td class="actions">
+                                        <a class="btn secondary sm" th:href="@{/admin/members/{id}(id=${member.memberId},q=${q})}">평가·신고</a>
                                         <a class="btn secondary sm" th:href="@{/admin/members/{id}/quizzes(id=${member.memberId},q=${q})}">퀴즈 현황</a>
                                         <a class="btn secondary sm" th:href="@{/admin/members/{id}/sanctions(id=${member.memberId})}">제재 관리</a>
                                     </td>
@@ -67,6 +64,60 @@
                 </th:block>
             </div>
 
+            <div class="card" th:if="${memberPage != null}">
+                <h2>전체 회원 <span class="badge neutral" th:text="|${#aggregates.sum(statusCounts.values())}명|">0명</span></h2>
+                <p class="muted">최근 가입 순으로 50명씩 보여 줍니다. 권한은 위에서 회원을 검색해 바꿉니다.</p>
+                <div class="btn-row member-status-filter">
+                    <span class="muted">상태</span>
+                    <a th:href="@{/admin/members}" th:attr="aria-current=${selectedStatus == null} ? 'true'" th:classappend="${selectedStatus == null} ? 'btn sm' : 'btn secondary sm'">전체</a>
+                    <a th:each="count : ${statusCounts}" th:href="@{/admin/members(status=${count.key.name()})}"
+                       th:attr="aria-current=${count.key == selectedStatus} ? 'true'"
+                       th:classappend="${count.key == selectedStatus} ? 'btn sm' : 'btn secondary sm'"
+                       th:text="|${@memberStatusLabel.of(count.key)} ${count.value}|">정상 0</a>
+                </div>
+                <p class="muted" style="margin:0" th:if="${memberPage.rows.isEmpty()}">보여 줄 회원이 없습니다.</p>
+                <div class="member-table tbl-scroll" th:unless="${memberPage.rows.isEmpty()}">
+                    <table class="tbl">
+                        <thead>
+                        <tr><th>회원</th><th>가입일</th>
+                            <th><span class="with-info">받은 평가
+                                <th:block th:replace="~{fragments :: info('info-member-list-rating', '받은 평가', '상대가 낸 별점의 평균과 건수입니다. 아직 대화 중인 방의 평가도 세고 1건부터 보여 줘서 앱 프로필의 평균과 다를 수 있습니다.')}"></th:block></span></th>
+                            <th>받은 신고</th>
+                            <th><span class="with-info">누적 제재
+                                <th:block th:replace="~{fragments :: info('info-member-list-strike', '누적 제재', '허위 신고자 제재와 해제한 제재는 세지 않습니다.')}"></th:block></span></th>
+                            <th></th></tr>
+                        </thead>
+                        <tbody>
+                        <tr th:each="row : ${memberPage.rows}">
+                            <td class="member-cell"><th:block th:replace="~{member/parts :: memberCell(${row.member})}"></th:block></td>
+                            <td class="num nowrap" th:text="${row.member.joinedAt != null} ? ${#temporals.format(row.member.joinedAt, 'yyyy-MM-dd')} : '-'">2026-10-05</td>
+                            <td class="nowrap">
+                                <span class="muted" th:if="${row.receivedRating.text == null}">-</span>
+                                <th:block th:unless="${row.receivedRating.text == null}">
+                                    <strong th:text="|${row.receivedRating.text}점|">4.5점</strong>
+                                    <span class="muted" th:text="|${row.receivedRating.count}건|">3건</span>
+                                </th:block>
+                            </td>
+                            <td class="nowrap">
+                                <span th:classappend="${row.receivedReportCount == 0} ? 'muted'" th:text="${row.receivedReportCount == 0} ? '-' : |${row.receivedReportCount}건|">1건</span>
+                                <span class="badge caution" th:if="${row.pendingReportCount > 0}" th:text="|검토 대기 ${row.pendingReportCount}|">검토 대기 1</span>
+                            </td>
+                            <td class="nowrap" th:classappend="${row.strikeCount == 0} ? 'muted'" th:text="${row.strikeCount == 0} ? '-' : |${row.strikeCount}건|">1건</td>
+                            <td class="actions">
+                                <a class="btn sm" th:href="@{/admin/members/{id}(id=${row.member.memberId})}" th:aria-label="|${row.member.nickname} 평가·신고|">평가·신고</a>
+                                <a class="btn secondary sm" th:href="@{/admin/members/{id}/sanctions(id=${row.member.memberId})}" th:aria-label="|${row.member.nickname} 제재 관리|">제재 관리</a>
+                            </td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="btn-row member-pager" th:if="${cursor != null or memberPage.nextCursor != null}">
+                    <a class="btn secondary sm" th:if="${cursor != null}" th:href="@{/admin/members(status=${selectedStatus?.name()} ?: '')}">맨 처음으로</a>
+                    <a class="btn secondary sm" th:if="${memberPage.nextCursor != null}"
+                       th:href="@{/admin/members(status=${selectedStatus?.name()} ?: '',cursor=${memberPage.nextCursor})}">다음 쪽 →</a>
+                </div>
+            </div>
+
             <div class="card">
                 <h2>현재 관리자 <span class="badge neutral" th:text="${admins.size()} + '명'">0명</span></h2>
                 <p class="muted" th:if="${admins.isEmpty()}">관리자가 없습니다.</p>
@@ -79,5 +130,6 @@
 </div>
 <script th:src="@{/admin/js/member-role-calc.js}"></script>
 <script th:src="@{/admin/js/member-role-form.js}"></script>
+<script th:src="@{/admin/js/member-list-return.js}"></script>
 </body>
 </html>

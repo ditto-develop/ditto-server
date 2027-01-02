@@ -203,4 +203,45 @@ class AdminReportServiceTest(
             exception.errorCode shouldBe ErrorCode.NOT_FOUND
         }
     }
+
+    "회원별 신고" - {
+        "받은 신고와 보낸 신고를 처리 상태와 상관없이 최근 순으로 나눠 담는다" {
+            val member = saveActiveMember("대상회원")
+            val other = saveActiveMember("상대회원")
+            val older = memberReportRepository.save(MemberReportFixture.create(reporterId = other.id, reportedMemberId = member.id))
+            memberReportRepository.completeReview(older.id, MemberReportStatus.REJECTED, 99L, "관리자", older.createdAt, null)
+            val newer = memberReportRepository.save(MemberReportFixture.create(reporterId = other.id, reportedMemberId = member.id))
+            val filed = memberReportRepository.save(MemberReportFixture.create(reporterId = member.id, reportedMemberId = other.id))
+            memberReportRepository.save(
+                MemberReportFixture.create(reporterId = other.id, reportedMemberId = saveActiveMember("남남회원").id),
+            )
+
+            val reports = adminReportService.listReportsOfMember(member.id, newer.createdAt.plusHours(1))
+
+            reports.receivedReports.map { it.id } shouldBe listOf(newer.id, older.id)
+            reports.receivedReports.map { it.received } shouldBe listOf(true, false)
+            reports.receivedReports.first().reporterId shouldBe other.id
+            reports.filedReports.map { it.id } shouldBe listOf(filed.id)
+            reports.filedReports.single().reportedNickname shouldBe "상대회원"
+            reports.filedReports.single().isReportedDeleted shouldBe false
+            reports.pendingReceivedCount shouldBe 1
+        }
+
+        "회원 행이 지워진 신고자는 지워졌다고 표시한다" {
+            val member = saveActiveMember("대상회원")
+            memberReportRepository.save(MemberReportFixture.create(reporterId = 99999L, reportedMemberId = member.id))
+
+            val report = adminReportService.listReportsOfMember(member.id, LocalDateTime.of(2026, 6, 1, 0, 0)).receivedReports.single()
+
+            report.isReporterDeleted shouldBe true
+            report.reporterNickname shouldBe "(탈퇴한 회원 #99999)"
+        }
+
+        "신고가 없으면 둘 다 비어 있다" {
+            val reports = adminReportService.listReportsOfMember(saveActiveMember("조용회원").id, LocalDateTime.of(2026, 6, 1, 0, 0))
+
+            reports.receivedReports.size shouldBe 0
+            reports.filedReports.size shouldBe 0
+        }
+    }
 })

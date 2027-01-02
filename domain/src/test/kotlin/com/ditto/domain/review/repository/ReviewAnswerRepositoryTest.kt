@@ -8,6 +8,7 @@ import com.ditto.domain.review.ReviewAnswerFixture
 import com.ditto.domain.review.entity.MeetingStatus
 import com.ditto.domain.review.entity.ReviewAnswer
 import com.ditto.domain.review.entity.ReviewAnswerContent
+import com.ditto.domain.review.repository.querydsl.ReceivedRatingSummary
 import com.ditto.domain.support.IntegrationTest
 import io.kotest.matchers.shouldBe
 import java.time.LocalDateTime
@@ -36,13 +37,14 @@ class ReviewAnswerRepositoryTest(
         authorMemberId: Long = 1L,
         reviewedMemberId: Long = REVIEWED_MEMBER_ID,
         meetingStatus: MeetingStatus = MeetingStatus.MET,
+        rating: Int = 4,
         answeredAt: LocalDateTime? = AFTER_EXPIRY,
     ): ReviewAnswer {
         val review = memberReviewRepository.save(
             MemberReviewFixture.create(authorMemberId = authorMemberId, chatRoomId = room.id),
         )
         val answer = ReviewAnswerFixture.pending(memberReviewId = review.id, reviewedMemberId = reviewedMemberId)
-        answeredAt?.let { answer.answer(ReviewAnswerContent.of(meetingStatus, 4, null), it) }
+        answeredAt?.let { answer.answer(ReviewAnswerContent.of(meetingStatus, rating, null), it) }
         return reviewAnswerRepository.save(answer)
     }
 
@@ -81,6 +83,23 @@ class ReviewAnswerRepositoryTest(
                 reviewedMemberId = REVIEWED_MEMBER_ID,
                 meetingStatus = MeetingStatus.MET,
             ) shouldBe 1L
+        }
+    }
+
+    "summarizeReceivedRatings" - {
+        "회원마다 받은 확정 평가의 수와 평균을 열린 방까지 세고, 받은 평가가 없는 회원은 뺀다" {
+            val endedRoom = saveRoom(ended = true)
+            saveAnswer(endedRoom, authorMemberId = 1L, rating = 5)
+            saveAnswer(endedRoom, authorMemberId = 4L, answeredAt = null)
+            saveAnswer(saveRoom(ended = false), authorMemberId = 1L, rating = 2)
+            saveAnswer(saveRoom(ended = true), reviewedMemberId = 3L, rating = 1)
+            saveAnswer(saveRoom(ended = true), reviewedMemberId = 9L, rating = 1)
+
+            reviewAnswerRepository.summarizeReceivedRatings(listOf(REVIEWED_MEMBER_ID, 3L, 5L))
+                .sortedBy { it.memberId } shouldBe listOf(
+                ReceivedRatingSummary(memberId = REVIEWED_MEMBER_ID, count = 2, averageRating = 3.5),
+                ReceivedRatingSummary(memberId = 3L, count = 1, averageRating = 1.0),
+            )
         }
     }
 })

@@ -20,6 +20,8 @@ interface MemberReportRepository : JpaRepository<MemberReport, Long>, MemberRepo
         reportedMemberIds: Collection<Long>,
     ): List<MemberReport>
 
+    fun findAllByReportedMemberIdIn(reportedMemberIds: Collection<Long>): List<MemberReport>
+
     fun existsByReporterIdAndReportedMemberIdAndStatus(
         reporterId: Long,
         reportedMemberId: Long,

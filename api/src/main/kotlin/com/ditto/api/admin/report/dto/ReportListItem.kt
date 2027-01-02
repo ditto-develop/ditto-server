@@ -3,14 +3,18 @@ package com.ditto.api.admin.report.dto
 import com.ditto.api.admin.dummy.DummyMarker
 import java.time.LocalDateTime
 
-/** 신고 검토 목록의 한 행. */
+/** 신고 검토 목록과 회원 상세 신고 표의 한 행. */
 data class ReportListItem(
     val id: Long,
     /** 선택한 사유 전부, 심각한 순. */
     val reasonDescriptions: List<String>,
     val isSevere: Boolean,
+    val reporterId: Long,
     val reporterNickname: String,
+    val isReporterDeleted: Boolean,
+    val reportedMemberId: Long,
     val reportedNickname: String,
+    val isReportedDeleted: Boolean,
     val statusDescription: String,
     val received: Boolean,
     val createdAt: LocalDateTime,

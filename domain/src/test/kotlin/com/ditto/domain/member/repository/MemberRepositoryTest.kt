@@ -32,4 +32,24 @@ class MemberRepositoryTest(
             memberRepository.findAllIdsByStatus(MemberStatus.ACTIVE).shouldBeEmpty()
         }
     }
+
+    "findLatestMembersWithCursor" - {
+        "최근 가입 순으로 size 명까지, cursor 를 주면 그보다 먼저 가입한 회원부터 돌려준다" {
+            val members = listOf("a", "b", "c").map { save(it, MemberStatus.ACTIVE) }
+
+            val firstPage = memberRepository.findLatestMembersWithCursor(status = null, cursor = null, size = 2)
+            val secondPage = memberRepository.findLatestMembersWithCursor(status = null, cursor = firstPage.last().id, size = 2)
+
+            firstPage.map { it.id } shouldBe listOf(members[2].id, members[1].id)
+            secondPage.map { it.id } shouldBe listOf(members[0].id)
+        }
+
+        "상태를 주면 그 상태인 회원만 돌려준다" {
+            save("active", MemberStatus.ACTIVE)
+            val banned = save("banned", MemberStatus.BANNED)
+
+            memberRepository.findLatestMembersWithCursor(MemberStatus.BANNED, cursor = null, size = 10)
+                .map { it.id } shouldBe listOf(banned.id)
+        }
+    }
 })

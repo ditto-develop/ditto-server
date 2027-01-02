@@ -1,5 +1,6 @@
 package com.ditto.api.admin.report
 
+import com.ditto.api.admin.report.dto.MemberReportsView
 import com.ditto.api.admin.report.dto.ReportDetailView
 import com.ditto.api.admin.report.dto.ReportListItem
 import com.ditto.api.admin.report.dto.ReportedCommentView
@@ -47,8 +48,21 @@ class AdminReportService(
 
     @Transactional(readOnly = true)
     fun listReports(status: MemberReportStatus, now: LocalDateTime): List<ReportListItem> {
-        val reports = memberReportRepository.findAllByStatusOrderByCreatedAtAsc(status)
-        val nicknames = nicknamesOf(reports.flatMap { listOf(it.reporterId, it.reportedMemberId) })
+        return toListItems(memberReportRepository.findAllByStatusOrderByCreatedAtAsc(status), now)
+    }
+
+    /** 회원이 받은 신고와 보낸 신고를 처리 상태와 상관없이 최근 접수 순으로. */
+    @Transactional(readOnly = true)
+    fun listReportsOfMember(memberId: Long, now: LocalDateTime): MemberReportsView {
+        val memberIds = listOf(memberId)
+        val reports = memberReportRepository.findByReporterIdInOrReportedMemberIdIn(memberIds, memberIds)
+            .sortedByDescending { it.id }
+        val (receivedReports, filedReports) = toListItems(reports, now).partition { it.reportedMemberId == memberId }
+        return MemberReportsView(receivedReports, filedReports)
+    }
+
+    private fun toListItems(reports: List<MemberReport>, now: LocalDateTime): List<ReportListItem> {
+        val nicknames = findNicknames(reports.flatMap { listOf(it.reporterId, it.reportedMemberId) })
 
         return reports.map { report ->
             val elapsed = Duration.between(report.createdAt, now)
@@ -56,8 +70,12 @@ class AdminReportService(
                 id = report.id,
                 reasonDescriptions = report.reasons.map { it.description },
                 isSevere = report.reasons.any { it.isSevere },
-                reporterNickname = nicknames.getValue(report.reporterId),
-                reportedNickname = nicknames.getValue(report.reportedMemberId),
+                reporterId = report.reporterId,
+                reporterNickname = nicknames[report.reporterId] ?: deletedMemberLabel(report.reporterId),
+                isReporterDeleted = report.reporterId !in nicknames,
+                reportedMemberId = report.reportedMemberId,
+                reportedNickname = nicknames[report.reportedMemberId] ?: deletedMemberLabel(report.reportedMemberId),
+                isReportedDeleted = report.reportedMemberId !in nicknames,
                 statusDescription = report.status.description,
                 received = report.status == MemberReportStatus.RECEIVED,
                 createdAt = report.createdAt,
@@ -178,9 +196,15 @@ class AdminReportService(
     }
 
     private fun nicknamesOf(memberIds: List<Long>): Map<Long, String> {
-        val found = memberRepository.findAllById(memberIds.distinct()).associate { it.id to it.nickname }
-        return memberIds.associateWith { found[it] ?: "(탈퇴한 회원 #$it)" }
+        val found = findNicknames(memberIds)
+        return memberIds.associateWith { found[it] ?: deletedMemberLabel(it) }
     }
+
+    /** 회원 행이 지워진 회원은 키가 없다. */
+    private fun findNicknames(memberIds: List<Long>): Map<Long, String> =
+        memberRepository.findAllById(memberIds.distinct()).associate { it.id to it.nickname }
+
+    private fun deletedMemberLabel(memberId: Long): String = "(탈퇴한 회원 #$memberId)"
 
     // 시간 조정을 접수보다 앞 시각으로 걸면 음수가 된다.
     private fun formatElapsed(elapsed: Duration): String {

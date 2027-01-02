@@ -7,7 +7,7 @@
     <div class="main-wrap">
         <header th:replace="~{fragments :: topbar}"></header>
         <main class="content" th:with="member=${view.member}">
-            <a class="muted" th:href="@{/admin/members(q=${backQuery})}">← 회원 관리</a>
+            <a class="muted" data-member-list-return th:href="@{/admin/members(q=${backQuery})}">← 회원 관리</a>
             <h1 class="page-title member-heading" style="margin-top:8px">
                 <span th:text="${member.nickname}">닉네임</span>
                 <span class="member-id" th:text="|#${member.memberId}|">#1</span>
@@ -21,6 +21,7 @@
                 <span th:text="${member.gender?.description} ?: '성별 없음'">남성</span> ·
                 <span th:text="${member.age != null} ? |${member.age}세| : '나이 없음'">27세</span>
             </p>
+            <nav th:replace="~{member/parts :: memberTabs(${member.memberId}, ${backQuery}, 'quizzes')}"></nav>
             <p class="muted">매칭 칸의 상대 회원을 누르면 그 퀴즈셋 참여 현황에서 그 회원을 걸러 봅니다.</p>
             <div th:replace="~{fragments :: alerts}"></div>
 
@@ -78,5 +79,6 @@
         </main>
     </div>
 </div>
+<script th:src="@{/admin/js/member-list-return.js}"></script>
 </body>
 </html>
